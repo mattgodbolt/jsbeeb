@@ -28,7 +28,7 @@ const DefaultBenchmarkCycles = 10 * 1000 * 1000;
 const BenchmarkFrameSkip = 1000000;
 const VirtualSpeedRestartSeconds = 10;
 
-/** `running` has changed hands. */
+/** The loop has started or stopped running the machine. */
 export class RunningEvent extends Event {
     static type = "running";
 

@@ -34,8 +34,7 @@ Status register:
 */
 
 /**
- * Emulates the Acorn teletext adaptor. Dispatches a `notice` CustomEvent, carrying a
- * `message` in its detail, when a channel's stream cannot be loaded.
+ * Emulates the Acorn teletext adaptor. Dispatches a NoticeEvent when a channel's stream cannot be loaded.
  */
 export class TeletextAdaptor extends EventTarget {
     constructor(cpu) {

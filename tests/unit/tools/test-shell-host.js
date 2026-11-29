@@ -2,7 +2,7 @@ import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
-import { atob, Event, EventTarget, path, url, Utf8Decoder } from "../../../tools/shell-host.js";
+import { atob, CustomEvent, EventTarget, path, url, Utf8Decoder } from "../../../tools/shell-host.js";
 
 describe("the shells' stand-ins", () => {
     it.each(["", "QQ==", "QUI=", "QUJD", btoa("\x00\xff\x80 jsbeeb \x7f".repeat(9))])(
@@ -31,11 +31,10 @@ describe("the shells' stand-ins", () => {
     it("dispatches an event to each listener until it is removed", () => {
         const target = new EventTarget();
         const listener = vi.fn();
-        const [first, second] = [new Event("ping"), new Event("ping")];
         target.addEventListener("ping", listener);
-        target.dispatchEvent(first);
+        target.dispatchEvent(new CustomEvent("ping", { detail: 1 }));
         target.removeEventListener("ping", listener);
-        target.dispatchEvent(second);
-        expect(listener.mock.calls).toEqual([[first]]);
+        target.dispatchEvent(new CustomEvent("ping", { detail: 2 }));
+        expect(listener.mock.calls.map(([event]) => event.detail)).toEqual([1]);
     });
 });

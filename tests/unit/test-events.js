@@ -15,9 +15,7 @@ function sources(folder) {
 }
 
 const ourTypes = (files) =>
-    files.flatMap(({ text }) =>
-        [...text.matchAll(/extends Event \{\s*static type = "([^"]+)";/g)].map(([, type]) => type),
-    );
+    files.flatMap(({ text }) => [...text.matchAll(/static type = "([^"]+)";/g)].map(([, type]) => type));
 
 describe("our own events", () => {
     const src = sources("src");

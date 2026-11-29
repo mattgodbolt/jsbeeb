@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { attachDesktopVdfs, desktopVdfsStore, initialise } from "../../../src/app/electron.js";
 import { ArrangementChangeEvent } from "../../../src/web/floating-panel.js";
 import { SlotChangedEvent } from "../../../src/web/media-slots.js";
+import { SettingsChangeEvent } from "../../../src/web/settings.js";
 import { teardownDom } from "../helpers.js";
 
 describe("the Electron hooks", () => {
@@ -102,6 +103,12 @@ describe("the Electron hooks", () => {
             expect.objectContaining({ ref: "file:///tapes/t.uef", kind: "tape" }),
             { entry: "menu" },
         );
+    });
+
+    it("saves the settings that change", () => {
+        initialise(deps);
+        deps.settings.dispatchEvent(new SettingsChangeEvent({ keyLayout: "natural" }));
+        expect(api.saveSettings).toHaveBeenCalledWith({ keyLayout: "natural" });
     });
 
     it("saves what a slot is known by as a setting once it settles", () => {

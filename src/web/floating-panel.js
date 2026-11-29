@@ -504,6 +504,7 @@ export function panelShell({ id, title, feature, menuGroup, group, place, minSiz
     return { floating, body };
 }
 
+/** The panel has opened. */
 export class PanelOpenEvent extends Event {
     static type = "panel-open";
 
@@ -512,6 +513,7 @@ export class PanelOpenEvent extends Event {
     }
 }
 
+/** The panel has closed. */
 export class PanelCloseEvent extends Event {
     static type = "panel-close";
 
