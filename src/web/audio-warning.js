@@ -1,3 +1,4 @@
+import { AudioState } from "./audio-handler.js";
 import { fadeIn, fadeOut, toggle } from "./dom-utils.js";
 
 /**
@@ -14,19 +15,21 @@ export class AudioWarning {
     show(state, reason) {
         const { node } = this;
         switch (state) {
-            case "running":
+            case AudioState.running:
                 fadeOut(node);
                 break;
-            case "suspended":
+            case AudioState.suspended:
                 fadeIn(node);
                 break;
-            case "failed":
+            case AudioState.failed:
                 node.textContent = `There will be no sound: the audio system could not be started (${reason}). Reloading the page may help.`;
                 fadeIn(node);
                 break;
-            case "no-worklet":
+            case AudioState.noWorklet:
                 this.showNoWorklet();
                 break;
+            default:
+                throw new Error(`Unknown audio state "${state}"`);
         }
     }
 

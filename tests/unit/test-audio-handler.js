@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Scheduler } from "../../src/scheduler.js";
-import { AudioHandler } from "../../src/web/audio-handler.js";
+import { AudioHandler, AudioState } from "../../src/web/audio-handler.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { stubAudioContext } from "../helpers/stub-audio-context.js";
 import { teardownDom } from "./helpers.js";
@@ -98,7 +98,7 @@ describe("AudioHandler", () => {
         it("says so, and is ready at once, as unavailable", async () => {
             const handler = makeHandler();
 
-            expect(states).toEqual([["no-worklet"]]);
+            expect(states).toEqual([[AudioState.noWorklet]]);
             expect(handler.failure).toBe("No audio worklet API was found");
             await expect(handler.ready).resolves.toBe("unavailable");
         });
@@ -108,7 +108,7 @@ describe("AudioHandler", () => {
 
             handler.checkStatus();
 
-            expect(states).toEqual([["no-worklet"]]);
+            expect(states).toEqual([[AudioState.noWorklet]]);
         });
     });
 
@@ -124,7 +124,7 @@ describe("AudioHandler", () => {
                 handler.checkStatus();
             }
 
-            expect(states).toEqual([["suspended"], ["running"]]);
+            expect(states).toEqual([[AudioState.suspended], [AudioState.running]]);
         });
 
         it("ships the chip's writes with the emulator's position on flush", async () => {
@@ -353,7 +353,7 @@ describe("AudioHandler", () => {
             await expect(handler.ready).resolves.toBe("unavailable");
             expect(handler.failure).toBe("The audio system could not be started (Blocked by an extension)");
             handler.checkStatus();
-            expect(states).toEqual([["failed", "Blocked by an extension"]]);
+            expect(states).toEqual([[AudioState.failed, "Blocked by an extension"]]);
         });
 
         it("keeps no chip events, as nothing will ever take them", async () => {

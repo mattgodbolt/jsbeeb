@@ -16,10 +16,17 @@ const StallSpikeHeight = 20;
 // the picture, deep enough to ride out the browser starving the tab.
 const UnfocusedLatencyMs = 200;
 
+export const AudioState = Object.freeze({
+    running: "running",
+    suspended: "suspended",
+    failed: "failed",
+    noWorklet: "no-worklet",
+});
+
 export class AudioHandler {
     /**
      * @param {object} options
-     * @param {(state: "running" | "suspended" | "failed" | "no-worklet", reason?: string) => void} options.onAudioState
+     * @param {(state: (typeof AudioState)[keyof typeof AudioState], reason?: string) => void} options.onAudioState
      * told the status each time it is checked, and once if the sound cannot start; a browser without Web Audio at all
      * is reported only by `failure`
      * @param {(notice: { message: string, title: string, quietKey: string }) => void} options.onNotice
@@ -112,7 +119,7 @@ export class AudioHandler {
 
     _warnNoWorklet() {
         this.failure = "No audio worklet API was found";
-        this.onAudioState("no-worklet");
+        this.onAudioState(AudioState.noWorklet);
     }
 
     // The Music 5000 gets its own context, running at the board's own sample rate.
@@ -238,7 +245,7 @@ export class AudioHandler {
         this.noAudio = true;
         const reason = error?.message ?? error;
         this.failure = `The audio system could not be started (${reason})`;
-        this.onAudioState("failed", reason);
+        this.onAudioState(AudioState.failed, reason);
     }
 
     _addStat(stat, info) {
@@ -300,7 +307,7 @@ export class AudioHandler {
         const suspended =
             (this.audioContext && this.audioContext.state === "suspended") ||
             (this.audioContextM5000 && this.audioContextM5000.state === "suspended");
-        this.onAudioState(suspended ? "suspended" : "running");
+        this.onAudioState(suspended ? AudioState.suspended : AudioState.running);
     }
 
     async initialise() {
