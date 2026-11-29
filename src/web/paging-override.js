@@ -10,7 +10,8 @@ import {
     viewedBank,
     viewsFor,
 } from "../paging.js";
-import { PopupMenu, textButton } from "./dom-utils.js";
+import { textButton } from "./dom-utils.js";
+import { PopupMenu } from "./popup-menu.js";
 
 const FixedViews = {
     [PagedView]: { label: "paged", title: "Memory as the CPU has it paged now" },

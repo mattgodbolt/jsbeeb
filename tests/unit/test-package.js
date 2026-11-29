@@ -1,17 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { readdirSync, statSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const RepoRoot = fileURLToPath(new URL("../..", import.meta.url));
-const PeripheralDataFolders = ["public/econet", "public/teletext"];
+import { filesUnder, RepoRoot } from "../helpers/repo-files.js";
 
-function filesUnder(folder) {
-    return readdirSync(path.join(RepoRoot, folder), { recursive: true })
-        .map((name) => path.posix.join(folder, name.split(path.sep).join("/")))
-        .filter((file) => statSync(path.join(RepoRoot, file)).isFile());
-}
+const PeripheralDataFolders = ["public/econet", "public/teletext"];
 
 function packedFiles() {
     const output = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {

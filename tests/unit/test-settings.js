@@ -216,18 +216,18 @@ describe("Settings", () => {
 
         it("tells each setting's subscribers its new value, then everyone about the lot", () => {
             const settings = make();
-            const onAudio = vi.fn();
-            const onMic = vi.fn();
-            const onChange = vi.fn();
-            settings.on("audioOutput", onAudio);
-            settings.on("microphoneChannel", onMic);
-            settings.addEventListener(SettingsChangeEvent.type, ({ changes }) => onChange(changes));
+            const heard = [];
+            settings.addEventListener(SettingsChangeEvent.type, ({ changes }) => heard.push(changes));
+            settings.on("microphoneChannel", (channel) => heard.push(["microphoneChannel", channel]));
+            settings.on("audioOutput", (output) => heard.push(["audioOutput", output]));
             settings.set({ audioOutput: "off", microphoneChannel: undefined });
-            expect(onAudio).toHaveBeenCalledWith("off");
-            expect(onMic).toHaveBeenCalledWith(undefined);
-            expect(onChange).toHaveBeenCalledWith({ audioOutput: "off", microphoneChannel: undefined });
             settings.set({ displayMode: "pal" });
-            expect(onAudio).toHaveBeenCalledTimes(1);
+            expect(heard).toEqual([
+                ["audioOutput", "off"],
+                ["microphoneChannel", undefined],
+                { audioOutput: "off", microphoneChannel: undefined },
+                { displayMode: "pal" },
+            ]);
         });
     });
 

@@ -1,18 +1,13 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const RepoRoot = fileURLToPath(new URL("../..", import.meta.url));
+import { filesUnder, RepoRoot } from "../helpers/repo-files.js";
 
-function sources(folder) {
-    return readdirSync(path.join(RepoRoot, folder), { recursive: true })
-        .filter((name) => name.endsWith(".js"))
-        .map((name) => {
-            const file = path.posix.join(folder, name.split(path.sep).join("/"));
-            return { file, text: readFileSync(path.join(RepoRoot, file), "utf8") };
-        });
-}
+const sources = (folder) =>
+    filesUnder(folder)
+        .filter((file) => file.endsWith(".js"))
+        .map((file) => ({ file, text: readFileSync(path.join(RepoRoot, file), "utf8") }));
 
 const ourTypes = (files) =>
     files.flatMap(({ text }) => [...text.matchAll(/static type = "([^"]+)";/g)].map(([, type]) => type));
@@ -30,7 +25,7 @@ describe("our own events", () => {
 
     it("are named by their class, not by a bare string", () => {
         const bare = new RegExp(
-            String.raw`(?:addEventListener|removeEventListener|new Event)\(\s*"(${types.join("|")})"`,
+            String.raw`(?:addEventListener|removeEventListener|new (?:Custom)?Event)\(\s*"(${types.join("|")})"`,
         );
         expect(code.filter(({ text }) => bare.test(text)).map(({ file }) => file)).toEqual([]);
     });

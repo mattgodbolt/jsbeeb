@@ -1,7 +1,8 @@
 import { SidewaysEnd, SidewaysStart } from "../paging.js";
 import { machineSheilaBlocks } from "../sheila.js";
 import { addressRange } from "./debug-dom.js";
-import { PopupMenu, setText, textButton } from "./dom-utils.js";
+import { setText, textButton } from "./dom-utils.js";
+import { PopupMenu } from "./popup-menu.js";
 import { DebugGroup, MenuGroup, panelShell } from "./floating-panel.js";
 import { EndEdge } from "./panel-layout.js";
 import { readStored, writeStored } from "./stored-json.js";
