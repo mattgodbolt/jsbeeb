@@ -222,7 +222,6 @@ export class MediaSlots extends EventTarget {
     }
 
     eject(slot) {
-        if (this.disposed) return;
         slot.claim = {};
         this.install(slot, undefined, undefined, true);
     }
