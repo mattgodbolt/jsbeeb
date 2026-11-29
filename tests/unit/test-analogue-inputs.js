@@ -411,6 +411,19 @@ describe("AnalogueInputs", () => {
     });
 
     describe("a microphone that cannot start", () => {
+        it("says why, in a notice and in its status, where the browser has no Web Audio", async () => {
+            vi.spyOn(console, "error").mockImplementation(() => {});
+            vi.spyOn(console, "log").mockImplementation(() => {});
+            vi.stubGlobal("AudioContext", undefined);
+            vi.stubGlobal("webkitAudioContext", undefined);
+            deps.settings.microphoneChannel = 2;
+            await make().setupMicrophone();
+            expect(notices).toEqual([
+                expect.stringMatching(/^WebAudio is not available.*The microphone channel has been turned off\.$/),
+            ]);
+            expect(statuses.at(-1)).toMatch(/^Error: WebAudio is not available/);
+        });
+
         it("reports, clears the setting and takes it out of the URL", async () => {
             deps.settings.microphoneChannel = 2;
             deps.settings.urlState.params.microphoneChannel = 2;

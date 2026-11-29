@@ -136,6 +136,21 @@ describe("Machine", () => {
         expect(make().econet).toBeTruthy();
     });
 
+    it("passes on the ACIA's and teletext adaptor's notices, after its own when *CONFIGURE settings cannot be kept", () => {
+        vi.spyOn(window, "localStorage", "get").mockReturnValue(Object.freeze({}));
+        fakeProcessor.acia = Object.assign(new EventTarget(), { setRs423Handler: vi.fn() });
+        fakeProcessor.teletextAdaptor = new EventTarget();
+        make();
+        const notice = (message) => new CustomEvent("notice", { detail: { message, title: "Serial" } });
+        fakeProcessor.acia.dispatchEvent(notice("From the ACIA"));
+        fakeProcessor.teletextAdaptor.dispatchEvent(notice("From the teletext adaptor"));
+        expect(deps.onNotice.mock.calls.map(([{ message }]) => message)).toEqual([
+            expect.stringContaining("*CONFIGURE will not be kept"),
+            "From the ACIA",
+            "From the teletext adaptor",
+        ]);
+    });
+
     describe("start", () => {
         const startDeps = () => {
             const slots = {
@@ -205,6 +220,15 @@ describe("Machine", () => {
             const started = startDeps();
             started.media.slots.load.mockResolvedValue("failed");
             await expect(machine.start({ ...started, discImage: "gone.ssd", tape: "t.uef" })).resolves.toBeDefined();
+        });
+
+        it("reports an image that fails to load", async () => {
+            const machine = make();
+            const started = startDeps();
+            const error = new Error("404");
+            started.media.slots.load.mockRejectedValue(error);
+            await machine.start({ ...started, discImage: "gone.ssd" });
+            expect(deps.onLoadFailure).toHaveBeenCalledWith("disc gone.ssd", error);
         });
 
         it("only loads an MMC image on an Atom", async () => {

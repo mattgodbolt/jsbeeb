@@ -169,13 +169,16 @@ describe("Layout", () => {
         });
 
         it("takes two more looks shortly after load, when the page has settled", () => {
+            const monitorWidth = () => document.getElementById("cub-monitor").style.width;
             make();
-            const { calls } = display.filterClass.getDisplayConfig.mock;
-            const atLoad = calls.length;
+            expect(monitorWidth()).toBe("");
             vi.advanceTimersByTime(1);
-            expect(calls.length).toBe(atLoad + 1);
-            vi.advanceTimersByTime(499);
-            expect(calls.length).toBe(atLoad + 2);
+            expect(monitorWidth()).toBe("1024px");
+            vi.spyOn(window, "innerWidth", "get").mockReturnValue(412);
+            vi.advanceTimersByTime(498);
+            expect(monitorWidth()).toBe("1024px");
+            vi.advanceTimersByTime(1);
+            expect(monitorWidth()).toBe("412px");
         });
     });
 

@@ -105,6 +105,29 @@ describe("EmulationLoop", () => {
 
     const vsync = (time) => vsyncs.run(time);
 
+    it("averages its speed over at least ten emulated seconds, starting afresh only when taken past them", () => {
+        const TurboTickCycles = ClocksPerSecond / 50;
+        const TicksInTenSeconds = (10 * ClocksPerSecond) / TurboTickCycles;
+        let now = performance.now();
+        let executeMs = 5;
+        vi.spyOn(performance, "now").mockImplementation(() => now);
+        deps.processor.execute.mockImplementation(() => {
+            now += executeMs;
+            return true;
+        });
+        const loop = started();
+        loop.toggleFastAsPossible();
+        expect(loop.takeVirtualMhz()).toBeNull();
+        for (let i = 0; i <= TicksInTenSeconds; i++) loop.tick();
+        executeMs = 10;
+        loop.tick();
+        const ticks = TicksInTenSeconds + 2;
+        const totalMs = (ticks - 1) * 5 + 10;
+        expect(loop.takeVirtualMhz()).toBeCloseTo((ticks * TurboTickCycles) / totalMs / 1000);
+        loop.tick();
+        expect(loop.takeVirtualMhz()).toBeCloseTo(TurboTickCycles / 10 / 1000);
+    });
+
     describe("on a vsync", () => {
         it("runs the machine up to the vsync and presents in the same callback", () => {
             started();

@@ -27,22 +27,25 @@ const AudioDebugSlowPresentMs = 30;
 
 const DefaultBenchmarkCycles = 10 * 1000 * 1000;
 const BenchmarkFrameSkip = 1000000;
+const VirtualSpeedRestartSeconds = 10;
 
 class VirtualSpeed {
     constructor(cpuSpeed) {
-        this.cpuSpeed = cpuSpeed;
+        this.restartCycles = VirtualSpeedRestartSeconds * cpuSpeed;
         this.cycles = 0;
         this.time = 0;
     }
 
     add(cycles, time) {
-        if (this.cycles >= 10 * this.cpuSpeed) this.cycles = this.time = 0;
         this.cycles += cycles;
         this.time += time;
     }
 
-    get mhz() {
-        return this.cycles ? this.cycles / this.time / 1000 : null;
+    take() {
+        if (!this.cycles) return null;
+        const mhz = this.cycles / this.time / 1000;
+        if (this.cycles >= this.restartCycles) this.cycles = this.time = 0;
+        return mhz;
     }
 }
 
@@ -267,9 +270,12 @@ export class EmulationLoop extends EventTarget {
         return this.fastAsPossible || (this.fastTape && this.processor.tapeInterface.motorOn);
     }
 
-    /** The emulated speed in MHz over up to the last ten emulated seconds, or null before anything has run. */
-    virtualMhz() {
-        return this.virtualSpeed.mhz;
+    /**
+     * The emulated speed in MHz since the measurement last started afresh, or null before anything has run. Taking it
+     * starts afresh once ten emulated seconds have gone into it, so a reader every few seconds sees a steady average.
+     */
+    takeVirtualMhz() {
+        return this.virtualSpeed.take();
     }
 
     tick() {

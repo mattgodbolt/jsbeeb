@@ -19,7 +19,7 @@ describe("FrontPanel", () => {
             atomppia: { motorOn: false, playTape: vi.fn(), stopTape: vi.fn(), rewindTape: vi.fn() },
             econet: null,
         };
-        loop = Object.assign(new EventTarget(), { isSpeedy: () => false, virtualMhz: () => null });
+        loop = Object.assign(new EventTarget(), { isSpeedy: () => false, takeVirtualMhz: () => null });
     });
 
     afterEach(teardownDom);
@@ -82,7 +82,7 @@ describe("FrontPanel", () => {
             vi.advanceTimersByTime(4000);
             tick();
             expect(shown()).toBe("");
-            loop.virtualMhz = () => 2.04;
+            loop.takeVirtualMhz = () => 2.04;
             tick();
             expect(shown()).toBe("");
             vi.advanceTimersByTime(4000);

@@ -77,7 +77,7 @@ export class FrontPanel {
         const now = performance.now();
         if (now - this.virtualMhzShownAt >= VirtualMhzUpdateMs) {
             this.virtualMhzShownAt = now;
-            const mhz = loop.virtualMhz();
+            const mhz = loop.takeVirtualMhz();
             if (mhz !== null) this.virtualMhz.textContent = mhz.toFixed(1);
         }
     }
