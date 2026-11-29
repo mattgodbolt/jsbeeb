@@ -306,6 +306,7 @@ const { keyboard } = new KeyboardSetup({
     dbgr,
     keys: panelKeys,
     keyLayout,
+    target: document,
 });
 
 const modals = new Modals({ loop });

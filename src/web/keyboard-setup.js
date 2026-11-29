@@ -52,8 +52,9 @@ export class KeyboardSetup {
      * @param {import("./emulation-loop.js").EmulationLoop} opts.loop
      * @param {import("./debug.js").Debugger} opts.dbgr
      * @param {import("./panel-keys.js").PanelKeys} opts.keys the panels' keys, answered while the machine is stopped
+     * @param {EventTarget} opts.target where the machine's keys and pastes are listened for
      */
-    constructor({ actions, accessibilitySwitches, processor, loop, dbgr, keys, keyLayout }) {
+    constructor({ actions, accessibilitySwitches, processor, loop, dbgr, keys, keyLayout, target }) {
         this.loop = loop;
         this.keys = keys;
         keys.register({
@@ -95,18 +96,23 @@ export class KeyboardSetup {
         const handleSwitch = (index) => (down) => accessibilitySwitches.setSwitch(index, down);
         SwitchKeys.forEach((name, index) => keyboard.registerAltKeyHandler(keyCodes[name], handleSwitch(index)));
 
-        document.addEventListener("keydown", (evt) => {
+        this.listening = new AbortController();
+        const listen = (type, handler) => target.addEventListener(type, handler, { signal: this.listening.signal });
+        listen("keydown", (evt) => {
             actions.onAnyKeyDown();
             keyboard.keyDown(evt);
         });
-        document.addEventListener("keypress", (evt) => this.keyPress(evt));
-        document.addEventListener("keyup", (evt) => keyboard.keyUp(evt));
-        document.addEventListener("paste", (evt) => {
-            const target = document.activeElement;
-            if (target?.id !== PasteBoxId && typingIntoField()) return;
+        listen("keypress", (evt) => this.keyPress(evt));
+        listen("keyup", (evt) => keyboard.keyUp(evt));
+        listen("paste", (evt) => {
+            if (document.activeElement?.id !== PasteBoxId && typingIntoField()) return;
             const text = evt.clipboardData?.getData("text/plain");
             if (text) actions.paste(text);
         });
+    }
+
+    dispose() {
+        this.listening.abort();
     }
 
     /**

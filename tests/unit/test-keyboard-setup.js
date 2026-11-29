@@ -66,10 +66,37 @@ describe("KeyboardSetup", () => {
             dbgr,
             keys,
             keyLayout: "physical",
+            target: document,
         });
     });
 
     afterEach(teardownDom);
+
+    it("hears keys and pastes only on its target, and none once disposed", () => {
+        setup.dispose();
+        const machine = document.body.appendChild(document.createElement("div"));
+        const onMachine = new KeyboardSetup({
+            actions,
+            accessibilitySwitches,
+            processor,
+            loop,
+            dbgr,
+            keys,
+            target: machine,
+        });
+        const typeAndPaste = (on) => {
+            on.dispatchEvent(keyEvent("keydown", keyCodes.A));
+            on.dispatchEvent(pasteEvent("*CAT"));
+        };
+
+        typeAndPaste(document);
+        typeAndPaste(machine);
+        onMachine.dispose();
+        typeAndPaste(machine);
+
+        expect(processor.sysvia.keyDown).toHaveBeenCalledTimes(1);
+        expect(actions.paste).toHaveBeenCalledTimes(1);
+    });
 
     describe("the accessibility switches", () => {
         it("clears a bit while its switch is held", () => {
