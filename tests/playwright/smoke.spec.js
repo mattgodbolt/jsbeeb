@@ -1558,6 +1558,30 @@ test("a pause, turbo and an error that stops the machine are noted", async ({ be
         ]);
 });
 
+test("the site names the media in the URL, notes each load, and keeps the CMOS and the browser's discs", async ({
+    beeb,
+    page,
+}) => {
+    const noted = [];
+    page.on("console", (message) => noted.push(message.text()));
+    await beeb.open("?disc1=local:mine.ssd");
+    await beeb.expectScreenText(">");
+    expect(await page.evaluate(() => localStorage.getItem("disc_mine.ssd"))).toBeTruthy();
+    await page.keyboard.press("Alt+M");
+    await page.keyboard.type("welcome");
+    await expect(page.getByRole("button", { name: /^Boot Welcome/ })).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/disc1=Welcome\.ssd&autoboot/);
+    await expect
+        .poll(() => noted.filter((text) => text.startsWith("event noted: media_load")))
+        .toEqual([
+            expect.stringContaining("media_source=browser kind=disc slot=drive0 entry=url ref=browser result=loaded"),
+            expect.stringContaining("media_source=builtin kind=disc slot=drive0 entry=list ref=Welcome.ssd"),
+        ]);
+    await page.evaluate(() => window.processor.cmos.save());
+    expect(await page.evaluate(() => localStorage.getItem("cmosRam"))).toBeTruthy();
+});
+
 test("a program that writes to a VideoNuLA the machine lacks is told so, and Fit one restarts with one", async ({
     beeb,
     page,
