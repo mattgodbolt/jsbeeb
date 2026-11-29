@@ -80,7 +80,8 @@ await beeb.keyboard.type("RUN\r");
   - [x] Keyboard listens on a given element (#1946)
   - [x] Analytics, URL and storage left to the site (#1947)
   - [x] Our own events are exported classes (#1953)
-  - [ ] One function builds the running machine, with `dispose()` (#1948)
+  - [x] One function builds the running machine, with `dispose()` (#1948)
+- [ ] Audit of the API boundary between the machine's web layer, the site and embedders
 - [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, nothing Node-only in the browser path,
       `MachineSession` on the same facets
 - [ ] Types, plus a test that snapshots the public API

@@ -255,6 +255,20 @@ describe("AnalogueInputs", () => {
             expect(amxMouse.setButtons).toHaveBeenCalledWith(AmxButtons.middle);
         });
 
+        it("takes nothing from the mouse or the pointer lock once disposed", () => {
+            make().dispose();
+            lockTo(monitor);
+            document.dispatchEvent(new Event("pointerlockchange"));
+            lockTo(null);
+            document.dispatchEvent(new Event("pointerlockchange"));
+            send("mousedown", { buttons: 1 });
+            send("mousemove", { movementX: 100 });
+            expect(monitor.requestPointerLock).not.toHaveBeenCalled();
+            expect(amxMouse.setButtons).not.toHaveBeenCalled();
+            expect(amxMouse.move).not.toHaveBeenCalled();
+            expect(deps.audioHandler.tryResume).not.toHaveBeenCalled();
+        });
+
         it("takes nothing from the mouse where the machine has none", () => {
             delete deps.processor.amxMouse;
             make();

@@ -27,6 +27,59 @@ export function stubAudioContext() {
 }
 
 /**
+ * Stubs Web Audio with contexts that decode only RIFF and ID3 data, and worklet nodes that keep what is posted to
+ * them. `addModule` stands in for each context's worklet's; without `hasWorklet` there is no worklet API at all.
+ * @returns {{ contexts: object[], worklets: object[] }} every context and worklet node made from here on
+ */
+export function stubWebAudio({ hasWorklet = true, addModule = async () => {} } = {}) {
+    const contexts = [];
+    const worklets = [];
+    vi.stubGlobal(
+        "AudioContext",
+        class {
+            constructor(options) {
+                const context = {
+                    ...stubAudioContext(),
+                    options,
+                    destination: {},
+                    audioWorklet: hasWorklet ? { addModule } : undefined,
+                    decodeAudioData: async (data) => {
+                        if (!/^(RIFF|ID3)/.test(new TextDecoder().decode(data.slice(0, 4))))
+                            throw new DOMException("Decoding failed", "EncodingError");
+                        return { duration: 1 };
+                    },
+                    resume: async () => {},
+                    close: vi.fn(async () => {
+                        context.state = "closed";
+                    }),
+                };
+                contexts.push(context);
+                return context;
+            }
+        },
+    );
+    vi.stubGlobal(
+        "AudioWorkletNode",
+        class {
+            constructor(context, name, options) {
+                this.name = name;
+                this.options = options;
+                worklets.push(this);
+                this.port = {
+                    posted: [],
+                    postMessage(message) {
+                        this.posted.push(message);
+                    },
+                    onmessage: null,
+                };
+            }
+            connect() {}
+        },
+    );
+    return { contexts, worklets };
+}
+
+/**
  * The processor class a worklet module registers, caught by stubbing the AudioWorkletGlobalScope it reads at import
  * time. `importModule` does the import so its path resolves from the caller; the globals stay stubbed until
  * `vi.unstubAllGlobals()`.

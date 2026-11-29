@@ -1,5 +1,4 @@
 import { Keyboard } from "./keyboard.js";
-import { notify } from "./reporting.js";
 import { NoticeEvent } from "../notice.js";
 import { keyCodes } from "../keymap.js";
 import { Shortcuts } from "./shortcuts.js";
@@ -32,9 +31,8 @@ export const PauseKeys = [
 ];
 
 // Chrome resets the input method when focus moves into a text field and out again.
-function resetInputMethod() {
+function resetInputMethodThrough(textField) {
     const focused = document.activeElement;
-    const textField = document.getElementById("ime-reset");
     textField.focus({ preventScroll: true });
     textField.blur();
     focused?.focus({ preventScroll: true, focusVisible: false });
@@ -53,9 +51,24 @@ export class KeyboardSetup {
      * @param {import("./emulation-loop.js").EmulationLoop} opts.loop
      * @param {import("./debug.js").Debugger} opts.dbgr
      * @param {import("./panel-keys.js").PanelKeys} opts.keys the panels' keys, answered while the machine is stopped
-     * @param {EventTarget} opts.target where the machine's keys and pastes are listened for
+     * @param {EventTarget} opts.target where the machine's keys and pastes are listened for; an element lets go of
+     *   every key when focus leaves it
+     * @param {HTMLElement} [opts.imeResetField] a hidden text field that focus passes through to drop a dead key the
+     *   input method holds
+     * @param {(notice: { message: string, title: string, quietKey?: string }) => void} opts.onNotice
      */
-    constructor({ actions, accessibilitySwitches, processor, loop, dbgr, keys, keyLayout, target }) {
+    constructor({
+        actions,
+        accessibilitySwitches,
+        processor,
+        loop,
+        dbgr,
+        keys,
+        keyLayout,
+        target,
+        imeResetField,
+        onNotice,
+    }) {
         this.loop = loop;
         this.keys = keys;
         keys.register({
@@ -69,10 +82,10 @@ export class KeyboardSetup {
             inputEnabledFunction: inKeyboardSink,
             shortcutsBlockedFunction: () => !!document.activeElement?.closest(ShortcutSinks),
             runningFunction: () => loop.isRunning(),
-            resetInputMethodFunction: resetInputMethod,
+            resetInputMethodFunction: imeResetField ? () => resetInputMethodThrough(imeResetField) : undefined,
             keyLayout,
         }));
-        keyboard.addEventListener(NoticeEvent.type, notify);
+        keyboard.addEventListener(NoticeEvent.type, onNotice);
 
         const runners = {
             toggleDebugger: () => dbgr.toggleDebugger(),
@@ -110,6 +123,11 @@ export class KeyboardSetup {
             const text = evt.clipboardData?.getData("text/plain");
             if (text) actions.paste(text);
         });
+        // The document's keys are let go when the window loses focus, by the page (page-actions.js).
+        if (target instanceof Element)
+            listen("focusout", (evt) => {
+                if (!target.contains(evt.relatedTarget)) keyboard.clearKeys();
+            });
     }
 
     dispose() {

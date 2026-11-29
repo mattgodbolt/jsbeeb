@@ -4,9 +4,8 @@ import { Cmos, localStoragePersistence } from "../cmos.js";
 import { Econet } from "../econet.js";
 import { LoadSD } from "../mmc.js";
 import { tubeModelFor } from "../models.js";
-import { errorText } from "./reporting.js";
 import { loadData } from "../loader.js";
-import { NoticeEvent } from "../notice.js";
+import { errorText, NoticeEvent } from "../notice.js";
 
 /**
  * The machine's fittings as the CPU wants them handed over. Pure, so the bank

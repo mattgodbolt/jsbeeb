@@ -1,4 +1,3 @@
-import { reportLoadFailure } from "./reporting.js";
 import { sourceName } from "./media-catalogue.js";
 
 const DriveNames = ["drive 0", "drive 1"];
@@ -123,9 +122,11 @@ export class MediaSlots extends EventTarget {
      * @param {object} deps.loader fetches a reference into a disc or a tape (loadDiscImage, loadTapeImage)
      * @param {import("./drives.js").Drives} deps.drives
      * @param {import("./media-catalogue.js").RecentMedia} deps.recent keeps what was loaded recently
+     * @param {(description: string, error: unknown) => void} deps.onLoadFailure told of each load that fails
      */
-    constructor({ loader, drives, processor, recent }) {
+    constructor({ loader, drives, processor, recent, onLoadFailure }) {
         super();
+        this.onLoadFailure = onLoadFailure;
         this.loader = loader;
         this.drives = drives;
         this.processor = processor;
@@ -148,7 +149,7 @@ export class MediaSlots extends EventTarget {
     }
 
     /**
-     * Loads a descriptor's media into a slot, reporting a failure on the slot and as a toast.
+     * Loads a descriptor's media into a slot, reporting a failure on the slot and to `onLoadFailure`.
      * The default fetch resolves the descriptor's reference; `fetch` can make the media some
      * other way (a disc created on Google Drive, say) and name the reference it ends up with.
      *
@@ -185,7 +186,7 @@ export class MediaSlots extends EventTarget {
             if (slot.claim !== claim) return { result: LoadResult.overtaken };
             slot.busy = null;
             if (!fetch) slot.failed = { descriptor, error };
-            reportLoadFailure(`${descriptor.title} from ${sourceName(descriptor.source)}`, error);
+            this.onLoadFailure(`${descriptor.title} from ${sourceName(descriptor.source)}`, error);
             this.changed(slot);
             return { result: LoadResult.failed, error };
         }

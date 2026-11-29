@@ -97,6 +97,23 @@ describe("Display", () => {
         expect(fakeCanvas.paint).toHaveBeenCalledTimes(1);
     });
 
+    it("releases the canvas and its GL context when disposed, and presents nothing after", () => {
+        const loseContext = vi.fn();
+        const dispose = vi.fn();
+        const gl = { getExtension: (name) => (name === "WEBGL_lose_context" ? { loseContext } : null) };
+        const display = make({
+            makeCanvas: (canvasEl, filterClass) => (fakeCanvas = fakeCanvasFor(canvasEl, filterClass, { gl, dispose })),
+        });
+        display.onPaint(paintedFrom(), 0, 0, FbWidth, 8);
+
+        display.dispose();
+        animationFrames.run();
+
+        expect(dispose).toHaveBeenCalledTimes(1);
+        expect(loseContext).toHaveBeenCalledTimes(1);
+        expect(fakeCanvas.paint).not.toHaveBeenCalled();
+    });
+
     it("applies a persistence to the canvas only while the filter that declares it is in use", () => {
         const display = make({ mode: "pal" });
         fakeCanvas.setPersistence.mockClear();

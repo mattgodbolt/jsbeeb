@@ -1,5 +1,5 @@
 import { toast } from "./toast.js";
-import { errorText } from "./reporting.js";
+import { errorText } from "../notice.js";
 import { noteFeature } from "./analytics.js";
 import { navbarHeightOf } from "./floating-panel.js";
 

@@ -37,14 +37,28 @@ export class AmxMouseInput {
         this.remainderY = 0;
         this.lockRefused = !target.requestPointerLock;
         const document = target.ownerDocument;
-        target.addEventListener("contextmenu", (evt) => evt.preventDefault());
-        document.addEventListener("pointerlockerror", () => {
-            this.lockRefused = true;
-        });
-        document.addEventListener("pointerlockchange", () => {
-            if (this.locked) this.lockRefused = false;
-            else this.mouse.setButtons(0);
-        });
+        this.listeners = new AbortController();
+        const { signal } = this.listeners;
+        target.addEventListener("contextmenu", (evt) => evt.preventDefault(), { signal });
+        document.addEventListener(
+            "pointerlockerror",
+            () => {
+                this.lockRefused = true;
+            },
+            { signal },
+        );
+        document.addEventListener(
+            "pointerlockchange",
+            () => {
+                if (this.locked) this.lockRefused = false;
+                else this.mouse.setButtons(0);
+            },
+            { signal },
+        );
+    }
+
+    dispose() {
+        this.listeners.abort();
     }
 
     get locked() {

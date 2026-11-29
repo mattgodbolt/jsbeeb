@@ -56,7 +56,6 @@ describe("followMedia", () => {
             ],
             ["nothing for a load that failed", { disc1: "old.ssd" }, (s) => s.drive(0), null, {}, { disc1: "old.ssd" }],
         ])("names %s", async (_, before, slotOf, descriptor, options, after) => {
-            vi.spyOn(console, "error").mockImplementation(() => {});
             Object.assign(urlState.params, before);
             loader.loadDiscImage.mockImplementation(async () =>
                 descriptor ? ssd("x.ssd") : Promise.reject(new Error("gone")),
@@ -110,7 +109,6 @@ describe("followMedia", () => {
 
         beforeEach(() => {
             sent = sentEvents();
-            vi.spyOn(console, "error").mockImplementation(() => {});
         });
 
         it("notes a load with where it came from, how it was asked for and how it ended", async () => {

@@ -249,6 +249,13 @@ export class Display {
         });
     }
 
+    /** Releases the canvas's GL objects and its context; a present already asked for does nothing. */
+    dispose() {
+        this.presented = true;
+        this.canvas.dispose();
+        this.canvas.gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    }
+
     /** This tick's time spent copying frames out of the emulator, and start counting afresh. */
     takePaintMs() {
         const ms = this.paintMsThisTick;

@@ -5,7 +5,7 @@ import { Drives, TracksChangedEvent } from "../../src/web/drives.js";
 import { DiscLayout } from "../../src/disc.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { discFor } from "../../src/fdc.js";
-import { fakeFdc, ssdImage, teardownDom, toasts } from "./helpers.js";
+import { fakeFdc, ssdImage, teardownDom } from "./helpers.js";
 
 function fakeDisc({ name = "game.ssd", savesChanges = false, is40Track = false } = {}) {
     const disc = { name, savesChanges, is40Track, onFirstWrite: null };
@@ -16,17 +16,25 @@ function fakeDisc({ name = "game.ssd", savesChanges = false, is40Track = false }
 describe("Drives", () => {
     let fdc;
     let confirm;
+    let notices;
 
     beforeEach(() => {
         vi.useFakeTimers();
         fdc = fakeFdc();
         confirm = vi.fn().mockResolvedValue(false);
+        notices = [];
     });
 
     afterEach(teardownDom);
 
     const make = (driveTracks = [DriveTracks.auto, DriveTracks.auto]) =>
-        new Drives({ fdc, hasDiscDrives: true, driveTracks, confirm });
+        new Drives({
+            fdc,
+            hasDiscDrives: true,
+            driveTracks,
+            confirm,
+            onNotice: ({ message }) => notices.push(message),
+        });
 
     describe("what the URL fixed each drive at", () => {
         it("loads an image contiguously for a drive fixed at 80 tracks, and lets the others be detected", () => {
@@ -60,17 +68,17 @@ describe("Drives", () => {
 
         it("says when an unfixed drive switched itself for the disc", () => {
             make().putDiscIn(1, fakeDisc({ name: "forty.ssd", is40Track: true }));
-            expect(toasts()).toEqual([expect.stringContaining("Drive 1 switched to 40 track for forty.ssd")]);
+            expect(notices).toEqual([expect.stringContaining("Drive 1 switched to 40 track for forty.ssd")]);
         });
 
         it("says nothing when the switch did not move", () => {
             make().putDiscIn(0, fakeDisc());
-            expect(toasts()).toEqual([]);
+            expect(notices).toEqual([]);
         });
 
         it("says nothing about a switch the user fixed, whatever the disc", () => {
             make([DriveTracks.forty, DriveTracks.auto]).putDiscIn(0, fakeDisc({ is40Track: false }));
-            expect(toasts()).toEqual([]);
+            expect(notices).toEqual([]);
         });
     });
 
@@ -101,9 +109,9 @@ describe("Drives", () => {
         it("warns on the first write to a disc whose changes go nowhere", () => {
             const disc = fakeDisc({ name: "elite.ssd" });
             make().putDiscIn(0, disc);
-            expect(toasts()).toEqual([]);
+            expect(notices).toEqual([]);
             disc.onFirstWrite();
-            expect(toasts()).toEqual([expect.stringContaining("Changes to elite.ssd are not saved")]);
+            expect(notices).toEqual([expect.stringContaining("Changes to elite.ssd are not saved")]);
         });
 
         it("warns once, however many discs are written", () => {
@@ -114,7 +122,7 @@ describe("Drives", () => {
             drives.putDiscIn(1, second);
             first.onFirstWrite();
             second.onFirstWrite();
-            expect(toasts()).toHaveLength(1);
+            expect(notices).toHaveLength(1);
             drives.putDiscIn(0, fakeDisc({ name: "c.ssd" }));
             expect(fdc.drives[0].disc.onFirstWrite).toBeNull();
         });
@@ -131,7 +139,7 @@ describe("Drives", () => {
             const drives = make();
             await drives.downloadSsdOrDsd(0);
             drives.downloadHfe(1);
-            expect(toasts()).toEqual([
+            expect(notices).toEqual([
                 expect.stringContaining("no disc in drive 0"),
                 expect.stringContaining("no disc in drive 1"),
             ]);
@@ -167,7 +175,7 @@ describe("Drives", () => {
             drives.setTracksPerStep(0, 2);
             drives.putDiscIn(0, fakeDisc({ is40Track: false }));
             expect(fdc.loadDisc).toHaveBeenLastCalledWith(0, expect.anything(), 2);
-            expect(toasts()).toEqual([]);
+            expect(notices).toEqual([]);
         });
 
         it("follows a restored state's pitch when pinned, and leaves an auto drive be", () => {

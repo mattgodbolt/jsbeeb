@@ -329,4 +329,14 @@ export class AudioHandler {
         this._setEnabled(true);
         if (this.masterGain) this.masterGain.gain.value = 1;
     }
+
+    /** Closes the audio contexts and stops the stats chart. */
+    dispose() {
+        this.chart?.stop();
+        for (const context of [this.audioContext, this.audioContextM5000]) {
+            if (!context) continue;
+            context.onstatechange = null;
+            context.close().catch((error) => console.error("Error closing audio context:", error));
+        }
+    }
 }

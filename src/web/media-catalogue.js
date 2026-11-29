@@ -3,7 +3,6 @@ import { Schemas, splitImage } from "../media-resolver.js";
 import { findModel } from "../models.js";
 import { Parameters } from "./parameters.js";
 import { readStored, writeStored } from "./stored-json.js";
-import { localStore } from "./browser-storage.js";
 
 /**
  * One shape for everything the media window can list, whichever source it
@@ -258,7 +257,7 @@ export const describeSessionFile = (key, name, kind, sameName = { order: 1, coun
 });
 
 /** The discs held in the browser's storage, by name. */
-export function browserDiscNames(storage = localStore()) {
+export function browserDiscNames(storage) {
     const names = [];
     for (let i = 0; i < storage.length; ++i) {
         const key = storage.key(i);
@@ -279,7 +278,8 @@ const outlivesSession = ({ ref }) => !ref.startsWith("session:");
  * later visit could load. Storage that refuses only means the list does not outlive the page.
  */
 export class RecentMedia {
-    constructor(storage = () => window.localStorage) {
+    /** @param {(() => Storage) | null} storage where the list is kept, or null to keep it for this page only */
+    constructor(storage) {
         this.storage = storage;
         this.entries = this.read();
     }

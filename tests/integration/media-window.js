@@ -13,6 +13,7 @@ import { MachineSwitch } from "../../src/web/machine-switch.js";
 import { Drives } from "../../src/web/drives.js";
 import { RecentMedia, describeRef } from "../../src/web/media-catalogue.js";
 import { followMedia } from "../../src/web/media-reports.js";
+import { notify, reportLoadFailure } from "../../src/web/reporting.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { TestMachine } from "../../src/test-machine.js";
 import { domFromIndexHtml, fakeUrlState, teardownDom } from "../unit/helpers.js";
@@ -47,6 +48,7 @@ describe("the media window against a real machine", () => {
             hasDiscDrives: machine.model.hasDiscDrives,
             driveTracks,
             confirm: async () => false,
+            onNotice: notify,
         });
         const media = new MediaLoader({
             processor: machine.processor,
@@ -54,7 +56,9 @@ describe("the media window against a real machine", () => {
             drives,
             isSnapshotFile: () => false,
             loadSnapshot: () => {},
-            recent: new RecentMedia(),
+            recent: new RecentMedia(() => window.localStorage),
+            onNotice: notify,
+            onLoadFailure: reportLoadFailure,
         });
         followMedia(media, urlState);
         const window = new MediaWindow({

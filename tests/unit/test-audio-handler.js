@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Scheduler } from "../../src/scheduler.js";
 import { AudioHandler, AudioState } from "../../src/web/audio-handler.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
-import { stubAudioContext } from "../helpers/stub-audio-context.js";
+import { stubWebAudio } from "../helpers/stub-audio-context.js";
 import { teardownDom } from "./helpers.js";
 
 describe("AudioHandler", () => {
@@ -13,50 +13,8 @@ describe("AudioHandler", () => {
     let states;
     let notices;
 
-    function fakeContext(hasWorklet, addModule) {
-        return {
-            ...stubAudioContext(),
-            destination: {},
-            audioWorklet: hasWorklet ? { addModule } : undefined,
-            decodeAudioData: async (data) => {
-                if (!/^(RIFF|ID3)/.test(new TextDecoder().decode(data.slice(0, 4))))
-                    throw new DOMException("Decoding failed", "EncodingError");
-                return { duration: 1 };
-            },
-            resume: async () => {},
-        };
-    }
-
-    function stubAudio({ hasWorklet = true, addModule = async () => {} } = {}) {
-        vi.stubGlobal(
-            "AudioContext",
-            class {
-                constructor(options) {
-                    const context = fakeContext(hasWorklet, addModule);
-                    context.options = options;
-                    contexts.push(context);
-                    return context;
-                }
-            },
-        );
-        vi.stubGlobal(
-            "AudioWorkletNode",
-            class {
-                constructor(context, name, options) {
-                    this.name = name;
-                    this.options = options;
-                    worklets.push(this);
-                    this.port = {
-                        posted: [],
-                        postMessage(message) {
-                            this.posted.push(message);
-                        },
-                        onmessage: null,
-                    };
-                }
-                connect() {}
-            },
-        );
+    function stubAudio(options) {
+        ({ contexts, worklets } = stubWebAudio(options));
     }
 
     /** The worklet node built under `name`, once the handler has built it. */
@@ -265,6 +223,17 @@ describe("AudioHandler", () => {
 
             expect(contexts).toHaveLength(2);
             expect(contexts[1].options).toEqual({ sampleRate: 46875 });
+        });
+
+        it("closes both its audio contexts when disposed, and hears no more of their state", () => {
+            const handler = makeHandler({ hasMusic5000: true });
+
+            handler.dispose();
+
+            expect(contexts.map((context) => [context.close.mock.calls.length, context.onstatechange])).toEqual([
+                [1, null],
+                [1, null],
+            ]);
         });
 
         it("gives the Music 5000 worklet the latency target, and its changes, along with the main one", async () => {

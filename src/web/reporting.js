@@ -1,17 +1,9 @@
 import { toast } from "./toast.js";
-
-export const errorText = (error) => error?.message ?? `${error}`;
+import { errorText } from "../notice.js";
 
 export function reportLoadFailure(description, error) {
     console.error(`Error loading ${description}:`, error);
     toast(`Could not load ${description}: ${errorText(error)}`, { title: "Loading" });
-}
-
-export function reportIgnoredFiles(name, ignored) {
-    if (!ignored.length) return;
-    toast(`Loaded ${name}. The archive also holds ${ignored.join(", ")}, and only one file is loaded from it.`, {
-        title: "Archive",
-    });
 }
 
 /** Toasts a notice, the `{ message, title, quietKey }` a component reports through `onNotice` or a NoticeEvent. */

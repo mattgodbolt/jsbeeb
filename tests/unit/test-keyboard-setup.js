@@ -58,6 +58,7 @@ describe("KeyboardSetup", () => {
         dbgr = { toggleDebugger: vi.fn(), togglePanels: vi.fn() };
         keys = new PanelKeys(new PanelArrangement(() => window.localStorage));
         loop = stubLoop();
+        domFromIndexHtml("ime-reset");
         setup = new KeyboardSetup({
             actions,
             accessibilitySwitches,
@@ -67,6 +68,8 @@ describe("KeyboardSetup", () => {
             keys,
             keyLayout: "physical",
             target: document,
+            imeResetField: document.getElementById("ime-reset"),
+            onNotice: () => {},
         });
     });
 
@@ -88,6 +91,7 @@ describe("KeyboardSetup", () => {
             dbgr,
             keys,
             target: machine,
+            onNotice: () => {},
         });
         const bubbling = (type, init) => new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
         const heard = () => ({
@@ -115,6 +119,38 @@ describe("KeyboardSetup", () => {
         onMachine.dispose();
         useEverything(inside);
         expect(heard()).toEqual({ down: 1, up: 1, go: 1, paste: 1 });
+    });
+
+    it("lets go of every key when focus leaves an element it listens on, not as focus moves within it", () => {
+        setup.dispose();
+        const machine = document.body.appendChild(document.createElement("div"));
+        const inside = machine.appendChild(document.createElement("button"));
+        const alsoInside = machine.appendChild(document.createElement("button"));
+        const outside = document.body.appendChild(document.createElement("button"));
+        const onMachine = new KeyboardSetup({
+            actions,
+            accessibilitySwitches,
+            processor,
+            loop,
+            dbgr,
+            keys,
+            target: machine,
+            onNotice: () => {},
+        });
+
+        inside.focus();
+        alsoInside.focus();
+        expect(processor.sysvia.clearKeys).not.toHaveBeenCalled();
+        outside.focus();
+        expect(processor.sysvia.clearKeys).toHaveBeenCalledTimes(1);
+        onMachine.dispose();
+    });
+
+    it("leaves the document's keys held as focus moves about the page, which lets go of them on window blur", () => {
+        const button = document.body.appendChild(document.createElement("button"));
+        button.focus();
+        button.blur();
+        expect(processor.sysvia.clearKeys).not.toHaveBeenCalled();
     });
 
     describe("the accessibility switches", () => {
@@ -200,7 +236,6 @@ describe("KeyboardSetup", () => {
     });
 
     it("passes focus through a text field and back on a dead key", () => {
-        domFromIndexHtml("ime-reset");
         const button = document.createElement("button");
         document.body.append(button);
         button.focus();

@@ -182,7 +182,16 @@ export class EmulationLoop extends EventTarget {
         this.virtualSpeed = new VirtualSpeed(cpuSpeed);
         this.audioDebugLog = { start: 0, ticks: 0, cycles: 0, maxIdle: 0, maxExecute: 0, maxPaint: 0, maxSnapshot: 0 };
 
-        document.addEventListener("visibilitychange", () => this.holdWhileHidden(), false);
+        this.pageListeners = new AbortController();
+        document.addEventListener("visibilitychange", () => this.holdWhileHidden(), {
+            signal: this.pageListeners.signal,
+        });
+    }
+
+    /** Stops the machine for good and lets go of the page. */
+    dispose() {
+        this.hold("disposal");
+        this.pageListeners.abort();
     }
 
     isRunning() {

@@ -252,7 +252,7 @@ describe("SnapshotUI", () => {
                 hasDiscDrives: true,
                 driveTracks: [DriveTracks.auto, DriveTracks.auto],
             });
-            slots = new MediaSlots({ loader: deps.media, drives, processor: { fdc }, recent: new RecentMedia() });
+            slots = new MediaSlots({ loader: deps.media, drives, processor: { fdc }, recent: new RecentMedia(null) });
             followMedia({ slots, drives }, deps.urlState);
             deps.processor.fdc = fdc;
             deps.media.slots = slots;
