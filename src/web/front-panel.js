@@ -1,6 +1,8 @@
 import { toast } from "./toast.js";
 import { noteFeature } from "./analytics.js";
 import { shortcutLabel } from "./shortcuts.js";
+import { TickEvent } from "./emulation-loop.js";
+import { FirstOutputEvent, PrinterOutputEvent } from "../printer.js";
 
 const VirtualMhzUpdateMs = 3333;
 
@@ -28,12 +30,12 @@ export class FrontPanel {
         this.printer = printer;
         this.printerWindow = null;
         this.printerTextArea = null;
-        loop.addEventListener("tick", () => {
+        loop.addEventListener(TickEvent.type, () => {
             this.syncLights();
             this.syncSpeed();
         });
-        printer.addEventListener("output", (event) => this.printChar(event.detail));
-        printer.addEventListener("first-output", () =>
+        printer.addEventListener(PrinterOutputEvent.type, ({ char }) => this.printChar(char));
+        printer.addEventListener(FirstOutputEvent.type, () =>
             toast(`Printer output is being kept. Press ${shortcutLabel("Alt-B")} to open the printer window.`, {
                 title: "Printer",
                 quietKey: "quietPrinterOutput",

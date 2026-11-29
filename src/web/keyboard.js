@@ -1,5 +1,6 @@
 import { isUserRemapped, keyCodes } from "../keymap.js";
 import { Typist } from "../typist.js";
+import { NoticeEvent } from "../notice.js";
 
 export const isMac = typeof window !== "undefined" && /^Mac/i.test(window.navigator?.platform || "");
 const InputMethodKeyCode = 229;
@@ -266,14 +267,12 @@ export class Keyboard extends EventTarget {
         if (this.saidCapsLockIsTapped) return;
         this.saidCapsLockIsTapped = true;
         this.dispatchEvent(
-            new CustomEvent("notice", {
-                detail: {
-                    message:
-                        "macOS sends no key up for caps lock, so jsbeeb can only tap it. " +
-                        "For a game that holds caps lock for left or fire, remap that key instead.",
-                    title: "Keyboard",
-                    quietKey: "warnedAboutRubbishMacs",
-                },
+            new NoticeEvent({
+                message:
+                    "macOS sends no key up for caps lock, so jsbeeb can only tap it. " +
+                    "For a game that holds caps lock for left or fire, remap that key instead.",
+                title: "Keyboard",
+                quietKey: "warnedAboutRubbishMacs",
             }),
         );
     }

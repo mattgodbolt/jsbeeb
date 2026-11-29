@@ -1,5 +1,6 @@
 import { IrqSource } from "./6502.js";
 import { assetUrl, loadData } from "./loader.js";
+import { NoticeEvent } from "./notice.js";
 
 // Code ported from Beebem (C to .js) by Jason Robson
 const TELETEXT_FRAME_SIZE = 860;
@@ -33,8 +34,7 @@ Status register:
 */
 
 /**
- * Emulates the Acorn teletext adaptor. Dispatches a `notice` CustomEvent, carrying a
- * `message` in its detail, when a channel's stream cannot be loaded.
+ * Emulates the Acorn teletext adaptor. Dispatches a NoticeEvent when a channel's stream cannot be loaded.
  */
 export class TeletextAdaptor extends EventTarget {
     constructor(cpu) {
@@ -77,10 +77,8 @@ export class TeletextAdaptor extends EventTarget {
             if (request !== this.streamRequest) return;
             console.error(`Teletext adaptor: failed to load channel ${channel}`, error);
             this.dispatchEvent(
-                new CustomEvent("notice", {
-                    detail: {
-                        message: `Teletext channel ${channel} could not be loaded (${error?.message ?? error}). The adaptor carries on with nothing to show.`,
-                    },
+                new NoticeEvent({
+                    message: `Teletext channel ${channel} could not be loaded (${error?.message ?? error}). The adaptor carries on with nothing to show.`,
                 }),
             );
             return;

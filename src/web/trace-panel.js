@@ -2,7 +2,7 @@ import { hexbyte, hexword } from "../hex.js";
 import { recentInstructions, TraceDepth } from "../instruction-trace.js";
 import { cycleCount } from "../lockstep.js";
 import { setText } from "./dom-utils.js";
-import { DebugGroup, MenuGroup, panelShell } from "./floating-panel.js";
+import { DebugGroup, MenuGroup, PanelCloseEvent, PanelOpenEvent, panelShell } from "./floating-panel.js";
 import { EndEdge, StartEdge } from "./panel-layout.js";
 
 const MinPanelSize = { w: 360, h: 100 };
@@ -78,8 +78,8 @@ export class TracePanel {
             const at = e.target.closest("[data-address]");
             if (at) showCode(Number(at.dataset.address));
         });
-        floating.addEventListener("open", () => this.refresh());
-        floating.addEventListener("close", () => (this._tracing = null));
+        floating.addEventListener(PanelOpenEvent.type, () => this.refresh());
+        floating.addEventListener(PanelCloseEvent.type, () => (this._tracing = null));
     }
 
     setCpu(cpu) {

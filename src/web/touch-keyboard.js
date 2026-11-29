@@ -1,5 +1,6 @@
 import "./touch-keyboard.css";
 import { navbarHeightOf } from "./floating-panel.js";
+import { TickEvent } from "./emulation-loop.js";
 import { toast } from "./toast.js";
 import { keepLocally, localStore } from "./browser-storage.js";
 
@@ -371,7 +372,7 @@ export class TouchKeyboard {
         window.addEventListener("pointerup", (evt) => this.release(evt));
         window.addEventListener("pointercancel", (evt) => this.release(evt));
         window.addEventListener("blur", () => this.releaseAll());
-        loop.addEventListener("tick", () => {
+        loop.addEventListener(TickEvent.type, () => {
             this.presses.sendDueReleases(this.machineMs());
             this.syncLeds();
         });

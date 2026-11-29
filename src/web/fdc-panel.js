@@ -1,4 +1,5 @@
 import { hexbyte } from "../hex.js";
+import { HeadStopEvent, SeekEndEvent, SeekStartEvent, StartSpinningEvent, StopSpinningEvent } from "../disc-drive.js";
 import {
     Command as IntelCommand,
     DriveOut,
@@ -455,17 +456,17 @@ const HeadSection = {
 function driveEvents(drive, driveIndex, log) {
     const say = (text) => log({ kind: "drive", text: `drive ${driveIndex}: ${text}` });
     return [
-        ["startSpinning", () => say("motor on")],
-        ["stopSpinning", () => say("motor off")],
+        [StartSpinningEvent.type, () => say("motor on")],
+        [StopSpinningEvent.type, () => say("motor off")],
         [
-            "seekStart",
+            SeekStartEvent.type,
             ({ steps, stepMs }) =>
                 say(
                     `stepping ${Math.abs(steps)} ${Math.abs(steps) === 1 ? "track" : "tracks"} ${steps > 0 ? "in" : "out"}, ${stepMs} ms a step`,
                 ),
         ],
-        ["seekEnd", () => say(`head on track ${drive.logicalTrack}`)],
-        ["headStop", () => say(`head against its stop at track ${drive.logicalTrack}`)],
+        [SeekEndEvent.type, () => say(`head on track ${drive.logicalTrack}`)],
+        [HeadStopEvent.type, () => say(`head against its stop at track ${drive.logicalTrack}`)],
     ].map(([type, listener]) => ({ drive, type, listener }));
 }
 

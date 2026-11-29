@@ -1,7 +1,7 @@
 import { hexword } from "../hex.js";
 import { RamStat, RomStat } from "../6502.js";
 import { formatWatch, parseCondition, WatchFormats, writeStops } from "../watches.js";
-import { FloatingPanel, MenuGroup } from "./floating-panel.js";
+import { FloatingPanel, MenuGroup, PanelCloseEvent } from "./floating-panel.js";
 import { StartEdge } from "./panel-layout.js";
 import { bindGotoForm } from "./debug-dom.js";
 import { placePopup, popupBehaviour, setText, textButton } from "./dom-utils.js";
@@ -73,7 +73,7 @@ export class WatchPanel {
             arrangement,
         });
         this.floating.whileOpen(() => this.update());
-        this.floating.addEventListener("close", () => this._showPopup(null));
+        this.floating.addEventListener(PanelCloseEvent.type, () => this._showPopup(null));
         popupBehaviour(
             this._menu,
             () => (this._openPopup ? [this._openPopup.opener, this._openPopup.popup] : null),

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { IrqSource } from "../../src/6502.js";
 import { Acia } from "../../src/acia.js";
+import { NoticeEvent } from "../../src/notice.js";
 import { Scheduler } from "../../src/scheduler.js";
 import { findModel } from "../../src/models.js";
 import { expectSnapshotRoundTrips } from "../helpers/snapshot-round-trip.js";
@@ -157,7 +158,7 @@ describe("Acia", () => {
         it("should raise one notice for a burst of overruns", () => {
             const { acia } = createAcia();
             const notices = [];
-            acia.addEventListener("notice", (event) => notices.push(event.detail));
+            acia.addEventListener(NoticeEvent.type, (event) => notices.push(event));
 
             acia.receive(0x41);
             expect(notices).toHaveLength(0);

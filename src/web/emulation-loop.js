@@ -28,6 +28,84 @@ const DefaultBenchmarkCycles = 10 * 1000 * 1000;
 const BenchmarkFrameSkip = 1000000;
 const VirtualSpeedRestartSeconds = 10;
 
+/** The loop has started or stopped running the machine. */
+export class RunningEvent extends Event {
+    static type = "running";
+
+    constructor() {
+        super(RunningEvent.type);
+    }
+}
+
+/** A timer tick, or a vsync that runs the machine; the first tick only takes the time. */
+export class TickEvent extends Event {
+    static type = "tick";
+
+    constructor() {
+        super(TickEvent.type);
+    }
+}
+
+/** A tick has ended an emulated frame's worth of cycles, at most once a tick. */
+export class FrameCaptureEvent extends Event {
+    static type = "frame-capture";
+
+    constructor() {
+        super(FrameCaptureEvent.type);
+    }
+}
+
+/**
+ * Straight after a FrameCaptureEvent, a tick has ended RewindCaptureInterval frames' worth of cycles, for whoever
+ * keeps the machine's history.
+ */
+export class RewindCaptureEvent extends Event {
+    static type = "rewind-capture";
+
+    constructor() {
+        super(RewindCaptureEvent.type);
+    }
+}
+
+/** A pause has started or ended. */
+export class PauseEvent extends Event {
+    static type = "pause";
+
+    constructor() {
+        super(PauseEvent.type);
+    }
+}
+
+/** Turbo has been toggled. */
+export class TurboEvent extends Event {
+    static type = "turbo";
+
+    constructor() {
+        super(TurboEvent.type);
+    }
+}
+
+/** The machine threw while running; the loop stops in the debugger and throws it on. */
+export class LoopErrorEvent extends Event {
+    static type = "loop-error";
+
+    /** @param {unknown} error */
+    constructor(error) {
+        super(LoopErrorEvent.type);
+        /** @type {unknown} what the machine threw */
+        this.error = error;
+    }
+}
+
+/** The machine's state is being replaced, so neither a debugger run to a stop nor what was captured before applies. */
+export class ReplacingStateEvent extends Event {
+    static type = "replacing-state";
+
+    constructor() {
+        super(ReplacingStateEvent.type);
+    }
+}
+
 class VirtualSpeed {
     constructor(cpuSpeed) {
         this.restartCycles = VirtualSpeedRestartSeconds * cpuSpeed;
@@ -51,14 +129,8 @@ class VirtualSpeed {
 /**
  * Runs the machine in real time: the tick that turns wall-clock time into
  * cycles, starting and stopping, the audio lead, fast-forward and the speed
- * it runs at. Owns `running`, and dispatches a "running" event whenever it
- * changes hands, "tick" on every timer tick and on every vsync that runs the
- * machine (the first tick only takes the time), "frame-capture" after a tick
- * that ends an emulated frame's worth of cycles (at most one a tick), and
- * "rewind-capture" straight after one that ends RewindCaptureInterval frames'
- * worth, for whoever keeps the machine's history. It also dispatches "pause"
- * when a pause starts or ends, "turbo" when turbo is toggled, and "error" with
- * the `error` the machine threw. What it has to say goes to `onNotice`.
+ * it runs at. Owns `running`, and dispatches the events above. What it has to
+ * say goes to `onNotice`.
  *
  * `mode` is a RunMode. Anything that needs the machine held still while it
  * works (a dialog, a snapshot, the rewind panel, a hidden tab) takes a `hold()`,
@@ -117,13 +189,9 @@ export class EmulationLoop extends EventTarget {
         return this.running;
     }
 
-    /**
-     * The machine's state is being replaced, so neither a debugger run to a stop nor what was captured before
-     * ("replacing-state") applies.
-     */
     replacingState() {
         this.dbgr.replacingState();
-        this.dispatchEvent(new Event("replacing-state"));
+        this.dispatchEvent(new ReplacingStateEvent());
     }
 
     go() {
@@ -143,7 +211,7 @@ export class EmulationLoop extends EventTarget {
     setMode(mode) {
         const wasPaused = this.isPaused();
         this.mode = mode;
-        if (this.isPaused() !== wasPaused) this.dispatchEvent(new Event("pause"));
+        if (this.isPaused() !== wasPaused) this.dispatchEvent(new PauseEvent());
         if (mode !== RunMode.debugging) this.dbgr.hide();
         if (!this.wanted()) {
             if (this.running) this.halt();
@@ -184,13 +252,13 @@ export class EmulationLoop extends EventTarget {
         if (this.running) return;
         this.audioHandler.unmute();
         this.running = true;
-        this.dispatchEvent(new Event("running"));
+        this.dispatchEvent(new RunningEvent());
         this.run();
     }
 
     halt() {
         this.running = false;
-        this.dispatchEvent(new Event("running"));
+        this.dispatchEvent(new RunningEvent());
         this.processor.stop();
         this.audioHandler.mute();
     }
@@ -207,7 +275,7 @@ export class EmulationLoop extends EventTarget {
             return;
         }
         this.fastAsPossible = !this.fastAsPossible;
-        this.dispatchEvent(new Event("turbo"));
+        this.dispatchEvent(new TurboEvent());
         const [now, next] = this.fastAsPossible ? ["on", "off"] : ["off", "on"];
         this.onNotice({ message: `Turbo is ${now}. ${shortcutLabel("Alt-T")} turns it ${next}.`, title: "Turbo" });
     }
@@ -295,7 +363,7 @@ export class EmulationLoop extends EventTarget {
         const start = performance.now();
         const { processor, display, audioHandler } = this;
         if (!this.lockstep) this.gamepad.update(processor);
-        this.dispatchEvent(new Event("tick"));
+        this.dispatchEvent(new TickEvent());
         if (this.emulatedTo !== 0) {
             let cycles;
             if (!speedy) {
@@ -321,10 +389,10 @@ export class EmulationLoop extends EventTarget {
                 if (rewindDue || this.frameCycleCounter >= this.frameCycles) {
                     // A tick of several frames captures once, and leaves no backlog of frames behind it.
                     this.frameCycleCounter %= this.frameCycles;
-                    this.dispatchEvent(new Event("frame-capture"));
+                    this.dispatchEvent(new FrameCaptureEvent());
                     if (rewindDue) {
                         this.rewindCycleCounter -= this.rewindCaptureCycles;
-                        this.dispatchEvent(new Event("rewind-capture"));
+                        this.dispatchEvent(new RewindCaptureEvent());
                     }
                     snapshotMs = performance.now() - end;
                 }
@@ -338,7 +406,7 @@ export class EmulationLoop extends EventTarget {
                         snapshotMs,
                     );
             } catch (e) {
-                this.dispatchEvent(new CustomEvent("error", { detail: { error: e } }));
+                this.dispatchEvent(new LoopErrorEvent(e));
                 this.stop(true);
                 throw e;
             }

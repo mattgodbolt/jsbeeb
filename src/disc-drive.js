@@ -35,37 +35,76 @@ export function attachDriveNoise(drives, ddNoise, replaying) {
         else ddNoise.spinDown();
     };
     for (const drive of drives) {
-        drive.addEventListener("startSpinning", () => {
+        drive.addEventListener(StartSpinningEvent.type, () => {
             numSpinning++;
             setTimeout(updateSpinStatus, SpinDebounceMs);
         });
-        drive.addEventListener("stopSpinning", () => {
+        drive.addEventListener(StopSpinningEvent.type, () => {
             numSpinning--;
             setTimeout(updateSpinStatus, SpinDebounceMs);
         });
-        drive.addEventListener("seekStart", (evt) => {
-            if (!replaying()) ddNoise.seekStart(evt.steps, evt.stepMs);
+        drive.addEventListener(SeekStartEvent.type, ({ steps, stepMs }) => {
+            if (!replaying()) ddNoise.seekStart(steps, stepMs);
         });
-        drive.addEventListener("seekEnd", (evt) => {
-            if (!replaying()) ddNoise.seekEnd(evt.steps);
+        drive.addEventListener(SeekEndEvent.type, ({ steps }) => {
+            if (!replaying()) ddNoise.seekEnd(steps);
         });
     }
 }
 
-/** The head is about to take `steps` steps, one every `stepMs`. */
-class SeekEvent extends Event {
+/** The drive's motor has started. */
+export class StartSpinningEvent extends Event {
+    static type = "startSpinning";
+
+    constructor() {
+        super(StartSpinningEvent.type);
+    }
+}
+
+/** The drive's motor has stopped. */
+export class StopSpinningEvent extends Event {
+    static type = "stopSpinning";
+
+    constructor() {
+        super(StopSpinningEvent.type);
+    }
+}
+
+/** The head is about to take some steps. */
+export class SeekStartEvent extends Event {
+    static type = "seekStart";
+
+    /**
+     * @param {number} steps
+     * @param {number} stepMs
+     */
     constructor(steps, stepMs) {
-        super("seekStart");
+        super(SeekStartEvent.type);
+        /** @type {number} how many, negative towards track 0 */
         this.steps = steps;
+        /** @type {number} the time between steps */
         this.stepMs = stepMs;
     }
 }
 
-/** The head has stopped after `steps` of the steps it was about to take. */
-class SeekEndEvent extends Event {
+/** The head has stopped stepping. */
+export class SeekEndEvent extends Event {
+    static type = "seekEnd";
+
+    /** @param {number} steps */
     constructor(steps) {
-        super("seekEnd");
+        super(SeekEndEvent.type);
+        /** @type {number} how many of the steps it was about to take it took */
         this.steps = steps;
+    }
+}
+
+/** The head was sent past either end of the surface and is against the stop. */
+export class HeadStopEvent extends Event {
+    static type = "headStop";
+
+    constructor() {
+        super(HeadStopEvent.type);
     }
 }
 
@@ -228,7 +267,7 @@ export class DiscDrive extends EventTarget {
         if (!this._spinning) {
             this._noteSpeed();
             this._spinning = true;
-            this.dispatchEvent(new Event("startSpinning"));
+            this.dispatchEvent(new StartSpinningEvent());
             this._timer.ensureScheduled(true, 1);
         }
     }
@@ -237,7 +276,7 @@ export class DiscDrive extends EventTarget {
         if (this._spinning) {
             this._noteSpeed();
             this._spinning = false;
-            this.dispatchEvent(new Event("stopSpinning"));
+            this.dispatchEvent(new StopSpinningEvent());
         }
     }
 
@@ -326,7 +365,7 @@ export class DiscDrive extends EventTarget {
         const steps = Math.sign(delta) * Math.ceil(Math.abs(target - this._track) / this._tracksPerStep);
         this._seekSteps = steps ? 0 : null;
         if (!steps) return;
-        this.dispatchEvent(new SeekEvent(steps, stepMs));
+        this.dispatchEvent(new SeekStartEvent(steps, stepMs));
     }
 
     /** The controller has finished stepping, whether or not it got as far as it said. */
@@ -348,7 +387,7 @@ export class DiscDrive extends EventTarget {
         const fraction = this.positionFraction;
         this._track = track;
         this.positionFraction = fraction;
-        if (isAgainstStop) this.dispatchEvent(new Event("headStop"));
+        if (isAgainstStop) this.dispatchEvent(new HeadStopEvent());
     }
 
     _checkTrackNeedsWrite() {
@@ -397,6 +436,6 @@ export class DiscDrive extends EventTarget {
         }
 
         if (this._spinning !== wasSpinning)
-            this.dispatchEvent(new Event(this._spinning ? "startSpinning" : "stopSpinning"));
+            this.dispatchEvent(this._spinning ? new StartSpinningEvent() : new StopSpinningEvent());
     }
 }

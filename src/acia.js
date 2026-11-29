@@ -4,6 +4,7 @@
 // http://www.classiccmp.org/dunfield/r/6850.pdf
 
 import { IrqSource } from "./6502.js";
+import { NoticeEvent } from "./notice.js";
 
 const StatusAddress = 0;
 
@@ -261,14 +262,12 @@ export class Acia extends EventTarget {
         if (this.saidOverrun) return;
         this.saidOverrun = true;
         this.dispatchEvent(
-            new CustomEvent("notice", {
-                detail: {
-                    message:
-                        "A serial byte arrived before the previous one was read, so it was lost. " +
-                        "A tape load that stops with Data? is usually this.",
-                    title: "Serial",
-                    quietKey: "quietSerialOverrun",
-                },
+            new NoticeEvent({
+                message:
+                    "A serial byte arrived before the previous one was read, so it was lost. " +
+                    "A tape load that stops with Data? is usually this.",
+                title: "Serial",
+                quietKey: "quietSerialOverrun",
             }),
         );
     }

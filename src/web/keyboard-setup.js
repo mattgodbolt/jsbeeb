@@ -1,5 +1,6 @@
 import { Keyboard } from "./keyboard.js";
-import { showNotice } from "./reporting.js";
+import { notify } from "./reporting.js";
+import { NoticeEvent } from "../notice.js";
 import { keyCodes } from "../keymap.js";
 import { Shortcuts } from "./shortcuts.js";
 import { RunMode } from "./emulation-loop.js";
@@ -71,7 +72,7 @@ export class KeyboardSetup {
             resetInputMethodFunction: resetInputMethod,
             keyLayout,
         }));
-        keyboard.addEventListener("notice", showNotice);
+        keyboard.addEventListener(NoticeEvent.type, notify);
 
         const runners = {
             toggleDebugger: () => dbgr.toggleDebugger(),

@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { Scheduler } from "../../src/scheduler.js";
 import { IntelFdc } from "../../src/intel-fdc.js";
 import { fake6502 } from "../../src/fake6502.js";
-import { DiscDrive } from "../../src/disc-drive.js";
+import { DiscDrive, SeekEndEvent, SeekStartEvent } from "../../src/disc-drive.js";
 import { Disc } from "../../src/disc.js";
 import { findModel } from "../../src/models.js";
 import { expectSnapshotRoundTrips } from "../helpers/snapshot-round-trip.js";
@@ -204,8 +204,8 @@ describe("Intel 8271 tests", function () {
         it("announces the steps its track register calls for, which the head takes wherever it is", () => {
             const { fdc, scheduler, drive } = makeFdc({ makeDrives: realDrives(1) });
             const events = [];
-            drive.addEventListener("seekStart", (event) => events.push([event.steps, event.stepMs]));
-            drive.addEventListener("seekEnd", (event) => events.push(`end after ${event.steps}`));
+            drive.addEventListener(SeekStartEvent.type, (event) => events.push([event.steps, event.stepMs]));
+            drive.addEventListener(SeekEndEvent.type, (event) => events.push(`end after ${event.steps}`));
             sendCommand(fdc, SpecifyCmd, BadTracksDrive0, 0xff, 0xff, 0);
             loadHeadOnDrive0(fdc);
             sendCommand(fdc, SeekCmd, 13);

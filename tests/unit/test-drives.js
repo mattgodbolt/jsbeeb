@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Drives } from "../../src/web/drives.js";
+import { Drives, TracksChangedEvent } from "../../src/web/drives.js";
 import { DiscLayout } from "../../src/disc.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { discFor } from "../../src/fdc.js";
@@ -152,14 +152,14 @@ describe("Drives", () => {
         it("moves the drive's switch, pins the drive there, and says so", () => {
             const drives = make();
             const seen = [];
-            drives.addEventListener("tracks-changed", (e) => seen.push(e.detail));
+            drives.addEventListener(TracksChangedEvent.type, ({ driveIndex }) => seen.push(driveIndex));
             drives.setTracksPerStep(1, 2);
             expect(fdc.drives[1].tracksPerStep).toBe(2);
             expect(drives.tracksPerStepForDrive(1)).toBe(2);
             drives.setTracksPerStep(1, 1);
             expect(fdc.drives[1].tracksPerStep).toBe(1);
             expect(drives.tracksPerStepForDrive(1)).toBe(1);
-            expect(seen).toEqual([{ driveIndex: 1 }, { driveIndex: 1 }]);
+            expect(seen).toEqual([1, 1]);
         });
 
         it("reads the next disc at the pitch the switch was thrown to", () => {
@@ -183,7 +183,7 @@ describe("Drives", () => {
         it("pins a drive that was on auto even when the switch does not move", () => {
             const drives = make();
             const seen = vi.fn();
-            drives.addEventListener("tracks-changed", seen);
+            drives.addEventListener(TracksChangedEvent.type, seen);
             drives.setTracksPerStep(0, 1);
             expect(drives.tracksPerStepForDrive(0)).toBe(1);
             expect(seen).toHaveBeenCalledTimes(1);

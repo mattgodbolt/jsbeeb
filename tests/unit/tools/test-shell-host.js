@@ -31,10 +31,10 @@ describe("the shells' stand-ins", () => {
     it("dispatches an event to each listener until it is removed", () => {
         const target = new EventTarget();
         const listener = vi.fn();
-        target.addEventListener("notice", listener);
-        target.dispatchEvent(new CustomEvent("notice", { detail: 1 }));
-        target.removeEventListener("notice", listener);
-        target.dispatchEvent(new CustomEvent("notice", { detail: 2 }));
+        target.addEventListener("ping", listener);
+        target.dispatchEvent(new CustomEvent("ping", { detail: 1 }));
+        target.removeEventListener("ping", listener);
+        target.dispatchEvent(new CustomEvent("ping", { detail: 2 }));
         expect(listener.mock.calls.map(([event]) => event.detail)).toEqual([1]);
     });
 });

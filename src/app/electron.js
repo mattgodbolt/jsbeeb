@@ -2,6 +2,9 @@
 // Handles IPC communication for loading disc/tape images and showing modals from Electron's main process.
 
 import { describeRef } from "../web/media-catalogue.js";
+import { ArrangementChangeEvent } from "../web/floating-panel.js";
+import { SlotChangedEvent } from "../web/media-slots.js";
+import { SettingsChangeEvent } from "../web/settings.js";
 
 function init(args) {
     const { loadStateFile, modals, actions, settings, media, panels } = args;
@@ -25,7 +28,7 @@ function init(args) {
             panels.listed().map(({ id, title, menuGroup, isOpen }) => ({ id, title, menuGroup, open: isOpen })),
         );
     sendPanels();
-    panels.addEventListener("change", sendPanels);
+    panels.addEventListener(ArrangementChangeEvent.type, sendPanels);
     api.onTogglePanel(({ id }) =>
         panels
             .listed()
@@ -45,9 +48,9 @@ function init(args) {
         });
     }
 
-    settings.addEventListener("change", (e) => api.saveSettings(e.detail));
-    slots.addEventListener("changed", (e) => {
-        if (!e.detail.slot.busy) api.saveSettings(e.detail.slot.urlParams());
+    settings.addEventListener(SettingsChangeEvent.type, ({ changes }) => api.saveSettings(changes));
+    slots.addEventListener(SlotChangedEvent.type, ({ slot }) => {
+        if (!slot.busy) api.saveSettings(slot.urlParams());
     });
 }
 

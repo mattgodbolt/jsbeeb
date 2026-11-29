@@ -6,6 +6,7 @@ import { LoadSD } from "../mmc.js";
 import { tubeModelFor } from "../models.js";
 import { errorText } from "./reporting.js";
 import { loadData } from "../loader.js";
+import { NoticeEvent } from "../notice.js";
 
 /**
  * The machine's fittings as the CPU wants them handed over. Pure, so the bank
@@ -124,9 +125,8 @@ export class Machine {
         printer.attach(this.processor);
         // The same pad presses the Atom's keys too.
         if (model.isAtom) this.processor.atommc.attachGamepad(gamepad);
-        const passOn = (event) => onNotice(event.detail);
-        this.processor.teletextAdaptor?.addEventListener("notice", passOn);
-        this.processor.acia.addEventListener("notice", passOn);
+        this.processor.teletextAdaptor?.addEventListener(NoticeEvent.type, onNotice);
+        this.processor.acia.addEventListener(NoticeEvent.type, onNotice);
     }
 
     /**

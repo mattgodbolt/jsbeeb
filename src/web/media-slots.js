@@ -11,6 +11,60 @@ export const LoadResult = Object.freeze({
     nothing: "nothing",
 });
 
+/** Media has gone into a slot or come out of it. */
+export class SlotInstalledEvent extends Event {
+    static type = "installed";
+
+    /** @param {Slot} slot */
+    constructor(slot) {
+        super(SlotInstalledEvent.type);
+        /** @type {Slot} */
+        this.slot = slot;
+    }
+}
+
+/** Something about a slot has moved: what it holds, how it is known, the load in flight or the last failure. */
+export class SlotChangedEvent extends Event {
+    static type = "changed";
+
+    /** @param {Slot} slot */
+    constructor(slot) {
+        super(SlotChangedEvent.type);
+        /** @type {Slot} */
+        this.slot = slot;
+    }
+}
+
+/** A load or put has ended. */
+export class MediaLoadEvent extends Event {
+    static type = "media-load";
+
+    /**
+     * @param {object} load
+     * @param {Slot} load.slot
+     * @param {string | undefined} load.entry
+     * @param {string | undefined} load.ref
+     * @param {string} [load.source]
+     * @param {string} load.result
+     * @param {unknown} [load.error]
+     */
+    constructor({ slot, entry, ref, source, result, error }) {
+        super(MediaLoadEvent.type);
+        /** @type {Slot} */
+        this.slot = slot;
+        /** @type {string | undefined} how it was asked for, as MediaSlots.load's and put's `entry` */
+        this.entry = entry;
+        /** @type {string | undefined} the reference it ended up with */
+        this.ref = ref;
+        /** @type {string | undefined} the descriptor's source, for a load */
+        this.source = source;
+        /** @type {string} a LoadResult */
+        this.result = result;
+        /** @type {unknown} why it failed */
+        this.error = error;
+    }
+}
+
 /** One place media goes: a drive or the deck. What it holds is read from the machine itself. */
 class Slot {
     constructor(slots, kind, index) {
@@ -61,10 +115,7 @@ class Slot {
  * owner of what it holds, how it is known, the load in flight and the last failure, so every
  * route that changes one (the list, a dropped file, the URL at startup, the desktop menu, a
  * restored state) comes through here and the rest of the page only listens. A load asked for
- * later always wins over one still in flight, whichever finishes first. Raises "changed" with
- * the slot whenever any of that moves, "installed" with the slot when media goes in or comes
- * out, and "load" with how each load or put ended: the slot, `entry`, the `ref` it ended up
- * with, the descriptor's `source`, the `result` (a LoadResult) and any `error`.
+ * later always wins over one still in flight, whichever finishes first.
  */
 export class MediaSlots extends EventTarget {
     /**
@@ -175,7 +226,7 @@ export class MediaSlots extends EventTarget {
         slot.ref = media ? ref : undefined;
         slot.inUrl = inUrl;
         if (recent && slot.ref) this.recent.note(slot.ref, slot.kind);
-        this.dispatchEvent(new CustomEvent("installed", { detail: { slot } }));
+        this.dispatchEvent(new SlotInstalledEvent(slot));
         this.changed(slot);
     }
 
@@ -185,11 +236,11 @@ export class MediaSlots extends EventTarget {
         for (const slot of this.all) this.changed(slot);
     }
 
-    reportLoad(detail) {
-        this.dispatchEvent(new CustomEvent("load", { detail }));
+    reportLoad(load) {
+        this.dispatchEvent(new MediaLoadEvent(load));
     }
 
     changed(slot) {
-        this.dispatchEvent(new CustomEvent("changed", { detail: { slot } }));
+        this.dispatchEvent(new SlotChangedEvent(slot));
     }
 }

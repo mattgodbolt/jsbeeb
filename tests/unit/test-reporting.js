@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { errorText, reportIgnoredFiles, reportLoadFailure, showNotice } from "../../src/web/reporting.js";
+import { errorText, notify, reportIgnoredFiles, reportLoadFailure } from "../../src/web/reporting.js";
+import { NoticeEvent } from "../../src/notice.js";
 import { teardownDom, toasts } from "./helpers.js";
 
 describe("reporting", () => {
@@ -51,9 +52,9 @@ describe("reporting", () => {
         });
     });
 
-    describe("showNotice", () => {
+    describe("notify", () => {
         it("toasts a component's notice event", () => {
-            showNotice(new CustomEvent("notice", { detail: { message: "Tape motor on", title: "Tape" } }));
+            notify(new NoticeEvent({ message: "Tape motor on", title: "Tape" }));
             expect(toasts()).toEqual([expect.stringContaining("Tape motor on")]);
         });
     });

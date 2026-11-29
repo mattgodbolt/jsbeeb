@@ -2,7 +2,7 @@
 // everyone is doing can be seen at a glance, and the pane it opens: the link to join, each peer's
 // numbers as they come, and the session's report to save.
 
-import { FloatingPanel } from "./floating-panel.js";
+import { FloatingPanel, PanelCloseEvent, PanelOpenEvent } from "./floating-panel.js";
 import { EndEdge, StartEdge } from "./panel-layout.js";
 
 const MinPaneSize = { w: 300, h: 120 };
@@ -112,7 +112,7 @@ export class SessionPanel {
         });
         const readout = root.querySelector(".slot-readout");
         readout.addEventListener("click", () => this.floating.toggle());
-        for (const event of ["open", "close"])
+        for (const event of [PanelOpenEvent.type, PanelCloseEvent.type])
             this.floating.addEventListener(event, () => readout.setAttribute("aria-expanded", this.floating.isOpen));
         pane.querySelector(".session-you").textContent = `You are ${name}`;
         pane.querySelector(".session-link").textContent = link;

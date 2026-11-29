@@ -30,7 +30,7 @@ import { Autoboot } from "./web/autoboot.js";
 import { Display } from "./web/display.js";
 import { persistenceSettings } from "./web/canvas.js";
 import { Layout } from "./web/layout.js";
-import { EmulationLoop, RunMode } from "./web/emulation-loop.js";
+import { EmulationLoop, LoopErrorEvent, PauseEvent, RunMode, TickEvent, TurboEvent } from "./web/emulation-loop.js";
 import { RunControls } from "./web/run-controls.js";
 import { exposeConsoleSurface } from "./web/console-surface.js";
 import { KeyboardSetup } from "./web/keyboard-setup.js";
@@ -44,7 +44,7 @@ import { Drives } from "./web/drives.js";
 import { UrlState } from "./web/url-state.js";
 import { Modals } from "./web/modals.js";
 import { Settings } from "./web/settings.js";
-import { Config } from "./web/config.js";
+import { Config, RestartRequiredEvent } from "./web/config.js";
 import { SpeechOutput } from "./web/speech-output.js";
 import { MidiOutput } from "./web/midi-output.js";
 import { Printer } from "./printer.js";
@@ -292,10 +292,10 @@ const loop = new EmulationLoop({
     audioStatsNode,
     onNotice: notify,
 });
-loop.addEventListener("pause", () => noteFeature("pause", loop.isPaused() ? "enter" : "leave"));
-loop.addEventListener("turbo", () => noteFeature("turbo", loop.fastAsPossible ? "enter" : "leave"));
-loop.addEventListener("error", (event) => noteError("loop", event.detail.error));
-loop.addEventListener("tick", () =>
+loop.addEventListener(PauseEvent.type, () => noteFeature("pause", loop.isPaused() ? "enter" : "leave"));
+loop.addEventListener(TurboEvent.type, () => noteFeature("turbo", loop.fastAsPossible ? "enter" : "leave"));
+loop.addEventListener(LoopErrorEvent.type, ({ error }) => noteError("loop", error));
+loop.addEventListener(TickEvent.type, () =>
     midiOutput.beginBatch(processor.scheduler.epoch, performance.now(), cpuSpeed, loop.isSpeedy()),
 );
 dbgr.attachLoop(loop);
@@ -490,7 +490,7 @@ settings.on("microphoneChannel", (channel) => {
     rerouteAnalogue();
     if (channel !== undefined) inputs.setupMicrophone();
 });
-config.addEventListener("restart-required", async () => {
+config.addEventListener(RestartRequiredEvent.type, async () => {
     const restart = await modals.confirm(
         "Your change is saved, but only takes effect when the emulator restarts. Restart now?",
         "Restart now",

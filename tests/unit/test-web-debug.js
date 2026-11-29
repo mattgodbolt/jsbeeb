@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Debugger, ToolbarKeys } from "../../src/web/debug.js";
 import { DisassemblyKeys } from "../../src/web/disassembly-view.js";
 import { Gap } from "../../src/web/panel-layout.js";
-import { RunMode } from "../../src/web/emulation-loop.js";
+import { RunMode, RunningEvent } from "../../src/web/emulation-loop.js";
 import { fake6502 } from "../../src/fake6502.js";
 import { findModel, TEST_65C12 } from "../../src/models.js";
 import { FakeVideo } from "../../src/video.js";
@@ -247,7 +247,7 @@ describe("Debugger", () => {
             const endLine = () => document.querySelector("#callstack-panel .cs-end").textContent;
             expect(endLine()).toMatch(/shows while the machine is stopped/);
             stoppedLoop.running = false;
-            stoppedLoop.dispatchEvent(new Event("running"));
+            stoppedLoop.dispatchEvent(new RunningEvent());
             expect(endLine()).toMatch(/shows while the machine is stopped/);
             await Promise.resolve();
             expect(endLine()).toMatch(/no history to search/);
@@ -574,7 +574,7 @@ describe("Debugger", () => {
             it("offers what the machine can do as it is", () => {
                 expect(enabled()).toEqual(["go", "step", "stepOver", "stepOut", "runToCursor", "runToVsync"]);
                 stoppedLoop.running = true;
-                stoppedLoop.dispatchEvent(new Event("running"));
+                stoppedLoop.dispatchEvent(new RunningEvent());
                 expect(enabled()).toEqual(["stop"]);
             });
 
@@ -1354,7 +1354,7 @@ describe("Debugger", () => {
                     "overridden",
                 );
                 stoppedLoop.go();
-                stoppedLoop.dispatchEvent(new Event("running"));
+                stoppedLoop.dispatchEvent(new RunningEvent());
                 expect([document.querySelector("#trace-panel .trace-status").textContent, traced()]).toEqual([
                     expect.stringMatching(/^Stop the machine/),
                     [],

@@ -1,11 +1,30 @@
-/**
- * Centronics printer attached to the user VIA: acknowledges each character and keeps the most
- * recent output so it can be shown whenever a printer window is opened. Dispatches "output" with
- * each character as its detail, and "first-output" once, when the machine first prints.
- */
-
 export const MaxBufferedChars = 64 * 1024;
 
+/** The machine has printed a character. */
+export class PrinterOutputEvent extends Event {
+    static type = "output";
+
+    /** @param {string} char */
+    constructor(char) {
+        super(PrinterOutputEvent.type);
+        /** @type {string} */
+        this.char = char;
+    }
+}
+
+/** The machine has printed for the first time, just before the PrinterOutputEvent for that character. */
+export class FirstOutputEvent extends Event {
+    static type = "first-output";
+
+    constructor() {
+        super(FirstOutputEvent.type);
+    }
+}
+
+/**
+ * Centronics printer attached to the user VIA: acknowledges each character and keeps the most
+ * recent output so it can be shown whenever a printer window is opened.
+ */
 export class Printer extends EventTarget {
     constructor() {
         super();
@@ -45,8 +64,8 @@ export class Printer extends EventTarget {
         }
         if (!this._hasPrinted) {
             this._hasPrinted = true;
-            this.dispatchEvent(new Event("first-output"));
+            this.dispatchEvent(new FirstOutputEvent());
         }
-        this.dispatchEvent(new CustomEvent("output", { detail: char }));
+        this.dispatchEvent(new PrinterOutputEvent(char));
     }
 }

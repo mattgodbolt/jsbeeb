@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MediaSlots } from "../../src/web/media-slots.js";
+import { MediaSlots, SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
 import { Drives } from "../../src/web/drives.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { discFor } from "../../src/fdc.js";
@@ -20,7 +20,7 @@ describe("MediaSlots", () => {
     beforeEach(() => {
         ({ fdc, tapeInterface, loader, slots } = slotsOnFakes());
         changes = [];
-        slots.addEventListener("changed", (e) => changes.push(e.detail.slot.name));
+        slots.addEventListener(SlotChangedEvent.type, ({ slot }) => changes.push(slot.name));
     });
 
     afterEach(teardownDom);
@@ -32,7 +32,7 @@ describe("MediaSlots", () => {
             const disc = ssd("elite.ssd");
             loader.loadDiscImage.mockResolvedValue(disc);
             const installed = [];
-            slots.addEventListener("installed", (e) => installed.push(e.detail.slot.name));
+            slots.addEventListener(SlotInstalledEvent.type, ({ slot }) => installed.push(slot.name));
             expect(await slots.load(slots.drive(1), elite)).toBe("loaded");
             expect(loader.loadDiscImage).toHaveBeenCalledWith("sth:Games/Elite.zip", "auto");
             expect(fdc.drives[1].disc).toBe(disc);

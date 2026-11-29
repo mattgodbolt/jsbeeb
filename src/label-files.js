@@ -168,11 +168,19 @@ class LabelledNames {
     }
 }
 
+/** A label file has been added, removed or tied to another bank. */
+export class LabelFilesChangeEvent extends Event {
+    static type = "label-files-change";
+
+    constructor() {
+        super(LabelFilesChangeEvent.type);
+    }
+}
+
 /**
  * The label files loaded into this page, in the order they were added; a file added with the key of
  * one already here replaces it, keeping its place and any bank it was tied to. Where two name an
- * address, a name for the bank paged in comes first, then the earlier file's. Dispatches "change" when
- * one is added, removed or tied to another bank.
+ * address, a name for the bank paged in comes first, then the earlier file's.
  */
 export class LabelFiles extends EventTarget {
     /** @param {{load: (url: string) => Promise<Uint8Array>}} options */
@@ -229,7 +237,7 @@ export class LabelFiles extends EventTarget {
 
     _changed() {
         this._byBank.clear();
-        this.dispatchEvent(new Event("change"));
+        this.dispatchEvent(new LabelFilesChangeEvent());
     }
 
     /**

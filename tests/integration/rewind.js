@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RewindUI } from "../../src/web/rewind-ui.js";
+import { FrameCaptureEvent, RewindCaptureEvent } from "../../src/web/emulation-loop.js";
 import { PanelArrangement } from "../../src/web/floating-panel.js";
 import { ReplayHistory, snapshotCycle } from "../../src/replay.js";
 import { cycleCount, stateHash } from "../../src/lockstep.js";
@@ -41,8 +42,8 @@ describe("Rewind on a real machine", () => {
             if (frame === KeyDownFrame) machine.keyDown(keyCodes.A);
             if (frame === KeyUpFrame) machine.keyUp(keyCodes.A);
             await machine.runFor(cpu.model.cyclesPerSecond / FramesPerSecond);
-            loop.dispatchEvent(new Event("frame-capture"));
-            if (frame % FramesPerSecond === 0) loop.dispatchEvent(new Event("rewind-capture"));
+            loop.dispatchEvent(new FrameCaptureEvent());
+            if (frame % FramesPerSecond === 0) loop.dispatchEvent(new RewindCaptureEvent());
         }
         return { machine, cpu, history, ui, held: () => cpu.keyboardInterface.keyboardState() };
     }

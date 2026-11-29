@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { nameLinkProblems, nameUrl, parseIndex, parseSet, SymbolSets } from "../../src/symbol-sets.js";
+import {
+    nameLinkProblems,
+    nameUrl,
+    parseIndex,
+    parseSet,
+    SymbolSets,
+    SymbolSetsLoadedEvent,
+} from "../../src/symbol-sets.js";
 
 const BaseUrl = "https://symbols.example/symbols/";
 const IndexUrl = `${BaseUrl}index.json`;
@@ -225,7 +232,7 @@ describe("symbol sets", () => {
 
         it("says when a fetch brings something", async () => {
             const onLoaded = vi.fn();
-            sets.addEventListener("loaded", onLoaded);
+            sets.addEventListener(SymbolSetsLoadedEvent.type, onLoaded);
             sets.names(peek);
             await loaded();
             expect(onLoaded).toHaveBeenCalledTimes(1);

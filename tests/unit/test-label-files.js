@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { LabelFiles, parseLabels } from "../../src/label-files.js";
+import { LabelFiles, LabelFilesChangeEvent, parseLabels } from "../../src/label-files.js";
 import { NoNames, SymbolNames } from "../../src/symbol-names.js";
 import { parseSet } from "../../src/symbol-sets.js";
 
@@ -152,7 +152,7 @@ describe("label files", () => {
         it("replaces a file of the same key in its place, keeping its bank, and says so at each change", () => {
             const labelFiles = files();
             const changed = vi.fn();
-            labelFiles.addEventListener("change", changed);
+            labelFiles.addEventListener(LabelFilesChangeEvent.type, changed);
             add(labelFiles, "game.txt", "old=$8000");
             const other = add(labelFiles, "other.txt", "other=$8000");
             labelFiles.tie(labelFiles.files[0], 1);

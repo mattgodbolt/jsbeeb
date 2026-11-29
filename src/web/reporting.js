@@ -14,7 +14,5 @@ export function reportIgnoredFiles(name, ignored) {
     });
 }
 
-/** Toasts a notice, the `{ message, title, quietKey }` a component reports through `onNotice` or a "notice" event. */
+/** Toasts a notice, the `{ message, title, quietKey }` a component reports through `onNotice` or a NoticeEvent. */
 export const notify = ({ message, title, quietKey }) => toast(message, { title, quietKey });
-
-export const showNotice = (event) => notify(event.detail);

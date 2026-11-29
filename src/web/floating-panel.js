@@ -145,10 +145,22 @@ class PanelRefresh {
     }
 }
 
+/** A panel has opened or closed. */
+export class ArrangementChangeEvent extends Event {
+    static type = "arrangement-change";
+
+    /** @param {FloatingPanel} floating */
+    constructor(floating) {
+        super(ArrangementChangeEvent.type);
+        /** @type {FloatingPanel} */
+        this.floating = floating;
+    }
+}
+
 /**
  * Places, stacks and remembers every floating panel. What the user arranged is saved in one
  * localStorage entry (see panel-layout.js); window resizes lay the panels out again from it
- * without writing to it. Raises "change", its detail `{floating}`, when a panel opens or closes.
+ * without writing to it.
  *
  * It also redraws the panels that keep up with the machine (see `refreshing`), from one loop of
  * animation frames that runs only while one of them is shown, and opens and closes the panel that
@@ -306,7 +318,7 @@ export class PanelArrangement extends EventTarget {
     onOpen(floating) {
         const layout = opened(this._read(), floating.id);
         this._save(layout);
-        this.dispatchEvent(new CustomEvent("change", { detail: { floating } }));
+        this.dispatchEvent(new ArrangementChangeEvent(floating));
         this._refreshWhileShown();
         this.raise(floating);
         floating.clearGeometry();
@@ -326,7 +338,7 @@ export class PanelArrangement extends EventTarget {
 
     onClose(floating) {
         this._save(closed(this._read(), floating.id));
-        this.dispatchEvent(new CustomEvent("change", { detail: { floating } }));
+        this.dispatchEvent(new ArrangementChangeEvent(floating));
         this._refreshWhileShown();
     }
 
@@ -492,12 +504,30 @@ export function panelShell({ id, title, feature, menuGroup, group, place, minSiz
     return { floating, body };
 }
 
+/** The panel has opened. */
+export class PanelOpenEvent extends Event {
+    static type = "panel-open";
+
+    constructor() {
+        super(PanelOpenEvent.type);
+    }
+}
+
+/** The panel has closed. */
+export class PanelCloseEvent extends Event {
+    static type = "panel-close";
+
+    constructor() {
+        super(PanelCloseEvent.type);
+    }
+}
+
 /**
  * A panel that floats over the machine: hidden until opened, dragged by its header, resized from
  * its edges and corners, raised by a click, and closed by its button or Escape. Its buttons and
  * links never take focus, and Escape in one of its text fields (class `panel-field`) gives the
  * keyboard back instead of closing it. A PanelArrangement places it and remembers where the user
- * put it. Raises "open" and "close".
+ * put it.
  *
  * Its element holds its header, the drag handle, as `.panel-header`, with a `.panel-close` button.
  */
@@ -558,7 +588,7 @@ export class FloatingPanel extends EventTarget {
      */
     whileOpen(draw) {
         const refresh = this._arrangement.refreshing(() => this.isOpen, draw);
-        this.addEventListener("open", () => refresh.drawNow());
+        this.addEventListener(PanelOpenEvent.type, () => refresh.drawNow());
         return refresh;
     }
 
@@ -578,7 +608,7 @@ export class FloatingPanel extends EventTarget {
         this.panel.hidden = false;
         this._arrangement.onOpen(this);
         noteFeature(this.panel, "open");
-        this.dispatchEvent(new Event("open"));
+        this.dispatchEvent(new PanelOpenEvent());
     }
 
     close() {
@@ -589,7 +619,7 @@ export class FloatingPanel extends EventTarget {
         if (this.panel.contains(document.activeElement)) document.activeElement.blur();
         this.panel.hidden = true;
         this._arrangement.onClose(this);
-        this.dispatchEvent(new Event("close"));
+        this.dispatchEvent(new PanelCloseEvent());
     }
 
     clearGeometry() {

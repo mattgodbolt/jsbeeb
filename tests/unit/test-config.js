@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-import { Config, fittedRoms, needsRestart, restartPending } from "../../src/web/config.js";
+import { Config, fittedRoms, needsRestart, RestartRequiredEvent, restartPending } from "../../src/web/config.js";
 import { allModels, findModel } from "../../src/models.js";
 import { Parameters } from "../../src/web/parameters.js";
-import { Settings } from "../../src/web/settings.js";
+import { Settings, SettingsChangeEvent } from "../../src/web/settings.js";
 import { domFromIndexHtml, fakeUrlState, teardownDom } from "./helpers.js";
 
 const menuText = (id) => document.getElementById(id).textContent.trim();
@@ -94,11 +94,11 @@ describe("Config", () => {
         domFromIndexHtml("configuration");
         settings = new Settings({ urlState: fakeUrlState("?model=B-DFS1.2") });
         changed = vi.fn();
-        settings.addEventListener("change", (event) => changed(event.detail));
+        settings.addEventListener(SettingsChangeEvent.type, ({ changes }) => changed(changes));
         restartRequired = vi.fn();
         midiOutput = { setSelectionEnabled: vi.fn() };
         config = new Config(settings, midiOutput);
-        config.addEventListener("restart-required", restartRequired);
+        config.addEventListener(RestartRequiredEvent.type, restartRequired);
     });
 
     afterEach(teardownDom);
