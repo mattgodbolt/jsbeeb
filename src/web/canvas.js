@@ -543,9 +543,10 @@ export function useBestFilter(canvas, filterClass) {
 }
 
 /**
- * The best canvas for `filterClass` on `canvas`: WebGL with that filter, WebGL without it, or 2D. An element that
- * has handed out a WebGL context never hands out a 2D one; with `replaceElement`, the 2D canvas then draws on a copy
- * put in the element's place, and the owner takes `element`. Without it, that case throws and `canvas` is untouched.
+ * The best canvas for `filterClass` on `canvas`: WebGL with that filter, WebGL without it, or 2D, with
+ * `fallbackReason` saying why it is not the first. An element that has handed out a WebGL context never hands out a
+ * 2D one; with `replaceElement`, the 2D canvas then draws on a copy put in the element's place, and the caller must
+ * draw on the returned canvas's `element`. Without it, that case throws and the element is left in place.
  */
 export function bestCanvas(canvas, filterClass, lowLatency = true, { replaceElement = false } = {}) {
     let reason;

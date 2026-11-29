@@ -572,9 +572,8 @@ describe("Canvas", () => {
     });
 
     describe("as bestCanvas's last resort", () => {
-        // `handedOutGl`: the element gave out a WebGL context that then failed to set up, so it has no 2D one to give.
-        const element = (handedOutGl) => ({
-            getContext: (kind) => (kind === "2d" ? (handedOutGl ? null : fake2dContext()) : null),
+        const element = (spent) => ({
+            getContext: (kind) => (kind === "2d" ? (spent ? null : fake2dContext()) : null),
             cloneNode: () => ({ getContext: (kind) => (kind === "2d" ? fake2dContext() : null) }),
             replaceWith: vi.fn(),
         });
@@ -584,10 +583,10 @@ describe("Canvas", () => {
             ["WebGL is unavailable, replacement allowed", "draws on the element", false, true, "same"],
             ["the element is spent", "throws", true, false, "throws"],
             ["the element is spent, replacement allowed", "draws on a copy", true, true, "copy"],
-        ])("when %s, %s", (_, __, handedOutGl, replaceElement, outcome) => {
+        ])("when %s, %s", (_, __, spent, replaceElement, outcome) => {
             vi.spyOn(document, "createElement").mockImplementation(() => ({ getContext: () => fake2dContext() }));
             try {
-                const el = element(handedOutGl);
+                const el = element(spent);
                 const make = () => bestCanvas(el, PassthroughFilter, true, { replaceElement });
                 if (outcome === "throws") {
                     expect(make).toThrow(/2D context/);
