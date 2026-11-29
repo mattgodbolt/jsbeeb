@@ -38,8 +38,22 @@ describe("followMedia", () => {
                 {},
                 { disc1: elite.ref },
             ],
-            ["no file opened this session", {}, (s) => s.drive(0), opened, {}, {}],
-            ["nothing it was told not to", {}, (s) => s.drive(0), elite, { inUrl: false }, {}],
+            [
+                "no file opened this session, dropping what was named",
+                { disc1: "old.ssd" },
+                (s) => s.drive(0),
+                opened,
+                {},
+                {},
+            ],
+            [
+                "nothing it was told not to, dropping what was named",
+                { disc2: "old.ssd" },
+                (s) => s.drive(1),
+                elite,
+                { inUrl: false },
+                {},
+            ],
             ["nothing for a load that failed", { disc1: "old.ssd" }, (s) => s.drive(0), null, {}, { disc1: "old.ssd" }],
         ])("names %s", async (_, before, slotOf, descriptor, options, after) => {
             vi.spyOn(console, "error").mockImplementation(() => {});

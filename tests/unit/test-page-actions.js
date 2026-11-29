@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PageActions } from "../../src/web/page-actions.js";
-import { captureDownloads, domFromIndexHtml, sentEvents, teardownDom } from "./helpers.js";
+import { captureDownloads, domFromIndexHtml, sentEvents, teardownDom, toasts } from "./helpers.js";
 
 describe("PageActions", () => {
     let deps;
@@ -87,20 +87,16 @@ describe("PageActions", () => {
             expect([...new Uint8Array(await downloads()[0].blob.arrayBuffer())]).toEqual([1, 2, 3]);
         });
 
-        const pickScsiFile = async () => {
-            const input = document.getElementById("fs_load");
-            Object.defineProperty(input, "files", { value: [new File([new Uint8Array([1, 2, 3])], "scsi.dat")] });
-            input.dispatchEvent(new Event("change"));
-            // The handler reads the file asynchronously.
-            await vi.waitFor(() => expect(input.value).toBe(""));
-        };
+        const scsiFile = () => new File([new Uint8Array([1, 2, 3])], "scsi.dat");
 
         it("loads an uploaded SCSI image, restarts the filestore and closes the dialog, noting the upload", async () => {
             const sent = sentEvents();
             deps.processor.filestore = {};
             deps.processor.econet = {};
             make();
-            await pickScsiFile();
+            const input = document.getElementById("fs_load");
+            Object.defineProperty(input, "files", { value: [scsiFile()] });
+            input.dispatchEvent(new Event("change"));
             await vi.waitFor(() => expect(deps.modals.hide).toHaveBeenCalledWith("econetfs"));
             expect([...deps.processor.filestore.scsi]).toEqual([1, 2, 3]);
             expect(deps.processor.filestore.PC).toBe(0x400);
@@ -109,9 +105,9 @@ describe("PageActions", () => {
         });
 
         it("quietly ignores an uploaded SCSI image when no filestore is fitted", async () => {
-            make();
-            await pickScsiFile();
+            await make().uploadFilestore(scsiFile());
             expect(deps.modals.hide).not.toHaveBeenCalled();
+            expect(toasts()).toEqual([]);
         });
     });
 
