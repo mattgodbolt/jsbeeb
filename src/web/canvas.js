@@ -542,7 +542,12 @@ export function useBestFilter(canvas, filterClass) {
     return fellBackBecause(canvas, reason);
 }
 
-export function bestCanvas(canvas, filterClass, lowLatency = true) {
+/**
+ * The best canvas for `filterClass` on `canvas`: WebGL with that filter, WebGL without it, or 2D. An element that
+ * has handed out a WebGL context never hands out a 2D one; with `replaceElement`, the 2D canvas then draws on a copy
+ * put in the element's place, and the owner takes `element`. Without it, that case throws and `canvas` is untouched.
+ */
+export function bestCanvas(canvas, filterClass, lowLatency = true, { replaceElement = false } = {}) {
     let reason;
     try {
         return new GlCanvas(canvas, filterClass, lowLatency);
@@ -562,8 +567,11 @@ export function bestCanvas(canvas, filterClass, lowLatency = true) {
         }
     }
 
-    // An element that has handed out a WebGL context never hands out a 2D one, so
-    // the 2D canvas draws on a copy put in its place; the owner takes `element`.
+    try {
+        return fellBackBecause(new Canvas(canvas, lowLatency), reason);
+    } catch (e) {
+        if (!replaceElement) throw e;
+    }
     const fresh = canvas.cloneNode(false);
     canvas.replaceWith(fresh);
     return fellBackBecause(new Canvas(fresh, lowLatency), reason);
