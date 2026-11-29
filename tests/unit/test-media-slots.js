@@ -3,28 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MediaSlots } from "../../src/web/media-slots.js";
 import { Drives } from "../../src/web/drives.js";
-import { RecentMedia } from "../../src/web/media-catalogue.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { discFor } from "../../src/fdc.js";
-import { fakeFdc, ssdImage, teardownDom, toasts } from "./helpers.js";
+import { SlotMedia, slotsOnFakes } from "../helpers/media-slots.js";
+import { deferred, ssdImage, teardownDom, toasts } from "./helpers.js";
 
-const elite = { ref: "sth:Games/Elite.zip", kind: "disc", title: "Elite", publisher: "", detail: "", source: "sth" };
-const chuckie = {
-    ref: "sth:AnF/Chuckie.zip",
-    kind: "tape",
-    title: "Chuckie",
-    publisher: "",
-    detail: "",
-    source: "sth",
-};
-const opened = {
-    ref: "session:mine.ssd",
-    kind: "disc",
-    title: "mine.ssd",
-    publisher: "",
-    detail: "",
-    source: "session",
-};
+const { elite, chuckie, opened } = SlotMedia;
 
 describe("MediaSlots", () => {
     let fdc;
@@ -34,16 +18,7 @@ describe("MediaSlots", () => {
     let changes;
 
     beforeEach(() => {
-        fdc = fakeFdc();
-        tapeInterface = { tape: undefined, setTape: vi.fn((tape) => (tapeInterface.tape = tape)) };
-        loader = { loadDiscImage: vi.fn(), loadTapeImage: vi.fn() };
-        const drives = new Drives({
-            fdc,
-            hasDiscDrives: true,
-            driveTracks: [DriveTracks.auto, DriveTracks.auto],
-            confirm: vi.fn(),
-        });
-        slots = new MediaSlots({ loader, drives, processor: { fdc, tapeInterface }, recent: new RecentMedia() });
+        ({ fdc, tapeInterface, loader, slots } = slotsOnFakes());
         changes = [];
         slots.addEventListener("changed", (e) => changes.push(e.detail.slot.name));
     });
@@ -51,15 +26,6 @@ describe("MediaSlots", () => {
     afterEach(teardownDom);
 
     const ssd = (name) => discFor(name, ssdImage());
-    const deferred = () => {
-        let resolve;
-        let reject;
-        const promise = new Promise((yes, no) => {
-            resolve = yes;
-            reject = no;
-        });
-        return { promise, resolve, reject };
-    };
 
     describe("loading", () => {
         it("puts a disc in the drive it was asked for, saying so twice over and once that it went in", async () => {

@@ -96,7 +96,6 @@ export class PageActions {
         processor.filestore.A = 1;
         processor.filestore.emulationSpeed = 0;
 
-        // Reset any open receive blocks
         processor.econet.receiveBlocks = [];
         processor.econet.nextReceiveBlockNumber = 1;
 

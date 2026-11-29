@@ -2,23 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { followMedia } from "../../src/web/media-reports.js";
-import { MediaSlots } from "../../src/web/media-slots.js";
-import { Drives } from "../../src/web/drives.js";
-import { DriveTracks } from "../../src/url-params.js";
 import { discFor } from "../../src/fdc.js";
 import { failedFor, LoadFailures } from "../../src/loader.js";
-import { fakeFdc, fakeUrlState, sentEvents, ssdImage, teardownDom } from "./helpers.js";
+import { SlotMedia, slotsOnFakes } from "../helpers/media-slots.js";
+import { deferred, fakeUrlState, sentEvents, ssdImage, teardownDom } from "./helpers.js";
 
-const elite = { ref: "sth:Games/Elite.zip", kind: "disc", title: "Elite", publisher: "", detail: "", source: "sth" };
-const chuckie = {
-    ref: "sth:AnF/Chuckie.zip",
-    kind: "tape",
-    title: "Chuckie",
-    publisher: "",
-    detail: "",
-    source: "sth",
-};
-const opened = { ...elite, ref: "session:mine.ssd", title: "mine.ssd", source: "session" };
+const { elite, chuckie, opened } = SlotMedia;
 
 describe("followMedia", () => {
     let fdc;
@@ -28,27 +17,14 @@ describe("followMedia", () => {
     let slots;
 
     beforeEach(() => {
-        fdc = fakeFdc();
-        const tapeInterface = { tape: undefined, setTape: vi.fn((tape) => (tapeInterface.tape = tape)) };
-        loader = { loadDiscImage: vi.fn(), loadTapeImage: vi.fn() };
+        ({ fdc, loader, drives, slots } = slotsOnFakes());
         urlState = fakeUrlState();
-        drives = new Drives({ fdc, hasDiscDrives: true, driveTracks: [DriveTracks.auto, DriveTracks.auto] });
-        slots = new MediaSlots({ loader, drives, processor: { fdc, tapeInterface } });
         followMedia({ slots, drives }, urlState);
     });
 
     afterEach(teardownDom);
 
     const ssd = (name) => discFor(name, ssdImage());
-    const deferred = () => {
-        let resolve;
-        let reject;
-        const promise = new Promise((yes, no) => {
-            resolve = yes;
-            reject = no;
-        });
-        return { promise, resolve, reject };
-    };
 
     describe("the URL", () => {
         it.each([
