@@ -50,8 +50,9 @@ export function buildEmulationConfig({
 }
 
 /**
- * The emulated machine itself: the processor with everything bolted to it, and its start-up. What it has to say goes
- * to `onNotice`, and an image that fails to load to `onLoadFailure(description, error)`.
+ * The emulated machine itself: the processor with everything bolted to it, and its start-up. The CMOS is kept in the
+ * storage `cmosStorage()` gives. What it has to say goes to `onNotice`, and an image that fails to load to
+ * `onLoadFailure(description, error)`.
  */
 export class Machine {
     constructor({
@@ -72,6 +73,7 @@ export class Machine {
         audioHandler,
         dbgr,
         gamepad,
+        cmosStorage,
         onNotice,
         onLoadFailure,
         build = (cpuModel, options) => new cpuModel.Cpu(cpuModel, options),
@@ -83,14 +85,12 @@ export class Machine {
         this.econet = settings.hasEconet ? new Econet(stationId, model.cyclesPerSecond) : null;
 
         this.cmos = new Cmos(
-            localStoragePersistence(
-                () => window.localStorage,
-                (error) =>
-                    onNotice({
-                        message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
-                        title: "Settings",
-                        quietKey: "quietCmosSave",
-                    }),
+            localStoragePersistence(cmosStorage, (error) =>
+                onNotice({
+                    message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
+                    title: "Settings",
+                    quietKey: "quietCmosSave",
+                }),
             ),
             model.cmosOverride,
             this.econet,

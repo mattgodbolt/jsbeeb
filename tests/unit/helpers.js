@@ -65,6 +65,17 @@ export function fakeFdc() {
     };
 }
 
+/** A promise, and the way to settle it, for something that takes its time. */
+export function deferred() {
+    let resolve;
+    let reject;
+    const promise = new Promise((done, fail) => {
+        resolve = done;
+        reject = fail;
+    });
+    return { promise, resolve, reject };
+}
+
 /** A real UrlState on a fake origin, with history that goes nowhere. */
 export const fakeUrlState = (search = "") =>
     new UrlState({ origin: "https://bbc.example", pathname: "/", search, hash: "" }, { pushState: vi.fn() });

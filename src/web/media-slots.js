@@ -1,13 +1,15 @@
 import { reportLoadFailure } from "./reporting.js";
-import { RecentMedia, sourceName } from "./media-catalogue.js";
-import { note } from "./analytics.js";
-import { mediaLabel, sourceKey } from "./analytics-filters.js";
-import { LoadFailures } from "../loader.js";
+import { sourceName } from "./media-catalogue.js";
 
 const DriveNames = ["drive 0", "drive 1"];
 
-const noteLoad = (slot, { source, entry, ref, result }) =>
-    note("media_load", { media_source: source, kind: slot.kind, slot: slot.id, entry, ref: mediaLabel(ref), result });
+/** How a load into a slot ended. */
+export const LoadResult = Object.freeze({
+    loaded: "loaded",
+    overtaken: "overtaken",
+    failed: "failed",
+    nothing: "nothing",
+});
 
 /** One place media goes: a drive or the deck. What it holds is read from the machine itself. */
 class Slot {
@@ -60,21 +62,23 @@ class Slot {
  * route that changes one (the list, a dropped file, the URL at startup, the desktop menu, a
  * restored state) comes through here and the rest of the page only listens. A load asked for
  * later always wins over one still in flight, whichever finishes first. Raises "changed" with
- * the slot whenever any of that moves.
+ * the slot whenever any of that moves, "installed" with the slot when media goes in or comes
+ * out, and "load" with how each load or put ended: the slot, `entry`, the `ref` it ended up
+ * with, the descriptor's `source`, the `result` (a LoadResult) and any `error`.
  */
 export class MediaSlots extends EventTarget {
     /**
      * @param {object} deps
      * @param {object} deps.loader fetches a reference into a disc or a tape (loadDiscImage, loadTapeImage)
      * @param {import("./drives.js").Drives} deps.drives
+     * @param {import("./media-catalogue.js").RecentMedia} deps.recent keeps what was loaded recently
      */
-    constructor({ loader, drives, processor, urlState }) {
+    constructor({ loader, drives, processor, recent }) {
         super();
         this.loader = loader;
         this.drives = drives;
         this.processor = processor;
-        this.urlState = urlState;
-        this.recent = new RecentMedia();
+        this.recent = recent;
         this.driveSlots = [0, 1].map((index) => new Slot(this, "disc", index));
         this.deck = new Slot(this, "tape", 0);
     }
@@ -103,18 +107,11 @@ export class MediaSlots extends EventTarget {
      * @param {boolean} [options.recent] whether it counts as loaded recently; what a page starts with does not
      * @param {string} [options.entry] how the load was asked for: `list`, `recent`, `retry`, `create`, `url`,
      *   `default` or `menu`
-     * @returns {Promise<"loaded"|"overtaken"|"failed"|"nothing">}
+     * @returns {Promise<string>} a LoadResult
      */
     async load(slot, descriptor, { entry, ...options } = {}) {
         const { result, ref = descriptor.ref, error } = await this.attempt(slot, descriptor, options);
-        const source = ref ? sourceKey(ref) : descriptor.source;
-        noteLoad(slot, { source, entry, ref, result });
-        if (result === "failed")
-            note("load_failed", {
-                media_source: source,
-                kind: slot.kind,
-                reason: error?.loadFailure ?? LoadFailures.other,
-            });
+        this.reportLoad({ slot, entry, ref, source: descriptor.source, result, error });
         return result;
     }
 
@@ -125,21 +122,21 @@ export class MediaSlots extends EventTarget {
         this.changed(slot);
         try {
             const { media, ref = descriptor.ref } = await (fetch ?? (() => this.fetchDefault(slot, descriptor)))();
-            if (slot.claim !== claim) return { result: "overtaken", ref };
+            if (slot.claim !== claim) return { result: LoadResult.overtaken, ref };
             if (!media) {
                 slot.busy = null;
                 this.changed(slot);
-                return { result: "nothing", ref };
+                return { result: LoadResult.nothing, ref };
             }
             this.install(slot, media, ref, inUrl ?? descriptor.source !== "session", recent);
-            return { result: "loaded", ref };
+            return { result: LoadResult.loaded, ref };
         } catch (error) {
-            if (slot.claim !== claim) return { result: "overtaken" };
+            if (slot.claim !== claim) return { result: LoadResult.overtaken };
             slot.busy = null;
             if (!fetch) slot.failed = { descriptor, error };
             reportLoadFailure(`${descriptor.title} from ${sourceName(descriptor.source)}`, error);
             this.changed(slot);
-            return { result: "failed", error };
+            return { result: LoadResult.failed, error };
         }
     }
 
@@ -160,7 +157,7 @@ export class MediaSlots extends EventTarget {
     put(slot, media, ref, { inUrl = true, recent = true, entry } = {}) {
         slot.claim = {};
         this.install(slot, media, ref, inUrl, recent);
-        noteLoad(slot, { source: ref && sourceKey(ref), entry, ref, result: "loaded" });
+        this.reportLoad({ slot, entry, ref, result: LoadResult.loaded });
     }
 
     eject(slot) {
@@ -178,9 +175,7 @@ export class MediaSlots extends EventTarget {
         slot.ref = media ? ref : undefined;
         slot.inUrl = inUrl;
         if (recent && slot.ref) this.recent.note(slot.ref, slot.kind);
-        // A URL that already says as much is left alone, so a load it asked for makes no history.
-        const named = inUrl ? slot.ref : undefined;
-        if (slot.namedInUrl(this.urlState.params) !== named) this.urlState.set(slot.urlParams());
+        this.dispatchEvent(new CustomEvent("installed", { detail: { slot } }));
         this.changed(slot);
     }
 
@@ -188,6 +183,10 @@ export class MediaSlots extends EventTarget {
     restored() {
         for (const slot of this.driveSlots) this.drives.followRestoredPitch(slot.index);
         for (const slot of this.all) this.changed(slot);
+    }
+
+    reportLoad(detail) {
+        this.dispatchEvent(new CustomEvent("load", { detail }));
     }
 
     changed(slot) {

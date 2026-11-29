@@ -5,7 +5,7 @@ import { Drives } from "../../src/web/drives.js";
 import { DiscLayout } from "../../src/disc.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { discFor } from "../../src/fdc.js";
-import { fakeFdc, fakeUrlState, ssdImage, teardownDom, toasts } from "./helpers.js";
+import { fakeFdc, ssdImage, teardownDom, toasts } from "./helpers.js";
 
 function fakeDisc({ name = "game.ssd", savesChanges = false, is40Track = false } = {}) {
     const disc = { name, savesChanges, is40Track, onFirstWrite: null };
@@ -16,19 +16,17 @@ function fakeDisc({ name = "game.ssd", savesChanges = false, is40Track = false }
 describe("Drives", () => {
     let fdc;
     let confirm;
-    let urlState;
 
     beforeEach(() => {
         vi.useFakeTimers();
         fdc = fakeFdc();
         confirm = vi.fn().mockResolvedValue(false);
-        urlState = fakeUrlState();
     });
 
     afterEach(teardownDom);
 
     const make = (driveTracks = [DriveTracks.auto, DriveTracks.auto]) =>
-        new Drives({ fdc, hasDiscDrives: true, driveTracks, confirm, urlState });
+        new Drives({ fdc, hasDiscDrives: true, driveTracks, confirm });
 
     describe("what the URL fixed each drive at", () => {
         it("loads an image contiguously for a drive fixed at 80 tracks, and lets the others be detected", () => {
@@ -151,17 +149,16 @@ describe("Drives", () => {
     });
 
     describe("the 40/80 switch", () => {
-        it("moves the drive's switch, pins the drive there in the URL, and says so", () => {
+        it("moves the drive's switch, pins the drive there, and says so", () => {
             const drives = make();
             const seen = [];
             drives.addEventListener("tracks-changed", (e) => seen.push(e.detail));
             drives.setTracksPerStep(1, 2);
             expect(fdc.drives[1].tracksPerStep).toBe(2);
-            expect(urlState.params).toEqual({ drive1Tracks: "40" });
             expect(drives.tracksPerStepForDrive(1)).toBe(2);
             drives.setTracksPerStep(1, 1);
             expect(fdc.drives[1].tracksPerStep).toBe(1);
-            expect(urlState.params).toEqual({ drive1Tracks: "80" });
+            expect(drives.tracksPerStepForDrive(1)).toBe(1);
             expect(seen).toEqual([{ driveIndex: 1 }, { driveIndex: 1 }]);
         });
 
@@ -179,7 +176,7 @@ describe("Drives", () => {
             fdc.drives[1].tracksPerStep = 2;
             drives.followRestoredPitch(0);
             drives.followRestoredPitch(1);
-            expect(urlState.params).toEqual({ drive0Tracks: "80" });
+            expect(drives.tracksPerStepForDrive(0)).toBe(1);
             expect(drives.tracksPerStepForDrive(1)).toBeUndefined();
         });
 
@@ -188,7 +185,7 @@ describe("Drives", () => {
             const seen = vi.fn();
             drives.addEventListener("tracks-changed", seen);
             drives.setTracksPerStep(0, 1);
-            expect(urlState.params).toEqual({ drive0Tracks: "80" });
+            expect(drives.tracksPerStepForDrive(0)).toBe(1);
             expect(seen).toHaveBeenCalledTimes(1);
             drives.setTracksPerStep(0, 1);
             expect(seen).toHaveBeenCalledTimes(1);

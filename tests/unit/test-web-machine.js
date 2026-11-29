@@ -100,6 +100,7 @@ describe("Machine", () => {
             video: {},
             audioHandler: { soundChip: {}, ddNoise: {}, relayNoise: {}, initialise: vi.fn().mockResolvedValue() },
             dbgr: {},
+            cmosStorage: () => ({}),
             onNotice: vi.fn(),
             onLoadFailure: vi.fn(),
             build: vi.fn(() => fakeProcessor),
@@ -137,7 +138,7 @@ describe("Machine", () => {
     });
 
     it("passes on the ACIA's and teletext adaptor's notices, after its own when *CONFIGURE settings cannot be kept", () => {
-        vi.spyOn(window, "localStorage", "get").mockReturnValue(Object.freeze({}));
+        deps.cmosStorage = () => Object.freeze({});
         fakeProcessor.acia = Object.assign(new EventTarget(), { setRs423Handler: vi.fn() });
         fakeProcessor.teletextAdaptor = new EventTarget();
         make();

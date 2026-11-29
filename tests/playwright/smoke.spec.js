@@ -1533,6 +1533,55 @@ test("a link that boots a disc from Bitshifters without naming a model comes up 
     await beeb.expectScreenText("This program is only suitable for a BBC Micro");
 });
 
+test("a pause, turbo and an error that stops the machine are noted", async ({ beeb, page }) => {
+    const noted = [];
+    page.on("console", (message) => noted.push(message.text()));
+    await beeb.open();
+    await beeb.expectScreenText(">");
+    await page.evaluate(() => (window.stop(false), window.go()));
+    await page.evaluate(() => {
+        window.processor.execute = () => {
+            throw new Error("a fault for the test");
+        };
+    });
+    await expect.poll(() => beeb.problems).toEqual(["exception: a fault for the test"]);
+    beeb.problems.length = 0;
+    // Turbo comes last: flat out, the machine leaves the page no time to answer an evaluate.
+    await page.keyboard.press("Alt+T");
+    await expect
+        .poll(() => noted.filter((text) => /^event noted: (feature_used feature=(pause|turbo)|js_error)/.test(text)))
+        .toEqual([
+            "event noted: feature_used feature=pause action=enter",
+            "event noted: feature_used feature=pause action=leave",
+            expect.stringMatching(/^event noted: js_error where=loop message="a fault for the test"/),
+            "event noted: feature_used feature=turbo action=enter",
+        ]);
+});
+
+test("the site names the media in the URL, notes each load, and keeps the CMOS and the browser's discs", async ({
+    beeb,
+    page,
+}) => {
+    const noted = [];
+    page.on("console", (message) => noted.push(message.text()));
+    await beeb.open("?disc1=local:mine.ssd");
+    await beeb.expectScreenText(">");
+    expect(await page.evaluate(() => localStorage.getItem("disc_mine.ssd"))).toBeTruthy();
+    await page.keyboard.press("Alt+M");
+    await page.keyboard.type("welcome");
+    await expect(page.getByRole("button", { name: /^Boot Welcome/ })).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/disc1=Welcome\.ssd&autoboot/);
+    await expect
+        .poll(() => noted.filter((text) => text.startsWith("event noted: media_load")))
+        .toEqual([
+            expect.stringContaining("media_source=browser kind=disc slot=drive0 entry=url ref=browser result=loaded"),
+            expect.stringContaining("media_source=builtin kind=disc slot=drive0 entry=list ref=Welcome.ssd"),
+        ]);
+    await page.evaluate(() => window.processor.cmos.save());
+    expect(await page.evaluate(() => localStorage.getItem("cmosRam"))).toBeTruthy();
+});
+
 test("a program that writes to a VideoNuLA the machine lacks is told so, and Fit one restarts with one", async ({
     beeb,
     page,

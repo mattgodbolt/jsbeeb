@@ -17,6 +17,7 @@ import {
     VdfsPorts,
 } from "../../src/vdfs-protocol.js";
 import { RepoRoot } from "../integration/helpers.js";
+import { deferred } from "./helpers.js";
 import { readResponse } from "../helpers/vdfs-response.js";
 
 const upperFirst = (name) => name[0].toUpperCase() + name.slice(1);
@@ -27,17 +28,6 @@ const portsSaying = (says) => new VdfsPorts((call, registers, response) => respo
 function makeCall(ports, call, registers = {}) {
     for (const [port, value] of Object.entries({ a: 0, x: 0, y: 0, ...registers })) ports.write(Port[port], value);
     ports.write(Port.go, call);
-}
-
-/** A promise, and the way to settle it, to stand for a store that takes its time. */
-function deferred() {
-    let resolve;
-    let reject;
-    const promise = new Promise((done, fail) => {
-        resolve = done;
-        reject = fail;
-    });
-    return { promise, resolve, reject };
 }
 
 describe("VDFS protocol", () => {

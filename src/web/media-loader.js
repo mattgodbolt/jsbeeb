@@ -1,14 +1,11 @@
 import * as disc from "../fdc.js";
-import { localDisc } from "./local-disc.js";
 import { DiscLayout } from "../disc.js";
 import { loadTapeFromData } from "../tapes.js";
-import { toast } from "./toast.js";
-import { errorText, reportIgnoredFiles, reportLoadFailure } from "./reporting.js";
+import { errorText, reportIgnoredFiles } from "./reporting.js";
 import { MediaResolver, Schemas, openIfZip, routeOf, splitImage } from "../media-resolver.js";
 import { MediaSlots } from "./media-slots.js";
-import { noteFeature } from "./analytics.js";
 import { failingFor, LoadFailures } from "../loader.js";
-import { browserDiscNames, describeBrowserDisc, describeBuiltIn, describeSessionFile } from "./media-catalogue.js";
+import { describeBuiltIn, describeSessionFile } from "./media-catalogue.js";
 
 const isTapeName = (name) => /\.uef$/i.test(name);
 const sameBytes = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
@@ -42,19 +39,19 @@ export class MediaLoader extends EventTarget {
      * @param {object} deps
      * @param {Function} deps.isSnapshotFile says whether a dropped file is a save state
      * @param {Function} deps.loadSnapshot restores a dropped save state
+     * @param {import("./media-catalogue.js").RecentMedia} deps.recent keeps what was loaded recently
      */
-    constructor({ processor, model, drives, urlState, modals, isSnapshotFile, loadSnapshot }) {
+    constructor({ processor, model, drives, isSnapshotFile, loadSnapshot, recent }) {
         super();
         this.processor = processor;
         this.model = model;
         this.drives = drives;
-        this.urlState = urlState;
-        this.modals = modals;
         this.resolver = new MediaResolver();
         this.driveSource = null;
+        this.browserSource = null;
         this.isSnapshotFile = isSnapshotFile;
         this.loadSnapshot = loadSnapshot;
-        this.slots = new MediaSlots({ loader: this, drives, processor, urlState });
+        this.slots = new MediaSlots({ loader: this, drives, processor, recent });
         this.listers = new Map();
         this.describers = new Map();
         /** Files opened this session, by key: the only media the URL cannot name. */
@@ -66,7 +63,6 @@ export class MediaLoader extends EventTarget {
             return { name: file.name, data: file.data, ignored: [] };
         });
         this.addLister("builtin", () => BuiltInImages.map(describeBuiltIn));
-        this.addLister("browser", () => browserDiscNames().map(describeBrowserDisc));
         this.addLister("session", () => {
             const files = [...this.sessionFiles];
             const alike = (file) => files.filter(([, other]) => other.name === file.name && other.kind === file.kind);
@@ -76,27 +72,15 @@ export class MediaLoader extends EventTarget {
                 return describeSessionFile(key, file.name, file.kind, { order, count: sameName.length });
             });
         });
-
-        document.getElementById("fs_load").addEventListener("change", async (evt) => {
-            if (evt.target.files.length === 0) return;
-            noteFeature(evt.target, "upload");
-            const file = evt.target.files[0];
-            try {
-                await this.loadSCSIFile(file);
-            } catch (error) {
-                reportLoadFailure(file.name, error);
-            }
-            evt.target.value = ""; // clear so if the user picks the same file again after a reset we get a "change"
-        });
     }
 
-    get params() {
-        return this.urlState.params;
-    }
-
-    /** Register the fetcher behind an image schema; each source calls this as it is constructed. */
+    /**
+     * Register the fetcher behind an image schema; each source calls this as it is constructed. The `drive` and
+     * `browser` fetchers make the disc themselves, taking the layout to make it with.
+     */
     addSource(schema, fetcher) {
         if (schema === "drive") this.driveSource = fetcher;
+        else if (schema === "browser") this.browserSource = fetcher;
         else this.resolver.addSource(schema, fetcher);
     }
 
@@ -176,10 +160,6 @@ export class MediaLoader extends EventTarget {
         return { kind: "disc", name, ref, driveIndex, words: `Loaded ${name} into drive ${driveIndex}.` };
     }
 
-    setAutoboot(on) {
-        this.urlState.set({ autoboot: on ? true : undefined });
-    }
-
     /**
      * Keeps a file opened this session for the list, and says so with "files-changed".
      * A file with the same name and bytes as one already kept is that one again.
@@ -214,35 +194,11 @@ export class MediaLoader extends EventTarget {
         return ref;
     }
 
-    async loadSCSIFile(file) {
-        const { processor } = this;
-        if (!processor.filestore) return;
-        processor.filestore.scsi = new Uint8Array(await file.arrayBuffer());
-
-        processor.filestore.PC = 0x400;
-        processor.filestore.SP = 0xff;
-        processor.filestore.A = 1;
-        processor.filestore.emulationSpeed = 0;
-
-        // Reset any open receive blocks
-        processor.econet.receiveBlocks = [];
-        processor.econet.nextReceiveBlockNumber = 1;
-
-        this.modals.hide("econetfs");
-    }
-
     async loadDiscImage(discImage, layout = DiscLayout.auto) {
         if (!discImage) return null;
         const { image } = splitImage(discImage);
         const route = routeOf(discImage);
-        if (route === "browser") {
-            return localDisc(image, layout, (error) =>
-                toast(
-                    `Browser storage would not take changes to ${image} (${errorText(error)}). Use the drive's Save button to keep a copy.`,
-                    { title: "Disc", quietKey: "quietLocalDiscSaveFailed" },
-                ),
-            );
-        }
+        if (route === "browser") return this.browserSource(image, layout);
         if (route === "drive") {
             const [, id, name = "(unknown)"] = image.match(/([^/]+)\/?(.*)/) ?? [null, image];
             return this.driveSource({ name, id }, layout);
