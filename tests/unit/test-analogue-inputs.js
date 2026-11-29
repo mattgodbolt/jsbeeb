@@ -322,6 +322,20 @@ describe("AnalogueInputs", () => {
             expect(stopTrack).toHaveBeenCalledTimes(1);
         });
 
+        it("stops its stream when disposed, and no longer resumes on a click", async () => {
+            deps.settings.microphoneChannel = 2;
+            const inputs = make();
+            inputs.updateAdcSources(false, 2);
+            await inputs.setupMicrophone();
+            const resumeOnClick = vi.spyOn(inputs, "ensureMicrophoneRunning");
+
+            inputs.dispose();
+            document.body.click();
+
+            expect(stopTrack).toHaveBeenCalledTimes(1);
+            expect(resumeOnClick).not.toHaveBeenCalled();
+        });
+
         it("shares an in-flight permission request when the microphone moves channels", async () => {
             const pending = [];
             const stopped = [];

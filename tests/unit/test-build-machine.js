@@ -16,25 +16,20 @@ import { stubWebAudio } from "../helpers/stub-audio-context.js";
 import { teardownDom } from "./helpers.js";
 
 const BuilderModule = "src/web/build-machine.js";
-const SiteOnlyModules = [
-    "src/web/analytics.js",
-    "src/web/browser-storage.js",
-    "src/web/debug.js",
-    "src/web/floating-panel.js",
-    "src/web/modals.js",
-    "src/web/reporting.js",
-    "src/web/settings.js",
-    "src/web/toast.js",
-    "src/web/url-state.js",
-    "bootstrap",
-];
+const SiteOnlyModule =
+    /^src\/web\/(?:analytics|browser-storage|debug[^/]*|floating-panel|help|modals|panel-[^/]*|[^/]*-panel|popup-menu|reporting|settings|toast|url-state)\.js$|^bootstrap/;
+// labelPageShortcuts relabels the site's help; the builder imports the module only for the shortcut table.
+const KnownPageLookups = ["src/web/shortcuts.js"];
+const PageLookup = /getElementById|(?:querySelector(?:All)?|closest|matches)\(\s*["'`][^"'`]*#/;
 const StaticImport = /^(?:import|export)\b[^;]*?\bfrom\s+"([^"]+)";|^import\s+"([^"]+)";/gm;
-const DynamicImport = /\bawait\s+import\(\s*"([^"]+)"\s*\)/g;
+const DynamicImport = /\bimport\(\s*"([^"]+)"\s*\)/g;
+
+const code = (file) => readFileSync(path.join(RepoRoot, file), "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
 
 /** Every module `file` imports, directly or not, as a path from the repository's root or a package's name. */
 function reachedFrom(file, reached = new Set()) {
     reached.add(file);
-    const text = readFileSync(path.join(RepoRoot, file), "utf8");
+    const text = code(file);
     for (const [, ...specifiers] of [...text.matchAll(StaticImport), ...text.matchAll(DynamicImport)]) {
         const specifier = specifiers.find(Boolean).split("?")[0];
         const module = specifier.startsWith(".") ? path.posix.join(path.posix.dirname(file), specifier) : specifier;
@@ -53,18 +48,19 @@ describe("buildMachine", () => {
 
         it("is the machine, not the site around it", () => {
             expect(reached).toContain("src/web/machine.js");
-            expect(reached.filter((module) => SiteOnlyModules.includes(module))).toEqual([]);
+            expect(reached.filter((module) => SiteOnlyModule.test(module))).toEqual([]);
         });
 
-        it("names no page element and no storage of its own", () => {
-            const code = (module) =>
-                readFileSync(path.join(RepoRoot, module), "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
-            const reaching = ours.filter((module) => /\blocalStorage\b|getElementById/.test(code(module)));
-            expect(reaching).toEqual([]);
+        it("looks up no page element by id and reaches no storage of its own", () => {
+            const looksUp = ours.filter(
+                (module) => !KnownPageLookups.includes(module) && PageLookup.test(code(module)),
+            );
+            expect(looksUp).toEqual([]);
+            expect(ours.filter((module) => /\blocalStorage\b/.test(code(module)))).toEqual([]);
         });
     });
 
-    describe("two machines on one page", () => {
+    describe("on a page", () => {
         beforeEach(() => {
             vi.stubGlobal("XMLHttpRequest", FileBackedXhr);
             vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ({
@@ -119,14 +115,14 @@ describe("buildMachine", () => {
             offerScreenByteAt: () => false,
         };
 
-        async function runningMachine(overrides = {}) {
+        function built(settings = {}, callbacks = {}) {
             const model = findModel("B-DFS1.2");
             const target = document.body.appendChild(document.createElement("div"));
             const canvas = target.appendChild(document.createElement("canvas"));
-            const parts = buildMachine({
+            return buildMachine({
                 canvas,
                 model,
-                settings: settingsFor(model, overrides),
+                settings: settingsFor(model, settings),
                 parsedQuery: { glEnabled: false, noseek: true },
                 cmosStorage: () => window.localStorage,
                 recent: new RecentMedia(null),
@@ -144,7 +140,12 @@ describe("buildMachine", () => {
                 onLoadFailure() {},
                 onAudioState() {},
                 onMicrophoneStatus() {},
+                ...callbacks,
             });
+        }
+
+        async function runningMachine(settings) {
+            const parts = built(settings);
             await parts.machine.start({ media: parts.media, autoBoot: parts.autoBoot });
             parts.loop.go();
             return parts;
@@ -157,7 +158,7 @@ describe("buildMachine", () => {
             await vi.waitFor(() => expect(cyclesRun(machine)).toBeGreaterThan(before));
         };
 
-        it("run apart, and one disposed leaves the other running and nothing of its own on the page", async () => {
+        it("two run apart, and one disposed leaves the other running and nothing of its own on the page", async () => {
             const audio = stubWebAudio();
             const onDocument = listenersOn(document);
             const onWindow = listenersOn(window);
@@ -182,6 +183,23 @@ describe("buildMachine", () => {
             await runsOn(second);
             expect(cyclesRun(first)).toBe(stoppedAt);
             second.dispose();
+        });
+
+        it("says nothing at its start-up times once disposed, and a second dispose does nothing more", () => {
+            vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+            const audio = stubWebAudio();
+            const said = [];
+            const parts = built(
+                { microphoneChannel: 0 },
+                { onAudioState: (state) => said.push(state), onMicrophoneStatus: (status) => said.push(status) },
+            );
+
+            parts.dispose();
+            parts.dispose();
+            vi.runAllTimers();
+
+            expect(said).toEqual([]);
+            expect(audio.contexts.map((context) => context.close.mock.calls.length)).toEqual([1]);
         });
     });
 });

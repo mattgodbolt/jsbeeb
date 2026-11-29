@@ -36,7 +36,7 @@ const MicrophoneSetupDelayMs = 1000;
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
  *   machine's own does, to wake the sound and the microphone
  * @property {() => void} dispose stops the machine for good and lets go of everything the parts hold on the page:
- *   listeners, timers, audio contexts and the GL context
+ *   listeners, timers, audio contexts and the GL context; again, it does nothing
  */
 
 /**
@@ -53,7 +53,8 @@ const MicrophoneSetupDelayMs = 1000;
  * @param {() => Storage} options.cmosStorage where the CMOS is kept
  * @param {import("./media-catalogue.js").RecentMedia} options.recent keeps what was loaded recently
  * @param {EventTarget} options.keyboardTarget where the machine's keys and pastes are listened for
- * @param {HTMLElement} [options.imeResetField] see KeyboardSetup
+ * @param {HTMLElement} [options.imeResetField] see KeyboardSetup; inside the keyboard target, if that is an element,
+ *   or passing through it lets go of the keys
  * @param {HTMLElement} [options.monitor] the element whose mouse events reach the machine; the screen by default
  * @param {HTMLElement | null} [options.audioStatsNode] where the audio debug chart is drawn, if anywhere
  * @param {{ bank: number, rom: string }[]} [options.bankRoms] ROMs for named banks, from the URL
@@ -243,6 +244,7 @@ export function buildMachine({
         timers.push(window.setTimeout(() => inputs.setupMicrophone(), MicrophoneSetupDelayMs));
     inputs.updateAdcSources(settings.mouseJoystickEnabled, settings.microphoneChannel);
 
+    let disposed = false;
     return {
         display,
         screenCanvas,
@@ -260,6 +262,8 @@ export function buildMachine({
         speechOutput,
         onAnyKeyDown,
         dispose() {
+            if (disposed) return;
+            disposed = true;
             for (const timer of timers) window.clearTimeout(timer);
             loop.dispose();
             keyboardSetup.dispose();

@@ -236,6 +236,16 @@ describe("AudioHandler", () => {
             ]);
         });
 
+        it("draws no stats chart when disposed before the chart's library has loaded", async () => {
+            const handler = makeHandler({ statsNode: document.createElement("canvas") });
+
+            handler.dispose();
+            await import("smoothie");
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(handler.chart).toBeUndefined();
+        });
+
         it("gives the Music 5000 worklet the latency target, and its changes, along with the main one", async () => {
             vi.spyOn(document, "hasFocus").mockReturnValue(true);
             const handler = makeHandler({ hasMusic5000: true, audioLatencyMs: 40 });

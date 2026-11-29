@@ -54,6 +54,7 @@ export class AudioHandler {
         this.onAudioState = onAudioState;
         this.onNotice = onNotice;
         this.noAudio = false;
+        this.disposed = false;
         /** Why there is no sound, set before `ready` resolves, or null; a context that is only suspended is not one. */
         this.failure = null;
         this.stats = {};
@@ -151,6 +152,7 @@ export class AudioHandler {
     // Lazily load smoothie and set up the audio stats chart.
     async _initStats(statsNode) {
         const { SmoothieChart, TimeSeries } = await import("smoothie");
+        if (this.disposed) return;
         this._TimeSeries = TimeSeries;
         this.chart = new SmoothieChart({
             tooltip: true,
@@ -332,6 +334,7 @@ export class AudioHandler {
 
     /** Closes the audio contexts and stops the stats chart. */
     dispose() {
+        this.disposed = true;
         this.chart?.stop();
         for (const context of [this.audioContext, this.audioContextM5000]) {
             if (!context) continue;
