@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TickMs } from "../../src/emulation-tick.js";
 import { EmulationLoop, RunMode } from "../../src/web/emulation-loop.js";
-import { fakeAnimationFrames, sentEvents, teardownDom } from "./helpers.js";
+import { fakeAnimationFrames, teardownDom } from "./helpers.js";
 
 const ClocksPerSecond = 2000000;
 
@@ -220,19 +220,17 @@ describe("EmulationLoop", () => {
         expect(notices).toEqual([expect.stringContaining("Turbo is on. ⌥T turns it off.")]);
     });
 
-    it("says whether turbo is now on or off each time it is toggled, and notes each toggle", () => {
-        const sent = sentEvents();
+    it("says whether turbo is now on or off each time it is toggled, and raises turbo for each toggle", () => {
         const loop = make();
+        const turbos = [];
+        loop.addEventListener("turbo", () => turbos.push(loop.fastAsPossible));
         loop.toggleFastAsPossible();
         loop.toggleFastAsPossible();
         expect(notices).toEqual([
             expect.stringContaining("Turbo is on. Alt-T turns it off."),
             expect.stringContaining("Turbo is off. Alt-T turns it on."),
         ]);
-        expect(sent("feature_used")).toEqual([
-            { feature: "turbo", action: "enter" },
-            { feature: "turbo", action: "leave" },
-        ]);
+        expect(turbos).toEqual([true, false]);
     });
 
     it("stops into the debugger when the processor stops itself", () => {
@@ -244,11 +242,12 @@ describe("EmulationLoop", () => {
         expect(deps.audioHandler.mute).toHaveBeenCalled();
     });
 
-    it("notes an error the processor throws, stops into the debugger and throws it on", () => {
-        const sent = sentEvents();
+    it("raises an error the processor throws, stops into the debugger and throws it on", () => {
         const loop = started();
         const onRunning = vi.fn();
         loop.addEventListener("running", onRunning);
+        const errors = [];
+        loop.addEventListener("error", (event) => errors.push(event.detail.error.message));
         deps.processor.execute.mockImplementation(() => {
             throw new Error("bad opcode");
         });
@@ -258,7 +257,7 @@ describe("EmulationLoop", () => {
         expect(deps.processor.stop).toHaveBeenCalled();
         expect(deps.audioHandler.mute).toHaveBeenCalled();
         expect(deps.dbgr.debug).toHaveBeenCalledWith(0x1234);
-        expect(sent("js_error")).toEqual([expect.objectContaining({ where: "loop", message: "bad opcode" })]);
+        expect(errors).toEqual(["bad opcode"]);
         expect(loop.mode).toBe(RunMode.debugging);
         loop.hold("the test")();
         expect(loop.isRunning()).toBe(false);
@@ -266,7 +265,11 @@ describe("EmulationLoop", () => {
 
     describe("the run mode", () => {
         const frame = () => vi.advanceTimersByTime(TickMs);
-        const pauseNotes = (sent) => sent("feature_used").map(({ action }) => action);
+        const pausesSeen = (loop) => {
+            const seen = [];
+            loop.addEventListener("pause", () => seen.push(loop.isPaused()));
+            return seen;
+        };
 
         it("is stopped until first started, and follows go, stop and step", () => {
             const loop = make();
@@ -281,9 +284,9 @@ describe("EmulationLoop", () => {
             expect(loop.mode).toBe(RunMode.debugging);
         });
 
-        it("runs one frame for a step, then is paused again, noting nothing more", () => {
-            const sent = sentEvents();
+        it("runs one frame for a step, then is paused again, raising nothing more", () => {
             const loop = started();
+            const pauses = pausesSeen(loop);
             loop.stop(false);
             deps.processor.execute.mockClear();
             loop.step();
@@ -294,7 +297,7 @@ describe("EmulationLoop", () => {
             expect(cyclesExecuted()).toHaveLength(1);
             expect(loop.mode).toBe(RunMode.paused);
             expect(loop.isRunning()).toBe(false);
-            expect(pauseNotes(sent)).toEqual(["enter"]);
+            expect(pauses).toEqual([true]);
         });
 
         it("stays in the debugger when a breakpoint stops a step", () => {
@@ -321,8 +324,8 @@ describe("EmulationLoop", () => {
         });
 
         it("forgets a step stopped before its frame, so the next go runs freely", () => {
-            const sent = sentEvents();
             const loop = started();
+            const pauses = pausesSeen(loop);
             loop.stop(false);
             loop.step();
             loop.stop(true);
@@ -332,7 +335,7 @@ describe("EmulationLoop", () => {
             frame();
             expect(loop.mode).toBe(RunMode.running);
             expect(loop.isRunning()).toBe(true);
-            expect(pauseNotes(sent)).toEqual(["enter", "leave"]);
+            expect(pauses).toEqual([true, false]);
         });
 
         it.each([
@@ -340,23 +343,23 @@ describe("EmulationLoop", () => {
             ["the debugger, then go", (loop) => (loop.stop(true), loop.go())],
             ["a step, then go", (loop) => (loop.step(), frame(), frame(), loop.go())],
             ["go while held", (loop) => (loop.hold("the test"), loop.go())],
-        ])("notes a pause left by %s once, and the next pause entered", (_name, leave) => {
-            const sent = sentEvents();
+        ])("raises pause for a pause left by %s once, and for the next pause entered", (_name, leave) => {
             const loop = started();
+            const pauses = pausesSeen(loop);
             loop.stop(false);
             leave(loop);
             loop.stop(false);
-            expect(pauseNotes(sent)).toEqual(["enter", "leave", "enter"]);
+            expect(pauses).toEqual([true, false, true]);
         });
 
-        it("notes nothing for the debugger, or for pausing a paused machine again", () => {
-            const sent = sentEvents();
+        it("raises nothing for the debugger, or for pausing a paused machine again", () => {
             const loop = started();
+            const pauses = pausesSeen(loop);
             loop.stop(true);
             loop.go();
             loop.stop(false);
             loop.stop(false);
-            expect(pauseNotes(sent)).toEqual(["enter"]);
+            expect(pauses).toEqual([true]);
         });
 
         it("shows the debugger only while debugging", () => {
@@ -618,14 +621,15 @@ describe("EmulationLoop", () => {
         });
 
         it("refuses turbo, saying why, rather than arming it for after the session", () => {
-            const sent = sentEvents();
             const loop = started();
+            const turbo = vi.fn();
+            loop.addEventListener("turbo", turbo);
             loop.setLockstep(lockstep);
             loop.toggleFastAsPossible();
             loop.setLockstep(null);
             expect(loop.isSpeedy()).toBe(false);
             expect(notices).toEqual([expect.stringContaining("not available in a shared session")]);
-            expect(sent("feature_used")).toEqual([]);
+            expect(turbo).not.toHaveBeenCalled();
         });
 
         it("runs the processor again once the session is over", () => {

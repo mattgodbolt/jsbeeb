@@ -16,6 +16,7 @@ import { guessDiscTypeFromName } from "../fdc.js";
 import { findModel } from "../models.js";
 import { toast } from "./toast.js";
 import { noteFeature } from "./analytics.js";
+import { LoadResult } from "./media-slots.js";
 
 const MinPanelSize = { w: 420, h: 240 };
 
@@ -107,8 +108,10 @@ export class MediaWindow {
         driveSource,
         machineSwitch,
         arrangement,
+        urlState,
     }) {
         this.media = media;
+        this.urlState = urlState;
         this.slots = media.slots;
         this.drives = drives;
         this.processor = processor;
@@ -897,8 +900,8 @@ export class MediaWindow {
         }
         const asked = (this.asked[driveIndex] = { shift, boot });
         const outcome = await this.slots.load(slot, d, { entry });
-        if (outcome !== "failed" && this.asked[driveIndex] === asked) this.asked[driveIndex] = null;
-        if (outcome !== "loaded") return;
+        if (outcome !== LoadResult.failed && this.asked[driveIndex] === asked) this.asked[driveIndex] = null;
+        if (outcome !== LoadResult.loaded) return;
         // The tick is read now, not before the wait, in case it was changed meanwhile.
         this.loaded(driveIndex, asked);
         if (!stayOpen) this.close();
@@ -909,7 +912,7 @@ export class MediaWindow {
      * was, boots as the URL says.
      */
     askedOf(driveIndex) {
-        return this.asked[driveIndex] ?? { boot: this.media.params.autoboot !== undefined };
+        return this.asked[driveIndex] ?? { boot: this.urlState.params.autoboot !== undefined };
     }
 
     /** Boots what has just gone into a drive if it is to, and has the URL say whether a link to it boots. */
@@ -920,12 +923,12 @@ export class MediaWindow {
             this.processor.reset(true);
             this.boot();
         }
-        if (urlAutoboot !== undefined) this.media.setAutoboot(urlAutoboot);
+        if (urlAutoboot !== undefined) this.urlState.set({ autoboot: urlAutoboot ? true : undefined });
     }
 
     async loadTape(d, { entry } = {}) {
         this.unfold("tape");
-        if ((await this.slots.load(this.slots.deck, d, { entry })) === "loaded") this.close();
+        if ((await this.slots.load(this.slots.deck, d, { entry })) === LoadResult.loaded) this.close();
     }
 
     boot() {
@@ -988,7 +991,7 @@ export class MediaWindow {
                 return { media: disc, ref };
             },
         });
-        if (outcome !== "loaded") return;
+        if (outcome !== LoadResult.loaded) return;
         this.loaded(driveIndex, { boot: false });
         this.close();
     }

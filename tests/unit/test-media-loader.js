@@ -8,24 +8,15 @@ import { DiscLayout } from "../../src/disc.js";
 import { discFor } from "../../src/fdc.js";
 import { toHfe } from "../../src/disc-hfe.js";
 import { createZipBlob } from "../../src/archive.js";
-import { domFromIndexHtml, fakeUrlState, sentEvents, ssdImage, teardownDom, toasts } from "./helpers.js";
+import { ssdImage, teardownDom, toasts } from "./helpers.js";
 
 const fileFor = (name, bytes) => new File([bytes], name);
-
-async function pickFile(inputId, file) {
-    const input = document.getElementById(inputId);
-    Object.defineProperty(input, "files", { value: [file], configurable: true });
-    input.dispatchEvent(new Event("change"));
-    // The handler reads the file asynchronously.
-    await vi.waitFor(() => expect(input.value).toBe(""));
-}
 
 describe("MediaLoader", () => {
     let deps;
     let sources;
 
     beforeEach(() => {
-        domFromIndexHtml("econetfs", "paste-text");
         deps = {
             processor: {
                 fdc: null,
@@ -35,13 +26,10 @@ describe("MediaLoader", () => {
             },
             model: { isAtom: false },
             drives: { layoutForDrive: () => DiscLayout.auto, putDiscIn: vi.fn(), eject: vi.fn() },
-            urlState: fakeUrlState(),
-            modals: { hide: vi.fn() },
             isSnapshotFile: (name) => name.endsWith(".snp"),
             loadSnapshot: vi.fn(),
         };
-        vi.spyOn(deps.urlState, "updateUrl");
-        sources = { sth: vi.fn(), tapeSth: vi.fn(), hfe: vi.fn(), drive: vi.fn() };
+        sources = { sth: vi.fn(), tapeSth: vi.fn(), hfe: vi.fn(), drive: vi.fn(), browser: vi.fn() };
     });
 
     afterEach(teardownDom);
@@ -95,55 +83,24 @@ describe("MediaLoader", () => {
             expect(loaded).toBe(fromDrive);
         });
 
+        it("hands a disc kept in this browser to its source by name, however the reference spells it", async () => {
+            const kept = {};
+            sources.browser.mockReturnValue(kept);
+            const media = make();
+            expect(await media.loadDiscImage("local:saves.ssd", DiscLayout.contiguous)).toBe(kept);
+            expect(await media.loadDiscImage("!saves.ssd")).toBe(kept);
+            expect(sources.browser.mock.calls).toEqual([
+                ["saves.ssd", DiscLayout.contiguous],
+                ["saves.ssd", DiscLayout.auto],
+            ]);
+        });
+
         it("decodes a b64data: reference into an anonymous disc", async () => {
             const image = ssdImage();
             const loaded = await make().loadDiscImage(
                 "b64data:" + btoa(String.fromCharCode(...image.subarray(0, 0x200))),
             );
             expect(loaded.name).toBe("disk.ssd");
-        });
-    });
-
-    describe("a disc kept in this browser", () => {
-        it("says once, naming Save, when the browser will not store a write", async () => {
-            vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-                throw new Error("QuotaExceededError");
-            });
-            const disc = await make().loadDiscImage("local:full.ssd", DiscLayout.contiguous);
-            disc.writePulses(false, 0, 0, 0);
-            disc.flushWrites();
-            disc.writePulses(false, 1, 0, 0);
-            disc.flushWrites();
-            expect(toasts()).toEqual([expect.stringContaining("Save button")]);
-        });
-    });
-
-    describe("autoboot in the URL", () => {
-        it("ticks and clears it", () => {
-            const media = make();
-            media.setAutoboot(true);
-            expect(deps.urlState.params).toEqual({ autoboot: true });
-            media.setAutoboot(false);
-            expect(deps.urlState.params).toEqual({});
-        });
-    });
-
-    describe("the filestore input", () => {
-        it("loads the SCSI image and restarts the filestore, noting the upload", async () => {
-            const sent = sentEvents();
-            make();
-            await pickFile("fs_load", fileFor("scsi.dat", new Uint8Array([1, 2, 3])));
-            await vi.waitFor(() => expect(deps.modals.hide).toHaveBeenCalledWith("econetfs"));
-            expect([...deps.processor.filestore.scsi]).toEqual([1, 2, 3]);
-            expect(deps.processor.filestore.PC).toBe(0x400);
-            expect(deps.processor.econet.receiveBlocks).toEqual([]);
-            expect(sent("feature_used")).toEqual([{ feature: "econet_fileserver", action: "upload" }]);
-        });
-
-        it("quietly ignores a SCSI image when no filestore is fitted", async () => {
-            deps.processor.filestore = undefined;
-            await make().loadSCSIFile(fileFor("scsi.dat", new Uint8Array([1, 2, 3])));
-            expect(deps.modals.hide).not.toHaveBeenCalled();
         });
     });
 
@@ -164,7 +121,6 @@ describe("MediaLoader", () => {
 
     describe("files opened this session", () => {
         it("remembers a disc file, lists it, and can put it in either drive again by reference", async () => {
-            deps.urlState.params.disc2 = "old.ssd";
             const media = make();
             expect(await media.openFile(fileFor("mine.ssd", ssdImage()), 1)).toEqual({
                 kind: "disc",
@@ -174,7 +130,6 @@ describe("MediaLoader", () => {
                 words: "Loaded mine.ssd into drive 1.",
             });
             expect(deps.drives.putDiscIn).toHaveBeenCalledWith(1, expect.objectContaining({ name: "mine.ssd" }));
-            expect(deps.urlState.params.disc2).toBeUndefined();
             const { descriptors } = await media.listAll();
             const listed = descriptors.find((d) => d.source === "session");
             expect(listed).toMatchObject({ title: "mine.ssd", kind: "disc" });
@@ -193,7 +148,6 @@ describe("MediaLoader", () => {
         it("opens a zipped tape as a tape, whatever the zip is called", async () => {
             const uef = new Uint8Array([...new TextEncoder().encode("UEF File!\0"), 6, 0, 0, 1, 1, 0, 0, 0, 1]);
             const zipped = new Uint8Array(await createZipBlob([{ name: "Chuckie.uef", data: uef }]).arrayBuffer());
-            deps.urlState.params.tape = "sth:old.zip";
             const media = make();
             expect(await media.openFile(fileFor("chuckie_egg.zip", zipped))).toEqual({
                 kind: "tape",
@@ -201,7 +155,6 @@ describe("MediaLoader", () => {
                 ref: expect.stringMatching(/^session:/),
                 words: "Loaded Chuckie.uef as the tape.",
             });
-            expect(deps.urlState.params.tape).toBeUndefined();
             expect(deps.processor.tapeInterface.setTape).toHaveBeenCalledWith(
                 expect.objectContaining({ name: "Chuckie.uef" }),
             );
@@ -260,14 +213,10 @@ describe("MediaLoader", () => {
             await expect(make().loadDiscImage("session:ghost.ssd")).rejects.toThrow("ghost.ssd was not opened");
         });
 
-        it("lists the built-in discs and the browser's discs alongside", async () => {
-            window.localStorage.setItem("disc_saves.ssd", "");
+        it("lists the built-in discs", async () => {
             const { descriptors, failures } = await make().listAll();
             expect(failures).toEqual([]);
-            expect(descriptors.map((d) => d.ref)).toEqual([
-                ...BuiltInImages.map((image) => image.file),
-                "local:saves.ssd",
-            ]);
+            expect(descriptors.map((d) => d.ref)).toEqual(BuiltInImages.map((image) => image.file));
         });
 
         it("describes one reference through its source's describer, and nothing without one or when it fails", async () => {

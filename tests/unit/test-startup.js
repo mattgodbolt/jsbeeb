@@ -107,7 +107,7 @@ describe("startAsTheUrlAsks", () => {
                 urlState,
                 modals: {},
             }),
-            drive0: new MediaSlots({ urlState }).drive(0),
+            drive0: new MediaSlots({}).drive(0),
             renderer: "webgl",
             noteStart: (details) => log.push(["noteStart", details]),
             autoBoot: {

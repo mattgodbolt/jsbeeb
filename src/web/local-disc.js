@@ -2,6 +2,9 @@ import { DiscLayout } from "../disc.js";
 import { blankImage, discFor, guessDiscTypeFromName } from "../fdc.js";
 import { stringToUint8Array, uint8ArrayToString } from "../binary.js";
 import { localStore } from "./browser-storage.js";
+import { browserDiscNames, describeBrowserDisc } from "./media-catalogue.js";
+import { errorText } from "./reporting.js";
+import { toast } from "./toast.js";
 
 /**
  * Create or open a disc held in the browser's local storage.
@@ -34,4 +37,17 @@ export function localDisc(name, layout = DiscLayout.auto, onSaveError = () => {}
     // A fresh disc is kept at once, so it is still there to list if nothing is ever written to it.
     if (!dataString) onChange(data);
     return discFor(name, data, onChange, layout);
+}
+
+/** Registers the discs held in this browser with the loader: the fetcher behind `local:`, and their list. */
+export function addBrowserDiscs(media) {
+    media.addSource("browser", (name, layout) =>
+        localDisc(name, layout, (error) =>
+            toast(
+                `Browser storage would not take changes to ${name} (${errorText(error)}). Use the drive's Save button to keep a copy.`,
+                { title: "Disc", quietKey: "quietLocalDiscSaveFailed" },
+            ),
+        ),
+    );
+    media.addLister("browser", () => browserDiscNames().map(describeBrowserDisc));
 }

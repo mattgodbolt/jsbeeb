@@ -1,15 +1,18 @@
-import { localDisc } from "../../src/web/local-disc.js";
+// @vitest-environment jsdom
+import { addBrowserDiscs, localDisc } from "../../src/web/local-disc.js";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { DiscLayout } from "../../src/disc.js";
 import { uint8ArrayToString } from "../../src/binary.js";
+import { MediaLoader } from "../../src/web/media-loader.js";
+import { teardownDom, toasts } from "./helpers.js";
+
+const writeTrack = (created, trackNum) => {
+    created.writePulses(false, trackNum, 0, 0);
+    created.flushWrites();
+};
 
 describe("a disc held in browser local storage", () => {
     const stubStorage = (localStorage) => vi.stubGlobal("window", { localStorage });
-
-    const writeTrack = (created, trackNum) => {
-        created.writePulses(false, trackNum, 0, 0);
-        created.flushWrites();
-    };
 
     afterEach(() => {
         vi.unstubAllGlobals();
@@ -91,5 +94,32 @@ describe("a disc held in browser local storage", () => {
         );
 
         expect(refusals).toBe(0);
+    });
+});
+
+describe("addBrowserDiscs", () => {
+    afterEach(teardownDom);
+
+    const media = () => {
+        const loader = new MediaLoader({ processor: {}, model: {}, drives: {} });
+        addBrowserDiscs(loader);
+        return loader;
+    };
+
+    it("lists the discs this browser keeps among what the loader offers", async () => {
+        window.localStorage.setItem("disc_saves.ssd", "");
+        const { descriptors } = await media().listAll();
+        expect(descriptors.filter((d) => d.source === "browser").map((d) => d.ref)).toEqual(["local:saves.ssd"]);
+    });
+
+    it("opens one by name, saying once, naming Save, when the browser will not store a write", async () => {
+        vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+            throw new Error("QuotaExceededError");
+        });
+        const disc = await media().loadDiscImage("local:full.ssd", DiscLayout.contiguous);
+        expect(disc.name).toBe("full.ssd");
+        writeTrack(disc, 0);
+        writeTrack(disc, 1);
+        expect(toasts()).toEqual([expect.stringContaining("Save button")]);
     });
 });

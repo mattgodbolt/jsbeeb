@@ -1,5 +1,4 @@
 import { FramesPerSecond, TickMs } from "../emulation-tick.js";
-import { noteError, noteFeature } from "./analytics.js";
 import { shortcutLabel } from "./shortcuts.js";
 
 export const RewindCaptureInterval = 50; // emulated frames, ~1 second
@@ -57,8 +56,9 @@ class VirtualSpeed {
  * machine (the first tick only takes the time), "frame-capture" after a tick
  * that ends an emulated frame's worth of cycles (at most one a tick), and
  * "rewind-capture" straight after one that ends RewindCaptureInterval frames'
- * worth, for whoever keeps the machine's history. What it has to say goes to
- * `onNotice`.
+ * worth, for whoever keeps the machine's history. It also dispatches "pause"
+ * when a pause starts or ends, "turbo" when turbo is toggled, and "error" with
+ * the `error` the machine threw. What it has to say goes to `onNotice`.
  *
  * `mode` is a RunMode. Anything that needs the machine held still while it
  * works (a dialog, a snapshot, the rewind panel, a hidden tab) takes a `hold()`,
@@ -143,7 +143,7 @@ export class EmulationLoop extends EventTarget {
     setMode(mode) {
         const wasPaused = this.isPaused();
         this.mode = mode;
-        if (this.isPaused() !== wasPaused) noteFeature("pause", wasPaused ? "leave" : "enter");
+        if (this.isPaused() !== wasPaused) this.dispatchEvent(new Event("pause"));
         if (mode !== RunMode.debugging) this.dbgr.hide();
         if (!this.wanted()) {
             if (this.running) this.halt();
@@ -207,7 +207,7 @@ export class EmulationLoop extends EventTarget {
             return;
         }
         this.fastAsPossible = !this.fastAsPossible;
-        noteFeature("turbo", this.fastAsPossible ? "enter" : "leave");
+        this.dispatchEvent(new Event("turbo"));
         const [now, next] = this.fastAsPossible ? ["on", "off"] : ["off", "on"];
         this.onNotice({ message: `Turbo is ${now}. ${shortcutLabel("Alt-T")} turns it ${next}.`, title: "Turbo" });
     }
@@ -338,7 +338,7 @@ export class EmulationLoop extends EventTarget {
                         snapshotMs,
                     );
             } catch (e) {
-                noteError("loop", e);
+                this.dispatchEvent(new CustomEvent("error", { detail: { error: e } }));
                 this.stop(true);
                 throw e;
             }

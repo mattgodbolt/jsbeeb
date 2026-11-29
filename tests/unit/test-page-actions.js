@@ -2,21 +2,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PageActions } from "../../src/web/page-actions.js";
-import { captureDownloads, domFromIndexHtml, teardownDom } from "./helpers.js";
+import { captureDownloads, domFromIndexHtml, sentEvents, teardownDom } from "./helpers.js";
 
 describe("PageActions", () => {
     let deps;
     let page;
 
     beforeEach(() => {
-        domFromIndexHtml("header-bar", "audio-warning", "info", "download-filestore-link");
+        domFromIndexHtml("header-bar", "audio-warning", "info", "econetfs");
         deps = {
             loop: { isRunning: vi.fn(() => true), setEmulationLead: vi.fn() },
             processor: { reset: vi.fn(), sysvia: { hasAnyKeyDown: vi.fn(() => false) }, filestore: null },
             keyboard: { clearKeys: vi.fn() },
             audioHandler: { setWindowFocused: vi.fn((focused) => (focused ? 20 : 0)) },
             rewindUI: { reset: vi.fn() },
-            modals: { show: vi.fn() },
+            modals: { show: vi.fn(), hide: vi.fn() },
             parsedQuery: {},
             version: "1.2.3",
         };
@@ -61,7 +61,7 @@ describe("PageActions", () => {
         });
     });
 
-    describe("the filestore download", () => {
+    describe("the filestore", () => {
         it.each([
             ["hides the Econet file server menu item on a machine without Econet", null, "none"],
             ["keeps it on a machine with one", {}, ""],
@@ -85,6 +85,33 @@ describe("PageActions", () => {
             click("download-filestore-link");
             expect(downloads().map(({ name }) => name)).toEqual(["scsi.dat"]);
             expect([...new Uint8Array(await downloads()[0].blob.arrayBuffer())]).toEqual([1, 2, 3]);
+        });
+
+        const pickScsiFile = async () => {
+            const input = document.getElementById("fs_load");
+            Object.defineProperty(input, "files", { value: [new File([new Uint8Array([1, 2, 3])], "scsi.dat")] });
+            input.dispatchEvent(new Event("change"));
+            // The handler reads the file asynchronously.
+            await vi.waitFor(() => expect(input.value).toBe(""));
+        };
+
+        it("loads an uploaded SCSI image, restarts the filestore and closes the dialog, noting the upload", async () => {
+            const sent = sentEvents();
+            deps.processor.filestore = {};
+            deps.processor.econet = {};
+            make();
+            await pickScsiFile();
+            await vi.waitFor(() => expect(deps.modals.hide).toHaveBeenCalledWith("econetfs"));
+            expect([...deps.processor.filestore.scsi]).toEqual([1, 2, 3]);
+            expect(deps.processor.filestore.PC).toBe(0x400);
+            expect(deps.processor.econet.receiveBlocks).toEqual([]);
+            expect(sent("feature_used")).toEqual([{ feature: "econet_fileserver", action: "upload" }]);
+        });
+
+        it("quietly ignores an uploaded SCSI image when no filestore is fitted", async () => {
+            make();
+            await pickScsiFile();
+            expect(deps.modals.hide).not.toHaveBeenCalled();
         });
     });
 

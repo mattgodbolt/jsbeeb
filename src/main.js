@@ -20,6 +20,9 @@ import { QuickSettings } from "./web/quick-settings.js";
 import { toast } from "./web/toast.js";
 import { registerServiceWorker } from "./web/install.js";
 import { MediaLoader } from "./web/media-loader.js";
+import { followMedia } from "./web/media-reports.js";
+import { RecentMedia } from "./web/media-catalogue.js";
+import { addBrowserDiscs } from "./web/local-disc.js";
 import { addArchiveSources } from "./web/archive-sources.js";
 import { GoogleDriveSource } from "./web/google-drive-source.js";
 import { isSnapshotFile, SnapshotUI } from "./web/snapshot-ui.js";
@@ -255,6 +258,7 @@ const machine = new Machine({
     audioHandler,
     dbgr,
     gamepad,
+    cmosStorage: () => window.localStorage,
     onNotice: notify,
     onLoadFailure: reportLoadFailure,
 });
@@ -288,6 +292,9 @@ const loop = new EmulationLoop({
     audioStatsNode,
     onNotice: notify,
 });
+loop.addEventListener("pause", () => noteFeature("pause", loop.isPaused() ? "enter" : "leave"));
+loop.addEventListener("turbo", () => noteFeature("turbo", loop.fastAsPossible ? "enter" : "leave"));
+loop.addEventListener("error", (event) => noteError("loop", event.detail.error));
 loop.addEventListener("tick", () =>
     midiOutput.beginBatch(processor.scheduler.epoch, performance.now(), cpuSpeed, loop.isSpeedy()),
 );
@@ -334,17 +341,17 @@ const drives = new Drives({
     hasDiscDrives: model.hasDiscDrives,
     driveTracks,
     confirm: modals.confirm.bind(modals),
-    urlState,
 });
 const media = new MediaLoader({
     processor,
     model,
     drives,
-    urlState,
-    modals,
     isSnapshotFile,
     loadSnapshot: (file, buffer) => snapshots.loadStateFromFile(file, buffer),
+    recent: new RecentMedia(),
 });
+followMedia(media, urlState);
+addBrowserDiscs(media);
 const autoBoot = new Autoboot({
     model,
     processor,
@@ -410,6 +417,7 @@ const mediaWindow = new MediaWindow({
     driveSource: googleDriveSource,
     machineSwitch,
     arrangement: panelArrangement,
+    urlState,
 });
 
 const layout = new Layout({

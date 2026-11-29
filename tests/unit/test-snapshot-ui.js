@@ -5,6 +5,8 @@ import { SnapshotUI, isSnapshotFile, snapshotMedia } from "../../src/web/snapsho
 import { Modals } from "../../src/web/modals.js";
 import { DiscLayout } from "../../src/disc.js";
 import { MediaSlots } from "../../src/web/media-slots.js";
+import { RecentMedia } from "../../src/web/media-catalogue.js";
+import { followMedia } from "../../src/web/media-reports.js";
 import { Drives } from "../../src/web/drives.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { discFor } from "../../src/fdc.js";
@@ -249,9 +251,9 @@ describe("SnapshotUI", () => {
                 fdc,
                 hasDiscDrives: true,
                 driveTracks: [DriveTracks.auto, DriveTracks.auto],
-                urlState: deps.urlState,
             });
-            slots = new MediaSlots({ loader: deps.media, drives, processor: { fdc }, urlState: deps.urlState });
+            slots = new MediaSlots({ loader: deps.media, drives, processor: { fdc }, recent: new RecentMedia() });
+            followMedia({ slots, drives }, deps.urlState);
             deps.processor.fdc = fdc;
             deps.media.slots = slots;
         });

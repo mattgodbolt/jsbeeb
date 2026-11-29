@@ -11,16 +11,15 @@ export const tracksPerStepOf = (label) => (label === "40" ? 2 : 1);
 /**
  * The disc drives as the page sees them: putting a disc in and taking it out,
  * each drive's 40/80 track switch, and downloading what a drive holds.
- * Raises "tracks-changed" when a switch moves.
+ * Raises "tracks-changed" when a switch moves or is pinned where it stands.
  */
 export class Drives extends EventTarget {
-    constructor({ fdc, hasDiscDrives, driveTracks, confirm, urlState }) {
+    constructor({ fdc, hasDiscDrives, driveTracks, confirm }) {
         super();
         this.fdc = fdc;
         this.hasDiscDrives = hasDiscDrives;
         this.driveTracks = driveTracks;
         this.confirm = confirm;
-        this.urlState = urlState;
         this.saidWritesAreNotKept = false;
 
         for (const driveIndex of [0, 1]) {
@@ -89,13 +88,12 @@ export class Drives extends EventTarget {
         if (drive.tracksPerStep === tracksPerStep && this.driveTracks[driveIndex] === setting) return;
         drive.tracksPerStep = tracksPerStep;
         this.driveTracks[driveIndex] = setting;
-        this.urlState.set({ [`drive${driveIndex}Tracks`]: setting });
         this.dispatchEvent(new CustomEvent("tracks-changed", { detail: { driveIndex } }));
     }
 
     /**
      * A restored state has set the drive's pitch behind the switch's back. A switch the user
-     * pinned follows it, so the URL and the drive agree; one on auto has nothing to say.
+     * pinned follows it, so the switch and the drive agree; one on auto has nothing to say.
      */
     followRestoredPitch(driveIndex) {
         if (this.tracksPerStepForDrive(driveIndex) !== undefined)

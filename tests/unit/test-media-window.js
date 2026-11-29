@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MediaWindow, bootDecision, shortName } from "../../src/web/media-window.js";
 import { PanelArrangement } from "../../src/web/floating-panel.js";
-import { MachineRequirements, describeRef, describeSessionFile } from "../../src/web/media-catalogue.js";
+import { MachineRequirements, RecentMedia, describeRef, describeSessionFile } from "../../src/web/media-catalogue.js";
 import { MachineSwitch } from "../../src/web/machine-switch.js";
 import { MediaSlots } from "../../src/web/media-slots.js";
+import { followMedia } from "../../src/web/media-reports.js";
 import { Drives } from "../../src/web/drives.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { discFor } from "../../src/fdc.js";
@@ -84,19 +85,18 @@ describe("MediaWindow", () => {
             hasDiscDrives: true,
             driveTracks: [DriveTracks.auto, DriveTracks.auto],
             confirm: vi.fn(),
-            urlState,
         });
         const processor = { fdc, tapeInterface, hasTube: false, reset: vi.fn() };
         const media = new EventTarget();
         Object.assign(media, {
-            params: urlState.params,
             listAll: vi.fn().mockResolvedValue({ descriptors: [], failures: [] }),
             loadDiscImage: vi.fn(),
             loadTapeImage: vi.fn(),
             openFile: vi.fn(),
-            setAutoboot: vi.fn((on) => urlState.set({ autoboot: on ? true : undefined })),
         });
-        media.slots = new MediaSlots({ loader: media, drives, processor, urlState });
+        media.slots = new MediaSlots({ loader: media, drives, processor, recent: new RecentMedia() });
+        followMedia({ slots: media.slots, drives }, urlState);
+        vi.spyOn(urlState, "set");
         const model = { isAtom: false, hasDiscDrives: true };
         confirm = vi.fn();
         deps = {
@@ -115,6 +115,7 @@ describe("MediaWindow", () => {
                 createFrom: vi.fn(),
             },
             machineSwitch: new MachineSwitch({ model, processor, urlState, modals: { confirm } }),
+            urlState,
         };
     });
 
@@ -127,6 +128,7 @@ describe("MediaWindow", () => {
 
     const byId = (id) => document.getElementById(id);
     const make = () => (made = new MediaWindow(deps));
+    const autobootChanges = () => urlState.set.mock.calls.filter(([changes]) => "autoboot" in changes);
     const panel = () => byId("media-panel");
     const bay = (driveIndex) => document.querySelector(`.bay[data-drive="${driveIndex}"]`);
     const text = (el) => el.textContent.replace(/\s+/g, " ").trim();
@@ -816,7 +818,7 @@ describe("MediaWindow", () => {
             await vi.waitFor(() => expect(fdc.drives[0].disc).toBeTruthy());
             expect(deps.processor.reset).not.toHaveBeenCalled();
             expect(deps.autoboot).not.toHaveBeenCalled();
-            expect(deps.media.setAutoboot).not.toHaveBeenCalled();
+            expect(autobootChanges()).toEqual([]);
         });
 
         describe("what a load into a drive does", () => {
@@ -888,7 +890,7 @@ describe("MediaWindow", () => {
                 await openWith([elite]);
                 rowMain().click();
                 await vi.waitFor(() => expect(bay(0).querySelector(".bay-retry").hidden).toBe(false));
-                expect(deps.media.setAutoboot).not.toHaveBeenCalled();
+                expect(autobootChanges()).toEqual([]);
                 expect(deps.processor.reset).not.toHaveBeenCalled();
             });
 
@@ -909,7 +911,7 @@ describe("MediaWindow", () => {
                 pressEnter();
                 await vi.waitFor(() => expect(tapeInterface.tape).toBeTruthy());
                 expect(deps.processor.reset).not.toHaveBeenCalled();
-                expect(deps.media.setAutoboot).not.toHaveBeenCalled();
+                expect(autobootChanges()).toEqual([]);
             });
 
             it.each([
