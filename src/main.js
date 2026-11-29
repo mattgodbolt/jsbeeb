@@ -463,7 +463,7 @@ settings.on("speakerAmount", (amount) => audioHandler.setSpeakerAmount(amount));
 settings.on("displayMode", (mode) => {
     display.setMode(mode);
     config.setPersistenceInUse(display.persistenceSetting());
-    // The monitor picture may have changed shape.
+    // The monitor picture follows the new filter, and may have changed shape.
     layout.resize();
 });
 config.setPersistenceInUse(display.persistenceSetting());

@@ -109,7 +109,7 @@ describe("EmulationLoop", () => {
         const TurboTickCycles = ClocksPerSecond / 50;
         const TicksInTenSeconds = (10 * ClocksPerSecond) / TurboTickCycles;
         let now = performance.now();
-        let executeMs = 5;
+        let executeMs;
         vi.spyOn(performance, "now").mockImplementation(() => now);
         deps.processor.execute.mockImplementation(() => {
             now += executeMs;
@@ -118,14 +118,20 @@ describe("EmulationLoop", () => {
         const loop = started();
         loop.toggleFastAsPossible();
         expect(loop.takeVirtualMhz()).toBeNull();
-        for (let i = 0; i <= TicksInTenSeconds; i++) loop.tick();
-        executeMs = 10;
-        loop.tick();
-        const ticks = TicksInTenSeconds + 2;
-        const totalMs = (ticks - 1) * 5 + 10;
-        expect(loop.takeVirtualMhz()).toBeCloseTo((ticks * TurboTickCycles) / totalMs / 1000);
-        loop.tick();
-        expect(loop.takeVirtualMhz()).toBeCloseTo(TurboTickCycles / 10 / 1000);
+        const EarlyTicks = 10;
+        const run = (ticks, ms) => {
+            executeMs = ms;
+            for (let i = 0; i < ticks; i++) loop.tick();
+        };
+        run(EarlyTicks, 5);
+        expect(loop.takeVirtualMhz()).toBeCloseTo(TurboTickCycles / 5 / 1000);
+        run(TicksInTenSeconds, 10);
+        const totalMs = EarlyTicks * 5 + TicksInTenSeconds * 10;
+        expect(loop.takeVirtualMhz()).toBeCloseTo(
+            ((EarlyTicks + TicksInTenSeconds) * TurboTickCycles) / totalMs / 1000,
+        );
+        run(1, 5);
+        expect(loop.takeVirtualMhz()).toBeCloseTo(TurboTickCycles / 5 / 1000);
     });
 
     describe("on a vsync", () => {
