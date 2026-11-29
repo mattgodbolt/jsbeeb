@@ -243,6 +243,7 @@ export class AudioHandler {
     }
 
     _audioUnavailable(error) {
+        if (this.disposed) return;
         console.error("Unable to initialise audio", error);
         this.noAudio = true;
         const reason = error?.message ?? error;

@@ -17,10 +17,12 @@ import { teardownDom } from "./helpers.js";
 
 const BuilderModule = "src/web/build-machine.js";
 const SiteOnlyModule =
-    /^src\/web\/(?:analytics|browser-storage|debug[^/]*|floating-panel|help|modals|panel-[^/]*|[^/]*-panel|popup-menu|reporting|settings|toast|url-state)\.js$|^bootstrap/;
-// labelPageShortcuts relabels the site's help; the builder imports the module only for the shortcut table.
-const KnownPageLookups = ["src/web/shortcuts.js"];
-const PageLookup = /getElementById|(?:querySelector(?:All)?|closest|matches)\(\s*["'`][^"'`]*#/;
+    /^src\/web\/(?:analytics|audio-warning|browser-storage|config[^/]*|console-surface|debug[^/]*|floating-panel|help|modals|page-actions|panel-[^/]*|[^/]*-panel|popup-menu|quick-settings|reporting|run-controls|settings|startup|toast|url-state)\.js$|^bootstrap/;
+// Both are listed as gaps in #1948: labelPageShortcuts relabels the site's help, and the keyboard leaves the site's
+// paste box, media window and panel fields their keys.
+const KnownPageLookups = ["src/web/shortcuts.js", "src/web/keyboard-setup.js"];
+// An id selector in any string, written out or interpolated; the disassembler's "#$" is an immediate operand.
+const PageLookup = /getElementById|["'`][^"'`\n]*#(?:[a-zA-Z]|\$\{)/;
 const StaticImport = /^(?:import|export)\b[^;]*?\bfrom\s+"([^"]+)";|^import\s+"([^"]+)";/gm;
 const DynamicImport = /\bimport\(\s*"([^"]+)"\s*\)/g;
 

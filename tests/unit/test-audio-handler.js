@@ -5,7 +5,7 @@ import { Scheduler } from "../../src/scheduler.js";
 import { AudioHandler, AudioState } from "../../src/web/audio-handler.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { stubWebAudio } from "../helpers/stub-audio-context.js";
-import { teardownDom } from "./helpers.js";
+import { deferred, teardownDom } from "./helpers.js";
 
 describe("AudioHandler", () => {
     let contexts;
@@ -225,6 +225,18 @@ describe("AudioHandler", () => {
             expect(contexts[1].options).toEqual({ sampleRate: 46875 });
         });
 
+        it("says nothing of a sound setup that fails after it was disposed", async () => {
+            const setup = deferred();
+            stubAudio({ addModule: () => setup.promise });
+            const handler = makeHandler();
+
+            handler.dispose();
+            setup.reject(new Error("closed"));
+
+            await expect(handler.ready).resolves.toBeDefined();
+            expect(states).toEqual([]);
+        });
+
         it("closes both its audio contexts when disposed, and hears no more of their state", () => {
             const handler = makeHandler({ hasMusic5000: true });
 
@@ -234,6 +246,16 @@ describe("AudioHandler", () => {
                 [1, null],
                 [1, null],
             ]);
+        });
+
+        it("stops its stats chart when disposed", async () => {
+            const handler = makeHandler({ statsNode: document.createElement("canvas") });
+            await vi.waitFor(() => expect(handler.chart).toBeDefined());
+            const stop = vi.spyOn(handler.chart, "stop");
+
+            handler.dispose();
+
+            expect(stop).toHaveBeenCalledTimes(1);
         });
 
         it("draws no stats chart when disposed before the chart's library has loaded", async () => {

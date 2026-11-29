@@ -36,7 +36,7 @@ const MicrophoneSetupDelayMs = 1000;
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
  *   machine's own does, to wake the sound and the microphone
  * @property {() => void} dispose stops the machine for good and lets go of everything the parts hold on the page:
- *   listeners, timers, audio contexts and the GL context; again, it does nothing
+ *   listeners, timers, audio contexts and the GL context; a second call does nothing
  */
 
 /**
