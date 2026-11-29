@@ -3,7 +3,7 @@ import * as fdc from "./fdc.js";
 import { assetUrl, loadData } from "./loader.js";
 import { assertSnapshotFits, restoreSnapshot, snapshotFromJSON } from "./snapshot.js";
 
-/** Where the workloads live, under `public/` and so served next to the page. */
+/** Where the workloads live, under `public/`. */
 export const WorkloadsDir = "benchmarks";
 const ManifestFile = `${WorkloadsDir}/workloads.json`;
 const DiscKeys = ["disc1", "disc2"];

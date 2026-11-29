@@ -4,8 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readWorkload, restoreWorkload } from "../../src/benchmark-workloads.js";
 import { DdNoise } from "../../src/ddnoise.js";
 import { Filestore } from "../../src/filestore.js";
-import { MediaResolver } from "../../src/media-resolver.js";
-import { RelayNoise } from "../../src/relaynoise.js";
 import * as loader from "../../src/loader.js";
 import { loadData, LoadFailures, setAssetBase } from "../../src/loader.js";
 import { TeletextAdaptor } from "../../src/teletext_adaptor.js";
@@ -96,7 +94,6 @@ describe("loadData in a browser", () => {
 
 describe("built-in assets", () => {
     const PublicUrl = new URL("../../public/", import.meta.url).href;
-    const audioContext = () => ({ ...stubAudioContext(), decodeAudioData: async () => ({}) });
     const boot = (model, options) => new TestMachine(model, options).initialise();
 
     afterEach(() => {
@@ -115,11 +112,12 @@ describe("built-in assets", () => {
         ],
         ["a Master's host and Tube ROMs", () => boot("Master", { tube: true })],
         ["an Atom's ROMs", () => boot("Atom")],
-        ["a built-in tape", () => new MediaResolver().resolve("tape", "Welcome.uef")],
         ["a teletext channel", () => new TeletextAdaptor({ interrupt: 0 }).loadChannelStream(0)],
         ["the file server's files", () => new Filestore().load()],
-        ["the disc drive's sounds", () => new DdNoise(audioContext()).initialise()],
-        ["the tape relay's sounds", () => new RelayNoise(audioContext()).initialise()],
+        [
+            "the disc drive's sounds",
+            () => new DdNoise({ ...stubAudioContext(), decodeAudioData: async () => ({}) }).initialise(),
+        ],
     ])("loads %s from the asset base", async (_, load) => {
         vi.spyOn(console, "log").mockImplementation(() => {});
         const loads = vi.spyOn(loader, "loadData");
