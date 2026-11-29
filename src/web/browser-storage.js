@@ -15,3 +15,15 @@ export const localStore = () => reachable("localStorage");
 
 /** @returns {Storage} the browser's session storage, or one holding nothing and keeping nothing if it is refused. */
 export const sessionStore = () => reachable("sessionStorage");
+
+let warnedNotKept = false;
+
+/** Keeps `value` under `key` in local storage if it will take it; a full storage refuses writes. */
+export function keepLocally(key, value) {
+    try {
+        localStore().setItem(key, value);
+    } catch (error) {
+        if (!warnedNotKept) console.warn(`Could not save to this browser's storage: ${error}`);
+        warnedNotKept = true;
+    }
+}

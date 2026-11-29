@@ -194,6 +194,26 @@ describe("Settings", () => {
             expect(name in urlState.params).toBe(false);
         });
 
+        it("applies a change in full, warning once, when storage is too full to keep it", () => {
+            const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+            const refuse = () => {
+                throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+            };
+            const full = new Proxy({ getItem: () => null, setItem: refuse, removeItem() {} }, { set: refuse });
+            vi.spyOn(window, "localStorage", "get").mockReturnValue(full);
+            const settings = make();
+            const onChange = vi.fn();
+            settings.addEventListener("change", onChange);
+
+            settings.set({ keyLayout: "natural" });
+            settings.set({ audioOutput: "board" });
+
+            expect(settings).toMatchObject({ keyLayout: "natural", audioOutput: "board" });
+            expect(urlState.params).toMatchObject({ keyLayout: "natural", audioOutput: "board" });
+            expect(onChange).toHaveBeenCalledTimes(2);
+            expect(warn).toHaveBeenCalledOnce();
+        });
+
         it("tells each setting's subscribers its new value, then everyone about the lot", () => {
             const settings = make();
             const onAudio = vi.fn();

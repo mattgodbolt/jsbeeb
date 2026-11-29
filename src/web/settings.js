@@ -2,7 +2,7 @@ import { DefaultModel, findModel } from "../models.js";
 import { guessModelFromHostname, ParamTypes } from "../url-params.js";
 import { fittedRoms } from "./config.js";
 import { toast } from "./toast.js";
-import { localStore } from "./browser-storage.js";
+import { keepLocally, localStore } from "./browser-storage.js";
 import { Parameters } from "./parameters.js";
 
 const fromStorage = {
@@ -102,7 +102,7 @@ export class Settings extends EventTarget {
             else this[name] = value === undefined ? parameter.default : value;
             if (!parameter.stored) continue;
             if (value === undefined) localStore().removeItem(name);
-            else localStore()[name] = value;
+            else keepLocally(name, value);
         }
         const slid = Object.keys(changes).some((name) => this.parameters[name].slid);
         this.urlState.set(changes, { settle: slid });

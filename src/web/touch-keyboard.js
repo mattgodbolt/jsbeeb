@@ -1,7 +1,7 @@
 import "./touch-keyboard.css";
 import { navbarHeightOf } from "./floating-panel.js";
 import { toast } from "./toast.js";
-import { localStore } from "./browser-storage.js";
+import { keepLocally, localStore } from "./browser-storage.js";
 
 const StorageKey = "touchKeyboardOpen";
 const LayerStorageKey = "touchKeyboardLayer";
@@ -508,7 +508,7 @@ export class TouchKeyboard {
     nextPreset() {
         const names = Object.keys(this.presets);
         this.presetName = names[(names.indexOf(this.presetName) + 1) % names.length];
-        localStore()[PresetStorageKey] = this.presetName;
+        keepLocally(PresetStorageKey, this.presetName);
         this.releaseAll();
         this.buildPad();
     }
@@ -599,7 +599,7 @@ export class TouchKeyboard {
 
     setOpen(open) {
         this.open = open;
-        localStore()[StorageKey] = String(open);
+        keepLocally(StorageKey, String(open));
         this.show();
     }
 
@@ -631,7 +631,7 @@ export class TouchKeyboard {
     chooseLayer(name) {
         this.releaseAll();
         this.portraitLayer = name;
-        localStore()[LayerStorageKey] = name;
+        keepLocally(LayerStorageKey, name);
         this.show();
     }
 
