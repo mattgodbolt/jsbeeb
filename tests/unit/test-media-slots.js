@@ -98,7 +98,7 @@ describe("MediaSlots", () => {
             ["a load in flight that fails", (pending) => pending.reject(new Error("late"))],
             ["a load asked for after", () => slots.load(slots.drive(0), elite)],
             ["media put in after", () => slots.put(slots.drive(0), ssd("dropped.ssd"), "session:dropped.ssd")],
-        ])("puts nothing in and reports nothing once disposed: %s", async (_, after) => {
+        ])("puts nothing in, reports nothing and fetches nothing more once disposed: %s", async (_, after) => {
             const pending = deferred();
             loader.loadDiscImage.mockReturnValueOnce(pending.promise).mockResolvedValue(ssd("elite.ssd"));
             const inFlight = slots.load(slots.drive(0), elite);
@@ -108,6 +108,7 @@ describe("MediaSlots", () => {
             await inFlight;
             expect(fdc.drives[0].disc).toBeUndefined();
             expect(loadFailures).toEqual([]);
+            expect(loader.loadDiscImage).toHaveBeenCalledTimes(1);
         });
 
         it("settles a slot whose load resolved to nothing, without a failure", async () => {
