@@ -1,6 +1,6 @@
 import { unzipDiscImage, unzipRomImage } from "./archive.js";
 import { stringToUint8Array } from "./binary.js";
-import { failingFor, loadData, LoadFailures } from "./loader.js";
+import { assetUrl, failingFor, loadData, LoadFailures } from "./loader.js";
 
 /** Splits an image reference into its schema (empty for a bare name) and the image it names. */
 export function splitImage(image) {
@@ -114,7 +114,7 @@ export class MediaResolver {
             case "github":
                 return this.resolveGitHub(kind, image);
             default:
-                return openAs(kind, image, await this.load(`${folder}/${image}`));
+                return openAs(kind, image, await this.load(assetUrl(`${folder}/${image}`)));
         }
     }
 

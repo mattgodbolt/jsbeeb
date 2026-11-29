@@ -1,12 +1,13 @@
 import VERT_SHADER from "./shaders/passthrough.vert.glsl?raw";
 import FRAG_SHADER from "./shaders/passthrough.frag.glsl?raw";
 import { compileProgram } from "./shader-program.js";
+import { assetUrl } from "../loader.js";
 
 export class PassthroughFilter {
     static getDisplayConfig() {
         return {
             name: "RGB Monitor",
-            image: "images/cub-monitor.png",
+            image: assetUrl("images/cub-monitor.png"),
             imageAlt: "A fake CUB computer monitor",
             imageWidth: 896,
             imageHeight: 648,
