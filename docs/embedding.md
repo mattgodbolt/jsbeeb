@@ -74,8 +74,14 @@ await beeb.keyboard.type("RUN\r");
 - [ ] `stable: true` in `Parameters`, checked against the list above; deprecated parameters warn
 - [ ] Contract test: real link shapes boot to a known screen, an HTTP check that `bbc.godbolt.org` still redirects,
       every documented snapshot version restores
+- [ ] Groundwork, each leaving the full site unchanged:
+  - [ ] Web modules reach no page element but the canvas (#1944)
+  - [ ] Built-in assets from one settable base (#1945)
+  - [ ] Keyboard listens on a given element (#1946)
+  - [ ] Analytics, URL and storage left to the site (#1947)
+  - [ ] One function builds the running machine, with `dispose()` (#1948)
 - [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, nothing Node-only in the browser path,
-      no page element but the canvas, `MachineSession` on the same facets
+      `MachineSession` on the same facets
 - [ ] Types, plus a test that snapshots the public API
 - [ ] Consumer test: `npm pack` into `examples/embed-vite`, build, boot two machines, destroy one
 - [ ] Leak test: create and destroy many times
