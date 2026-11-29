@@ -1,16 +1,16 @@
 import { downloadBlob } from "./dom-utils.js";
 import { byteChar, hexbyte, hexword, parseAddr } from "../hex.js";
 import { NoNames } from "../symbol-names.js";
-import { isHttps } from "../symbol-sets.js";
+import { isHttps, SymbolSetsLoadedEvent } from "../symbol-sets.js";
 import { noteFeature } from "./analytics.js";
 import { dismissToast, toast } from "./toast.js";
 import { WatchPanel } from "./watch-panel.js";
-import { RunMode } from "./emulation-loop.js";
-import { DebugGroup, FloatingPanel, MenuGroup } from "./floating-panel.js";
+import { RunMode, RunningEvent } from "./emulation-loop.js";
+import { ArrangementChangeEvent, DebugGroup, FloatingPanel, MenuGroup, PanelOpenEvent } from "./floating-panel.js";
 import { EndEdge, Gap, StartEdge } from "./panel-layout.js";
 import { keyLine } from "./panel-keys.js";
 import { cpuMoment, cycleCount, stateHash } from "../lockstep.js";
-import { durationText, notDeeper } from "../replay.js";
+import { durationText, LandedEvent, notDeeper } from "../replay.js";
 import { NumRomBanks } from "../6502.js";
 import { describeHit } from "../breakpoints.js";
 import { sheilaAddress, machineSheilaBlocks } from "../sheila.js";
@@ -36,6 +36,7 @@ import {
 import { Dropdown } from "bootstrap";
 import { TightLoopNote } from "./tight-loop-note.js";
 import { readStored, writeStored } from "./stored-json.js";
+import { LabelFilesChangeEvent } from "../label-files.js";
 
 const noop = () => {};
 
@@ -447,17 +448,17 @@ export class Debugger {
         });
         this._searching = null;
         // Fetches the index, and the sets matching memory now, so names typed while the machine runs can resolve.
-        this.watches.floating.addEventListener("open", () => this._namesNow());
+        this.watches.floating.addEventListener(PanelOpenEvent.type, () => this._namesNow());
         this._symbolSets = symbolSets;
         this._labelFiles = labelFiles;
         this._names = NoNames;
-        symbolSets?.addEventListener("loaded", () => {
+        symbolSets?.addEventListener(SymbolSetsLoadedEvent.type, () => {
             // The index arriving is what lets the sets matching memory be fetched.
             if (this.watches.floating.isOpen) this._namesNow();
             this._renameShown();
         });
         this._labelsLine = document.querySelector("#disassembly-panel .debug-labels");
-        labelFiles.addEventListener("change", () => {
+        labelFiles.addEventListener(LabelFilesChangeEvent.type, () => {
             this._showLabelFiles();
             this._renameShown();
         });
@@ -466,8 +467,8 @@ export class Debugger {
             () => this._ownPanelsShown(),
             () => this._showOpenPanels(),
         );
-        arrangement.addEventListener("change", (e) => {
-            if (e.detail.floating.group === DebugGroup) this._rememberOpenPanels();
+        arrangement.addEventListener(ArrangementChangeEvent.type, ({ floating }) => {
+            if (floating.group === DebugGroup) this._rememberOpenPanels();
         });
         this._actions = {
             go: () => this._loop.go(),
@@ -514,7 +515,7 @@ export class Debugger {
             storage: breakpointStorage,
         });
         // So a name typed while the machine runs can resolve, and the panel names its breakpoints' addresses.
-        this.breakpoints.floating.addEventListener("open", () => this._matchSymbols());
+        this.breakpoints.floating.addEventListener(PanelOpenEvent.type, () => this._matchSymbols());
         this.callStack = new CallStackPanel({
             arrangement,
             refusal: () => this._searchRefusal(),
@@ -760,7 +761,7 @@ export class Debugger {
             minSize: own.minSize,
             arrangement: this._arrangement,
         });
-        floating.addEventListener("open", () => {
+        floating.addEventListener(PanelOpenEvent.type, () => {
             if (!this.cpu) return;
             this._matchSymbols();
             own.show(this, this._disassemblyAt());
@@ -1245,7 +1246,7 @@ export class Debugger {
     /** The loop that runs the machine for the steps that need running. */
     attachLoop(loop) {
         this._loop = loop;
-        loop.addEventListener("running", () => this._showRunning());
+        loop.addEventListener(RunningEvent.type, () => this._showRunning());
         this._showRunning();
     }
 
@@ -1254,7 +1255,7 @@ export class Debugger {
         this._history = history;
         // Wherever the machine lands, by a step back or a rewind, a run to a stop has nothing to go on with, and a
         // stopwatch started after there has nothing to time from.
-        history.addEventListener("landed", () => {
+        history.addEventListener(LandedEvent.type, () => {
             this.cancelRun();
             if (this._stopwatchFrom > this.cpu.scheduler.epoch) this._stopwatchFrom = null;
         });

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BuiltInImages, MediaLoader } from "../../src/web/media-loader.js";
+import { BuiltInImages, FilesChangedEvent, MediaLoader } from "../../src/web/media-loader.js";
 import { addArchiveSources } from "../../src/web/archive-sources.js";
 import { MachineRequirements, RecentMedia } from "../../src/web/media-catalogue.js";
 import { DiscLayout } from "../../src/disc.js";
@@ -198,7 +198,7 @@ describe("MediaLoader", () => {
         it("lists a file opened twice once", async () => {
             const media = make();
             const seen = vi.fn();
-            media.addEventListener("files-changed", seen);
+            media.addEventListener(FilesChangedEvent.type, seen);
             await media.openFile(fileFor("game.ssd", ssdImage()), 0);
             await media.openFile(fileFor("game.ssd", ssdImage()), 1);
             expect(seen).toHaveBeenCalledTimes(1);

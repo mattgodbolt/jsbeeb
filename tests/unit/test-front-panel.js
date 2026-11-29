@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FrontPanel } from "../../src/web/front-panel.js";
-import { Printer } from "../../src/printer.js";
+import { FirstOutputEvent, Printer, PrinterOutputEvent } from "../../src/printer.js";
+import { TickEvent } from "../../src/web/emulation-loop.js";
 import { domFromIndexHtml, sentEvents, teardownDom, toasts } from "./helpers.js";
 
 describe("FrontPanel", () => {
@@ -62,7 +63,7 @@ describe("FrontPanel", () => {
     });
 
     describe("the speed readout", () => {
-        const tick = () => loop.dispatchEvent(new Event("tick"));
+        const tick = () => loop.dispatchEvent(new TickEvent());
         const speedIconsShown = () =>
             ["speed-normal", "speed-turbo"].filter((id) => !document.getElementById(id).hidden);
 
@@ -119,7 +120,7 @@ describe("FrontPanel", () => {
         it("says how to open it the first time anything prints", () => {
             const printer = new Printer();
             make(Bbc, printer);
-            printer.dispatchEvent(new Event("first-output"));
+            printer.dispatchEvent(new FirstOutputEvent());
             expect(toasts()).toEqual([expect.stringContaining("Press Alt-B to open")]);
         });
 
@@ -130,7 +131,7 @@ describe("FrontPanel", () => {
             const { FrontPanel: MacFrontPanel } = await import("../../src/web/front-panel.js");
             const printer = new Printer();
             const panel = new MacFrontPanel({ processor, model: { isAtom: false }, printer, loop });
-            printer.dispatchEvent(new Event("first-output"));
+            printer.dispatchEvent(new FirstOutputEvent());
             panel.checkPrinterWindow();
             expect(toasts()).toEqual([
                 expect.stringContaining("Press ⌥B to open"),
@@ -162,7 +163,7 @@ describe("FrontPanel", () => {
             const panel = make(Bbc, printer);
             panel.checkPrinterWindow();
             expect(fakeArea.value).toBe("so far");
-            printer.dispatchEvent(new CustomEvent("output", { detail: "!" }));
+            printer.dispatchEvent(new PrinterOutputEvent("!"));
             expect(fakeArea.value).toBe("so far!");
             // A second check leaves the open window alone.
             panel.checkPrinterWindow();

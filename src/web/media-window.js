@@ -1,8 +1,8 @@
 import { dfsCatalogue } from "../disc.js";
 import { replaceOrAddExtension } from "../archive.js";
-import { FloatingPanel } from "./floating-panel.js";
+import { FloatingPanel, PanelCloseEvent, PanelOpenEvent } from "./floating-panel.js";
 import { Centred, EndEdge } from "./panel-layout.js";
-import { tracksLabel, tracksPerStepOf } from "./drives.js";
+import { TracksChangedEvent, tracksLabel, tracksPerStepOf } from "./drives.js";
 import {
     Sources,
     compareForQuery,
@@ -16,7 +16,9 @@ import { guessDiscTypeFromName } from "../fdc.js";
 import { findModel } from "../models.js";
 import { toast } from "./toast.js";
 import { noteFeature } from "./analytics.js";
-import { LoadResult } from "./media-slots.js";
+import { LoadResult, SlotChangedEvent } from "./media-slots.js";
+import { FilesChangedEvent } from "./media-loader.js";
+import { TickEvent } from "./emulation-loop.js";
 
 const MinPanelSize = { w: 420, h: 240 };
 
@@ -151,14 +153,13 @@ export class MediaWindow {
                 if (slot === undefined) this.open();
                 else this.openFor(targetFrom(slot));
             });
-        this.floating.addEventListener("open", () => {
+        this.floating.addEventListener(PanelOpenEvent.type, () => {
             this.list.searchNoted = false;
             this.refreshList();
         });
-        this.floating.addEventListener("close", () => (this.list.newDiscForm.hidden = true));
+        this.floating.addEventListener(PanelCloseEvent.type, () => (this.list.newDiscForm.hidden = true));
         // A slot that gains something unfolds; the rows say which slot holds them.
-        this.slots.addEventListener("changed", (e) => {
-            const { slot } = e.detail;
+        this.slots.addEventListener(SlotChangedEvent.type, ({ slot }) => {
             if (slot.isDeck) {
                 if (slot.media !== this.deck.shown) this.counterBase = 0;
                 this.deck.shown = slot.media;
@@ -171,12 +172,12 @@ export class MediaWindow {
             }
             this.renderList();
         });
-        drives.addEventListener("tracks-changed", (e) => this.renderDrive(e.detail.driveIndex));
+        drives.addEventListener(TracksChangedEvent.type, ({ driveIndex }) => this.renderDrive(driveIndex));
         // A file opened while the window is up joins the list; closed, the next open lists it anyway.
-        media.addEventListener("files-changed", () => {
+        media.addEventListener(FilesChangedEvent.type, () => {
             if (this.isOpen) this.refreshList();
         });
-        loop.addEventListener("tick", () => this.tick());
+        loop.addEventListener(TickEvent.type, () => this.tick());
         this.pageListeners = new AbortController();
         this.bindDropZone();
         if (!this.model.hasDiscDrives) {

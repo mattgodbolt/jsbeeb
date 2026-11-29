@@ -2,7 +2,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TickMs } from "../../src/emulation-tick.js";
-import { EmulationLoop, RunMode } from "../../src/web/emulation-loop.js";
+import {
+    EmulationLoop,
+    FrameCaptureEvent,
+    LoopErrorEvent,
+    PauseEvent,
+    ReplacingStateEvent,
+    RewindCaptureEvent,
+    RunMode,
+    RunningEvent,
+    TickEvent,
+    TurboEvent,
+} from "../../src/web/emulation-loop.js";
 import { fakeAnimationFrames, teardownDom } from "./helpers.js";
 
 const ClocksPerSecond = 2000000;
@@ -73,7 +84,7 @@ describe("EmulationLoop", () => {
         const loop = make();
         const onRunning = vi.fn(() => onRunning.runningWas.push(loop.isRunning()));
         onRunning.runningWas = [];
-        loop.addEventListener("running", onRunning);
+        loop.addEventListener(RunningEvent.type, onRunning);
         loop.go();
         expect(deps.audioHandler.unmute).toHaveBeenCalled();
         loop.stop(false);
@@ -223,7 +234,7 @@ describe("EmulationLoop", () => {
     it("says whether turbo is now on or off each time it is toggled, and raises turbo for each toggle", () => {
         const loop = make();
         const turbos = [];
-        loop.addEventListener("turbo", () => turbos.push(loop.fastAsPossible));
+        loop.addEventListener(TurboEvent.type, () => turbos.push(loop.fastAsPossible));
         loop.toggleFastAsPossible();
         loop.toggleFastAsPossible();
         expect(notices).toEqual([
@@ -245,9 +256,9 @@ describe("EmulationLoop", () => {
     it("raises an error the processor throws, stops into the debugger and throws it on", () => {
         const loop = started();
         const onRunning = vi.fn();
-        loop.addEventListener("running", onRunning);
+        loop.addEventListener(RunningEvent.type, onRunning);
         const errors = [];
-        loop.addEventListener("error", (event) => errors.push(event.detail.error.message));
+        loop.addEventListener(LoopErrorEvent.type, ({ error }) => errors.push(error.message));
         deps.processor.execute.mockImplementation(() => {
             throw new Error("bad opcode");
         });
@@ -267,7 +278,7 @@ describe("EmulationLoop", () => {
         const frame = () => vi.advanceTimersByTime(TickMs);
         const pausesSeen = (loop) => {
             const seen = [];
-            loop.addEventListener("pause", () => seen.push(loop.isPaused()));
+            loop.addEventListener(PauseEvent.type, () => seen.push(loop.isPaused()));
             return seen;
         };
 
@@ -401,7 +412,7 @@ describe("EmulationLoop", () => {
     it("announces every tick it runs the machine on", () => {
         const loop = started();
         const ticks = vi.fn();
-        loop.addEventListener("tick", ticks);
+        loop.addEventListener(TickEvent.type, ticks);
         vi.advanceTimersByTime(10 * TickMs);
         expect(ticks).toHaveBeenCalledTimes(10);
     });
@@ -409,8 +420,8 @@ describe("EmulationLoop", () => {
     it("asks for a frame capture every frame, and a rewind capture straight after every fiftieth", () => {
         const loop = started();
         const captures = [];
-        loop.addEventListener("frame-capture", () => captures.push("frame"));
-        loop.addEventListener("rewind-capture", () => captures.push("rewind"));
+        loop.addEventListener(FrameCaptureEvent.type, () => captures.push("frame"));
+        loop.addEventListener(RewindCaptureEvent.type, () => captures.push("rewind"));
         vi.advanceTimersByTime(1500);
         expect(captures.slice(0, 52)).toEqual([...Array(50).fill("frame"), "rewind", "frame"]);
         vi.advanceTimersByTime(1000);
@@ -420,8 +431,8 @@ describe("EmulationLoop", () => {
     it("keeps rewind captures a second of cycles apart, and frames from piling up, when ticks run long", () => {
         const loop = started();
         const captures = [];
-        loop.addEventListener("frame-capture", () => captures.push("frame"));
-        loop.addEventListener("rewind-capture", () => captures.push("rewind"));
+        loop.addEventListener(FrameCaptureEvent.type, () => captures.push("frame"));
+        loop.addEventListener(RewindCaptureEvent.type, () => captures.push("rewind"));
         // A machine too slow for real time: every tick catches up a tenth of a second, five frames.
         const now = vi.spyOn(performance, "now");
         const start = performance.now();
@@ -447,7 +458,7 @@ describe("EmulationLoop", () => {
     it("tells the debugger and its listeners when the machine's state is replaced", () => {
         const loop = make();
         const replacing = vi.fn();
-        loop.addEventListener("replacing-state", replacing);
+        loop.addEventListener(ReplacingStateEvent.type, replacing);
         loop.replacingState();
         expect(deps.dbgr.replacingState).toHaveBeenCalled();
         expect(replacing).toHaveBeenCalled();
@@ -623,7 +634,7 @@ describe("EmulationLoop", () => {
         it("refuses turbo, saying why, rather than arming it for after the session", () => {
             const loop = started();
             const turbo = vi.fn();
-            loop.addEventListener("turbo", turbo);
+            loop.addEventListener(TurboEvent.type, turbo);
             loop.setLockstep(lockstep);
             loop.toggleFastAsPossible();
             loop.setLockstep(null);

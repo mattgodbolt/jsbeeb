@@ -42,13 +42,6 @@ export class Event {
     }
 }
 
-export class CustomEvent extends Event {
-    constructor(type, { detail = null } = {}) {
-        super(type);
-        this.detail = detail;
-    }
-}
-
 export class EventTarget {
     #listeners = new Map();
 
@@ -76,7 +69,6 @@ export class Utf8Decoder {
 // jsc's performance.now() ticks in 20 microseconds, a few percent of a slice; preciseTime() is in seconds.
 if (globalThis.preciseTime) globalThis.performance.now = () => globalThis.preciseTime() * MsPerSecond;
 globalThis.Event ??= Event;
-globalThis.CustomEvent ??= CustomEvent;
 globalThis.EventTarget ??= EventTarget;
 globalThis.console ??= { log: globalThis.print, warn: globalThis.print, error: globalThis.print };
 globalThis.atob ??= atob;

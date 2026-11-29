@@ -3,7 +3,7 @@ import { cpuMoment, cycleCount } from "../lockstep.js";
 import { bankName } from "../paging.js";
 import { durationText } from "../replay.js";
 import { setText, textButton } from "./dom-utils.js";
-import { DebugGroup, MenuGroup, panelShell } from "./floating-panel.js";
+import { DebugGroup, MenuGroup, PanelCloseEvent, panelShell } from "./floating-panel.js";
 import { StartEdge } from "./panel-layout.js";
 
 const MinPanelSize = { w: 300, h: 80 };
@@ -71,7 +71,7 @@ export class CallStackPanel {
         this._list = body.querySelector("tbody");
         this._end = body.querySelector(".cs-end");
         floating.whileOpen(() => this.update());
-        floating.addEventListener("close", () => this._forget());
+        floating.addEventListener(PanelCloseEvent.type, () => this._forget());
     }
 
     setCpu(cpu) {

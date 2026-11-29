@@ -8,10 +8,21 @@ import { DriveTracks } from "../url-params.js";
 export const tracksLabel = (tracksPerStep) => (tracksPerStep === 2 ? "40" : "80");
 export const tracksPerStepOf = (label) => (label === "40" ? 2 : 1);
 
+/** A drive's 40/80 track switch has moved or been pinned where it stands. */
+export class TracksChangedEvent extends Event {
+    static type = "tracks-changed";
+
+    /** @param {number} driveIndex */
+    constructor(driveIndex) {
+        super(TracksChangedEvent.type);
+        /** @type {number} */
+        this.driveIndex = driveIndex;
+    }
+}
+
 /**
  * The disc drives as the page sees them: putting a disc in and taking it out,
  * each drive's 40/80 track switch, and downloading what a drive holds.
- * Raises "tracks-changed" when a switch moves or is pinned where it stands.
  */
 export class Drives extends EventTarget {
     constructor({ fdc, hasDiscDrives, driveTracks, confirm }) {
@@ -88,7 +99,7 @@ export class Drives extends EventTarget {
         if (drive.tracksPerStep === tracksPerStep && this.driveTracks[driveIndex] === setting) return;
         drive.tracksPerStep = tracksPerStep;
         this.driveTracks[driveIndex] = setting;
-        this.dispatchEvent(new CustomEvent("tracks-changed", { detail: { driveIndex } }));
+        this.dispatchEvent(new TracksChangedEvent(driveIndex));
     }
 
     /**

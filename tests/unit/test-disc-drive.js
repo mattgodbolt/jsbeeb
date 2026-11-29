@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 
 import { Disc } from "../../src/disc.js";
 import { IbmDiscFormat } from "../../src/disc-format.js";
-import { attachDriveNoise, DiscDrive } from "../../src/disc-drive.js";
+import { attachDriveNoise, DiscDrive, HeadStopEvent, SeekEndEvent, SeekStartEvent } from "../../src/disc-drive.js";
 import { Scheduler } from "../../src/scheduler.js";
 import { expectSnapshotRoundTrips } from "../helpers/snapshot-round-trip.js";
 import { ms, ssdDisc } from "../helpers/disc-builders.js";
@@ -147,7 +147,7 @@ describe("40 track discs", () => {
     it("stops on the outermost track double stepping can reach, and says so", () => {
         const drive = driveSteppedIn(fortyTrackDisc(), IbmDiscFormat.tracksPerDisc - 2);
         const stops = [];
-        drive.addEventListener("headStop", () => stops.push(drive.track));
+        drive.addEventListener(HeadStopEvent.type, () => stops.push(drive.track));
 
         drive.seekOneTrack(1);
 
@@ -206,7 +206,7 @@ describe("40 track discs", () => {
     /** The seek starts announced, as the noise hears them. */
     function seekStarts(drive) {
         const starts = [];
-        drive.addEventListener("seekStart", (event) => starts.push([event.steps, event.stepMs]));
+        drive.addEventListener(SeekStartEvent.type, (event) => starts.push([event.steps, event.stepMs]));
         return starts;
     }
 
@@ -237,7 +237,7 @@ describe("40 track discs", () => {
     it("announces the end of a seek it announced the start of, and no other", () => {
         const drive = driveSteppedIn(fortyTrackDisc(), 2);
         const ends = [];
-        drive.addEventListener("seekEnd", (event) => ends.push(event.steps));
+        drive.addEventListener(SeekEndEvent.type, (event) => ends.push(event.steps));
 
         drive.notifySeekEnd();
         expect(ends).toEqual([]);
@@ -253,7 +253,7 @@ describe("40 track discs", () => {
     it("ends with the steps the head took, not the ones it was stopped from taking", () => {
         const drive = driveSteppedIn(fortyTrackDisc(), 2);
         const ends = [];
-        drive.addEventListener("seekEnd", (event) => ends.push(event.steps));
+        drive.addEventListener(SeekEndEvent.type, (event) => ends.push(event.steps));
 
         drive.notifySeekAmount(-5, 24);
         for (let step = 0; step < 5; ++step) drive.seekOneTrack(-1);
@@ -269,7 +269,7 @@ describe("40 track discs", () => {
     ])("forgets the steps of a seek that never ended %s", (_, forget) => {
         const drive = driveSteppedIn(fortyTrackDisc(), 2);
         const ends = [];
-        drive.addEventListener("seekEnd", (event) => ends.push(event.steps));
+        drive.addEventListener(SeekEndEvent.type, (event) => ends.push(event.steps));
 
         drive.notifySeekAmount(5, 24);
         drive.seekOneTrack(1);
@@ -285,7 +285,7 @@ describe("40 track discs", () => {
         drive.seekOneTrack(1);
         drive.tracksPerStep = 2;
         const steps = [];
-        drive.addEventListener("seekStart", (event) => steps.push(event.steps));
+        drive.addEventListener(SeekStartEvent.type, (event) => steps.push(event.steps));
 
         drive.notifySeekAmount(-1, 24);
         drive.notifySeekAmount(2, 24);

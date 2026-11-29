@@ -38,10 +38,18 @@ export function restartPending(settings, running, parameters = Parameters) {
     return restartRequired(parameters).some((name) => settings[name] !== running[name]);
 }
 
+/** The Settings dialog has saved a change the running machine cannot follow. */
+export class RestartRequiredEvent extends Event {
+    static type = "restart-required";
+
+    constructor() {
+        super(RestartRequiredEvent.type);
+    }
+}
+
 /**
  * The Settings dialog: shows the settings, applies the ones the machine can
- * follow live as they are picked, and saves the rest when it closes. Dispatches
- * "restart-required" after saving a change the running machine cannot follow.
+ * follow live as they are picked, and saves the rest when it closes.
  */
 export class Config extends EventTarget {
     constructor(settings, midiOutput) {
@@ -91,7 +99,7 @@ export class Config extends EventTarget {
                 needsRestart(changed, settings.parameters) &&
                 restartPending(this.proposedSettings(), this.runningSettings, settings.parameters)
             )
-                this.dispatchEvent(new Event("restart-required"));
+                this.dispatchEvent(new RestartRequiredEvent());
         });
 
         document.getElementById(controlId(PersistenceField)).addEventListener("input", (e) => {

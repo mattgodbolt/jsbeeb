@@ -175,10 +175,18 @@ class Fetches {
     }
 }
 
+/** A fetch has brought something new, so the names for memory that hasn't changed may be different now. */
+export class SymbolSetsLoadedEvent extends Event {
+    static type = "loaded";
+
+    constructor() {
+        super(SymbolSetsLoadedEvent.type);
+    }
+}
+
 /**
  * The symbol sets under a base URL: its `index.json`, fetched the first time names are wanted, and
- * each set it lists, fetched once its regions match. Dispatches "loaded" when a fetch brings
- * something new, since the names for memory that hasn't changed may be different now.
+ * each set it lists, fetched once its regions match.
  */
 export class SymbolSets extends EventTarget {
     /**
@@ -241,6 +249,6 @@ export class SymbolSets extends EventTarget {
         } finally {
             fetches.inFlight = false;
         }
-        this.dispatchEvent(new Event("loaded"));
+        this.dispatchEvent(new SymbolSetsLoadedEvent());
     }
 }

@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 
 import { Scheduler } from "../../src/scheduler.js";
 import { State, WdFdc, WdFdcVariant } from "../../src/wd-fdc.js";
-import { DiscDrive } from "../../src/disc-drive.js";
+import { DiscDrive, SeekEndEvent, SeekStartEvent } from "../../src/disc-drive.js";
 import { Disc, DiscConfig } from "../../src/disc.js";
 import { IbmDiscFormat } from "../../src/disc-format.js";
 import { fake6502 } from "../../src/fake6502.js";
@@ -307,8 +307,8 @@ describe("WD1770 FDC tests", () => {
         /** What the drive is told: each seek's tracks and rate, and "end" when the head stops. */
         const seekNoises = (drive) => {
             const events = [];
-            drive.addEventListener("seekStart", (event) => events.push([event.steps, event.stepMs]));
-            drive.addEventListener("seekEnd", (event) => events.push(`end after ${event.steps}`));
+            drive.addEventListener(SeekStartEvent.type, (event) => events.push([event.steps, event.stepMs]));
+            drive.addEventListener(SeekEndEvent.type, (event) => events.push(`end after ${event.steps}`));
             return events;
         };
         const StepRate12ms = 0x01;
@@ -398,8 +398,8 @@ describe("WD1770 FDC tests", () => {
                 const { scheduler, fdc, drives } = makeFdc({ disc: blankDisc() });
                 drives[1].setDisc(blankDisc());
                 const noises = [];
-                drives[0].addEventListener("seekStart", (event) => noises.push(event.steps));
-                drives[0].addEventListener("seekEnd", (event) => noises.push(`end after ${event.steps}`));
+                drives[0].addEventListener(SeekStartEvent.type, (event) => noises.push(event.steps));
+                drives[0].addEventListener(SeekEndEvent.type, (event) => noises.push(`end after ${event.steps}`));
                 fdc.write(TrackRegister, 0);
                 fdc.write(DataRegister, SeekTarget);
                 fdc.write(CommandRegister, SeekCommand);

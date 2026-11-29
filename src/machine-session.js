@@ -16,11 +16,12 @@ import { StairwayToHell } from "./sth.js";
 import { BitshiftersArchive } from "./bitshifters.js";
 import { BbcDiscArchive } from "./bbcdiscs.js";
 import { Video } from "./video.js";
+import { StartSpinningEvent } from "./disc-drive.js";
 import { findModel } from "./models.js";
 import { PagedView, requireBank } from "./paging.js";
 import { hexbyte, hexword } from "./hex.js";
 import { copySnapshot } from "./6502.js";
-import { ReplayHistory, finished, snapshotCycle } from "./replay.js";
+import { LandedEvent, ReplayHistory, finished, snapshotCycle } from "./replay.js";
 import { recentInstructions } from "./instruction-trace.js";
 import { RewindBuffer } from "./rewind.js";
 import { cycleCount } from "./lockstep.js";
@@ -320,13 +321,13 @@ export class MachineSession {
                 bootRequested = cpu.y === 0;
                 if (!bootRequested) cpu.stop();
             });
-            drive.addEventListener("startSpinning", onStart);
+            drive.addEventListener(StartSpinningEvent.type, onStart);
             this._keyboard.keyDownRaw(cpu.model.keys.SHIFT);
             this.reset(hard);
             ({ framesRun } = await this.runFrames(AutobootMaxFrames));
         } finally {
             this._keyboard.keyUpRaw(cpu.model.keys.SHIFT);
-            drive.removeEventListener("startSpinning", onStart);
+            drive.removeEventListener(StartSpinningEvent.type, onStart);
             if (serviceHook) serviceHook.remove();
         }
         if (bootRequested === false) {
@@ -410,9 +411,9 @@ export class MachineSession {
         this._machine.betweenExecutes = null;
         if (recent === 0 && seconds === 0) return;
         this._history = new ReplayHistory(cpu);
-        this._history.addEventListener("landed", ({ detail }) => {
+        this._history.addEventListener(LandedEvent.type, ({ forgotten }) => {
             for (const { ring } of this._historyRings) {
-                while (ring.length > 0 && detail.forgotten.has(ring.peek())) ring.pop();
+                while (ring.length > 0 && forgotten.has(ring.peek())) ring.pop();
             }
         });
         const { cyclesPerSecond } = cpu.model;

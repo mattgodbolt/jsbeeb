@@ -6,6 +6,8 @@ import { PanelArrangement } from "../../src/web/floating-panel.js";
 import { MachineRequirements, RecentMedia, describeRef, describeSessionFile } from "../../src/web/media-catalogue.js";
 import { MachineSwitch } from "../../src/web/machine-switch.js";
 import { MediaSlots } from "../../src/web/media-slots.js";
+import { FilesChangedEvent } from "../../src/web/media-loader.js";
+import { TickEvent } from "../../src/web/emulation-loop.js";
 import { followMedia } from "../../src/web/media-reports.js";
 import { Drives } from "../../src/web/drives.js";
 import { DriveTracks } from "../../src/url-params.js";
@@ -145,7 +147,7 @@ describe("MediaWindow", () => {
     };
     const putDiscIn = (driveIndex, disc, ref) => slots().put(slots().drive(driveIndex), disc, ref);
     const putTapeIn = (tape, ref) => slots().put(slots().deck, tape, ref);
-    const tick = () => loop.dispatchEvent(new Event("tick"));
+    const tick = () => loop.dispatchEvent(new TickEvent());
     const hint = () => [...document.querySelectorAll("#media-hint > span")].map(text);
     const autobootTick = () => document.querySelector("#media-panel .autoboot");
     const setTick = (checked) => {
@@ -1031,11 +1033,11 @@ describe("MediaWindow", () => {
         it("lists a file opened while it is up, and leaves a closed window to list it on opening", async () => {
             const window = await openWith([elite]);
             deps.media.listAll.mockResolvedValue({ descriptors: [elite, sessionMine], failures: [] });
-            deps.media.dispatchEvent(new Event("files-changed"));
+            deps.media.dispatchEvent(new FilesChangedEvent());
             await vi.waitFor(() => expect(rowTitles()).toContain("mine.ssd"));
             window.close();
             deps.media.listAll.mockClear();
-            deps.media.dispatchEvent(new Event("files-changed"));
+            deps.media.dispatchEvent(new FilesChangedEvent());
             expect(deps.media.listAll).not.toHaveBeenCalled();
         });
 

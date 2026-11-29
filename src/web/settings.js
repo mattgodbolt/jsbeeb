@@ -49,11 +49,34 @@ export function mapLegacyModels(parsedQuery) {
     }
 }
 
+/** One setting has been set. A SettingsChangeEvent follows those for each setting in the change. */
+export class SettingChangeEvent extends Event {
+    static type = "setting-change";
+
+    /** @param {string} name */
+    constructor(name) {
+        super(SettingChangeEvent.type);
+        /** @type {string} */
+        this.name = name;
+    }
+}
+
+/** Settings have been set, together. */
+export class SettingsChangeEvent extends Event {
+    static type = "settings-change";
+
+    /** @param {object} changes */
+    constructor(changes) {
+        super(SettingsChangeEvent.type);
+        /** @type {object} each setting's name and the value it was set to, undefined where it was cleared */
+        this.changes = changes;
+    }
+}
+
 /**
  * The user's settings, resolved from the URL, browser storage and the
- * defaults. set() adopts a change, persists it and dispatches an event named
- * for each changed setting carrying its new value, then one "change" event
- * carrying them all; whatever a setting reaches subscribes with on().
+ * defaults. set() adopts a change, persists it and tells the subscribers;
+ * whatever a setting reaches subscribes with on().
  */
 export class Settings extends EventTarget {
     constructor({ urlState, parameters = Parameters }) {
@@ -86,7 +109,9 @@ export class Settings extends EventTarget {
 
     /** Calls `listener` with the new value whenever the setting `name` is set. */
     on(name, listener) {
-        this.addEventListener(name, () => listener(this[name]));
+        this.addEventListener(SettingChangeEvent.type, (event) => {
+            if (event.name === name) listener(this[name]);
+        });
     }
 
     /** Adopts `changes` (an undefined value clears a setting), persists them and tells the subscribers. */
@@ -106,7 +131,7 @@ export class Settings extends EventTarget {
         }
         const slid = Object.keys(changes).some((name) => this.parameters[name].slid);
         this.urlState.set(changes, { settle: slid });
-        for (const name of Object.keys(changes)) this.dispatchEvent(new Event(name));
-        this.dispatchEvent(new CustomEvent("change", { detail: changes }));
+        for (const name of Object.keys(changes)) this.dispatchEvent(new SettingChangeEvent(name));
+        this.dispatchEvent(new SettingsChangeEvent(changes));
     }
 }

@@ -1,10 +1,16 @@
 import { renderThumbnails, previewFrame } from "./rewind-thumbnail.js";
 import { RewindBuffer } from "../rewind.js";
 import { copySnapshot } from "../6502.js";
-import { PageHistory } from "../replay.js";
-import { RewindCaptureInterval, RunMode } from "./emulation-loop.js";
+import { LandedEvent, PageHistory } from "../replay.js";
+import {
+    FrameCaptureEvent,
+    ReplacingStateEvent,
+    RewindCaptureEvent,
+    RewindCaptureInterval,
+    RunMode,
+} from "./emulation-loop.js";
 import { noteFeature } from "./analytics.js";
-import { FloatingPanel } from "./floating-panel.js";
+import { FloatingPanel, PanelCloseEvent } from "./floating-panel.js";
 import { EndEdge } from "./panel-layout.js";
 import { keyLine } from "./panel-keys.js";
 import { Shortcuts, shortcutLabel } from "./shortcuts.js";
@@ -74,17 +80,17 @@ export class RewindUI {
         this.processor = history.cpu;
         this.video = history.cpu.video;
         this.loop = loop;
-        loop.addEventListener("frame-capture", () => this.captureFrame());
-        loop.addEventListener("rewind-capture", () => this.capture());
+        loop.addEventListener(FrameCaptureEvent.type, () => this.captureFrame());
+        loop.addEventListener(RewindCaptureEvent.type, () => this.capture());
         // What came before is another machine's past, which neither rewind nor step back can go back into.
-        loop.addEventListener("replacing-state", () => {
+        loop.addEventListener(ReplacingStateEvent.type, () => {
             if (this.isOpen) this._closePanel();
             this.forgetAll();
         });
-        history.addEventListener("landed", ({ detail }) => {
+        history.addEventListener(LandedEvent.type, ({ forgotten }) => {
             // A step back from the debugger moves the machine from under an open panel, and may forget its seconds.
             if (this.isOpen) this._closePanel();
-            this.forget(detail.forgotten);
+            this.forget(forgotten);
         });
 
         this.panel = document.getElementById("rewind-panel");
@@ -104,7 +110,7 @@ export class RewindUI {
         });
         // Every close comes here, but only its close button's while the panel is still open: _closePanel marks it
         // closed before closing the window. Escape goes to the key handler, wherever the focus is.
-        this.floating.addEventListener("close", () => this.cancel());
+        this.floating.addEventListener(PanelCloseEvent.type, () => this.cancel());
         this._actions = {
             earlier: () => this.selectSnapshot(this.selectedIndex - 1),
             later: () => this.selectSnapshot(this.selectedIndex + 1),

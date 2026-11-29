@@ -5,6 +5,7 @@ import { Machine, buildEmulationConfig } from "../../src/web/machine.js";
 import { nullIo } from "../../src/machine-spec.js";
 import { findModel } from "../../src/models.js";
 import { Printer } from "../../src/printer.js";
+import { NoticeEvent } from "../../src/notice.js";
 import { ReplayHistory } from "../../src/replay.js";
 import { previewFrame } from "../../src/web/rewind-thumbnail.js";
 import { IntCa1, PcrCa2High, PcrCa2Low, ViaRegister, loadBytes, teardownDom } from "./helpers.js";
@@ -142,7 +143,7 @@ describe("Machine", () => {
         fakeProcessor.acia = Object.assign(new EventTarget(), { setRs423Handler: vi.fn() });
         fakeProcessor.teletextAdaptor = new EventTarget();
         make();
-        const notice = (message) => new CustomEvent("notice", { detail: { message, title: "Serial" } });
+        const notice = (message) => new NoticeEvent({ message, title: "Serial" });
         fakeProcessor.acia.dispatchEvent(notice("From the ACIA"));
         fakeProcessor.teletextAdaptor.dispatchEvent(notice("From the teletext adaptor"));
         expect(deps.onNotice.mock.calls.map(([{ message }]) => message)).toEqual([

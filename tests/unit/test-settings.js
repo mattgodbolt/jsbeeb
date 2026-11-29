@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Settings, mapLegacyModels } from "../../src/web/settings.js";
+import { Settings, SettingsChangeEvent, mapLegacyModels } from "../../src/web/settings.js";
 import { DefaultModel, findModel } from "../../src/models.js";
 import { DisplaySection, Parameters, urlParamType } from "../../src/web/parameters.js";
 import { configForm } from "../../src/web/config-form.js";
@@ -203,7 +203,7 @@ describe("Settings", () => {
             vi.spyOn(window, "localStorage", "get").mockReturnValue(full);
             const settings = make();
             const onChange = vi.fn();
-            settings.addEventListener("change", onChange);
+            settings.addEventListener(SettingsChangeEvent.type, onChange);
 
             settings.set({ keyLayout: "natural" });
             settings.set({ audioOutput: "board" });
@@ -221,7 +221,7 @@ describe("Settings", () => {
             const onChange = vi.fn();
             settings.on("audioOutput", onAudio);
             settings.on("microphoneChannel", onMic);
-            settings.addEventListener("change", (event) => onChange(event.detail));
+            settings.addEventListener(SettingsChangeEvent.type, ({ changes }) => onChange(changes));
             settings.set({ audioOutput: "off", microphoneChannel: undefined });
             expect(onAudio).toHaveBeenCalledWith("off");
             expect(onMic).toHaveBeenCalledWith(undefined);

@@ -632,10 +632,21 @@ class HitLanding {
     }
 }
 
+/** A step back has forgotten everything after where it landed. */
+export class LandedEvent extends Event {
+    static type = "landed";
+
+    /** @param {Set<object>} forgotten */
+    constructor(forgotten) {
+        super(LandedEvent.type);
+        /** @type {Set<object>} the snapshots it forgot, for whoever else keeps them */
+        this.forgotten = forgotten;
+    }
+}
+
 /**
  * What the debugger can step back through: the snapshots kept of the machine since its state was last replaced,
- * and the input log back to the oldest of them. Dispatches "landed", with the snapshots it forgot as
- * `detail.forgotten`, once a step back has forgotten everything after where it landed, for whoever else keeps them.
+ * and the input log back to the oldest of them.
  */
 export class ReplayHistory extends EventTarget {
     constructor(cpu) {
@@ -1036,6 +1047,6 @@ export class ReplayHistory extends EventTarget {
             this.log.record(input);
             this.log.withoutRecording(() => applyInput(this.cpu, input));
         }
-        this.dispatchEvent(new CustomEvent("landed", { detail: { forgotten } }));
+        this.dispatchEvent(new LandedEvent(forgotten));
     }
 }

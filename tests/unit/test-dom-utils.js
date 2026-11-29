@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { downloadBlob, downloadDriveData, PopupMenu, textButton } from "../../src/web/dom-utils.js";
+import { PanelCloseEvent } from "../../src/web/floating-panel.js";
 import { pressKeepsFocus, teardownDom } from "./helpers.js";
 
 describe("dom-utils", () => {
@@ -125,7 +126,7 @@ describe("dom-utils", () => {
             document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
             expect(isOpen()).toBe(false);
             opener.click();
-            floating.dispatchEvent(new Event("close"));
+            floating.dispatchEvent(new PanelCloseEvent());
             expect(isOpen()).toBe(false);
             opener.click();
             const pageSaw = vi.fn();

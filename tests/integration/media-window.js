@@ -7,6 +7,7 @@ import { MediaLoader } from "../../src/web/media-loader.js";
 import { SnapshotUI, snapshotMedia } from "../../src/web/snapshot-ui.js";
 import { createSnapshot, snapshotToJSON } from "../../src/snapshot.js";
 import { MediaWindow } from "../../src/web/media-window.js";
+import { SlotChangedEvent } from "../../src/web/media-slots.js";
 import { PanelArrangement } from "../../src/web/floating-panel.js";
 import { MachineSwitch } from "../../src/web/machine-switch.js";
 import { Drives } from "../../src/web/drives.js";
@@ -102,8 +103,8 @@ describe("the media window against a real machine", () => {
     it("loads the built-in Elite into drive 0 from the list, names it in the URL and catalogues it", async () => {
         const { machine, urlState, media, window } = await setUp();
         const mediaEvents = [];
-        media.slots.addEventListener("changed", (e) => {
-            if (!e.detail.slot.busy) mediaEvents.push(e.detail.slot.urlParams());
+        media.slots.addEventListener(SlotChangedEvent.type, ({ slot }) => {
+            if (!slot.busy) mediaEvents.push(slot.urlParams());
         });
 
         window.open();

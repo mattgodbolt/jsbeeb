@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { AutobootMaxFrames, MachineSession } from "../../src/machine-session.js";
 import { BBC } from "../../src/keymap.js";
+import { StartSpinningEvent } from "../../src/disc-drive.js";
 import { BootTimeout, bootedSession } from "../helpers/machine-session.js";
 
 describe("MachineSession autoboot", () => {
@@ -57,7 +58,7 @@ describe("MachineSession autoboot", () => {
                 const session = await bootedSession(modelName);
                 await session.loadDiscImage("Welcome.ssd");
                 let starts = 0;
-                driveZero(session).addEventListener("startSpinning", () => starts++);
+                driveZero(session).addEventListener(StartSpinningEvent.type, () => starts++);
                 session.reset(true);
                 await session.runFrames(FramesToRunWelcomeBoot);
                 expect(starts).toBe(0);
@@ -105,7 +106,7 @@ describe("MachineSession autoboot", () => {
             await session.type("*CAT");
             await session.runFrames();
             let starts = 0;
-            driveZero(session).addEventListener("startSpinning", () => starts++);
+            driveZero(session).addEventListener(StartSpinningEvent.type, () => starts++);
             session.reset(false);
             await session.runFrames(FramesToRunWelcomeBoot);
             expect(starts).toBeGreaterThan(0);
@@ -131,7 +132,7 @@ describe("MachineSession autoboot", () => {
             await session.type("*CONFIGURE BOOT");
             await session.runUntilPrompt(5);
             let starts = 0;
-            driveZero(session).addEventListener("startSpinning", () => starts++);
+            driveZero(session).addEventListener(StartSpinningEvent.type, () => starts++);
             await expect(session.bootDisc("Welcome.ssd")).rejects.toThrow(
                 /did not ask the filing system to boot.*CONFIGURE BOOT/,
             );

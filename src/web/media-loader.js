@@ -29,6 +29,15 @@ export const BuiltInImages = [
     },
 ];
 
+/** A file from this computer has been kept for the session. */
+export class FilesChangedEvent extends Event {
+    static type = "files-changed";
+
+    constructor() {
+        super(FilesChangedEvent.type);
+    }
+}
+
 /**
  * Getting discs and tapes into the machine: resolving any image reference the
  * URL schema can name, files from this computer, and what every source has to
@@ -161,7 +170,7 @@ export class MediaLoader extends EventTarget {
     }
 
     /**
-     * Keeps a file opened this session for the list, and says so with "files-changed".
+     * Keeps a file opened this session for the list, and says so with a FilesChangedEvent.
      * A file with the same name and bytes as one already kept is that one again.
      *
      * @returns {string} the `session:` reference the file is known by
@@ -172,7 +181,7 @@ export class MediaLoader extends EventTarget {
         }
         const key = `${this.nextSessionFileId++}/${name}`;
         this.sessionFiles.set(key, { name, data, kind });
-        this.dispatchEvent(new Event("files-changed"));
+        this.dispatchEvent(new FilesChangedEvent());
         return `session:${key}`;
     }
 

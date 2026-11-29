@@ -79,6 +79,7 @@ await beeb.keyboard.type("RUN\r");
   - [x] Built-in assets from one settable base (#1945)
   - [x] Keyboard listens on a given element (#1946)
   - [x] Analytics, URL and storage left to the site (#1947)
+  - [x] Our own events are exported classes (#1953)
   - [ ] One function builds the running machine, with `dispose()` (#1948)
 - [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, nothing Node-only in the browser path,
       `MachineSession` on the same facets

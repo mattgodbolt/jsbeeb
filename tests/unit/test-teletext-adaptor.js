@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import { IrqSource } from "../../src/6502.js";
 import { TeletextAdaptor } from "../../src/teletext_adaptor.js";
+import { NoticeEvent } from "../../src/notice.js";
 import * as loader from "../../src/loader.js";
 import { expectSnapshotRoundTrips } from "../helpers/snapshot-round-trip.js";
 
@@ -50,7 +51,7 @@ describe("TeletextAdaptor", () => {
     const settle = () => new Promise((resolve) => setTimeout(resolve));
     const listenForNotices = () => {
         const notices = [];
-        adaptor.addEventListener("notice", (e) => notices.push(e.detail));
+        adaptor.addEventListener(NoticeEvent.type, (e) => notices.push(e));
         return notices;
     };
 

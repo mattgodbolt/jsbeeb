@@ -1,4 +1,5 @@
 import { replaceOrAddExtension } from "../archive.js";
+import { PanelCloseEvent } from "./floating-panel.js";
 
 export function toggle(el, visible) {
     el.style.display = visible ? "" : "none";
@@ -127,7 +128,7 @@ export class PopupMenu {
             () => (this._menu.hidden ? null : [opener, this._menu]),
             () => this.show(false),
         );
-        floating.addEventListener("close", () => this.show(false));
+        floating.addEventListener(PanelCloseEvent.type, () => this.show(false));
     }
 
     show(on) {

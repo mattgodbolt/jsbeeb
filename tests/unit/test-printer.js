@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { Printer, MaxBufferedChars } from "../../src/printer.js";
+import { FirstOutputEvent, MaxBufferedChars, Printer, PrinterOutputEvent } from "../../src/printer.js";
 import { UserVia } from "../../src/via.js";
 import { Scheduler } from "../../src/scheduler.js";
 import { IntCa1, PcrCa2High, PcrCa2Low, ViaRegister } from "./helpers.js";
@@ -75,7 +75,7 @@ describe("Printer", () => {
         it("reports each character as it is printed", () => {
             const seen = [];
             const printer = attach(new Printer());
-            printer.addEventListener("output", (event) => seen.push(event.detail));
+            printer.addEventListener(PrinterOutputEvent.type, ({ char }) => seen.push(char));
 
             print(uservia, "HI");
 
@@ -85,8 +85,8 @@ describe("Printer", () => {
         it("offers the buffered text to a window opened part way through", () => {
             let windowText = "";
             const printer = attach(new Printer());
-            printer.addEventListener("output", (event) => {
-                windowText += event.detail;
+            printer.addEventListener(PrinterOutputEvent.type, ({ char }) => {
+                windowText += char;
             });
 
             print(uservia, "BEFORE ");
@@ -100,7 +100,7 @@ describe("Printer", () => {
     describe("first output notice", () => {
         it("reports only the first character printed", () => {
             let notices = 0;
-            attach(new Printer()).addEventListener("first-output", () => notices++);
+            attach(new Printer()).addEventListener(FirstOutputEvent.type, () => notices++);
 
             print(uservia, "HELLO");
 
@@ -109,7 +109,7 @@ describe("Printer", () => {
 
         it("says nothing until something is printed", () => {
             let notices = 0;
-            attach(new Printer()).addEventListener("first-output", () => notices++);
+            attach(new Printer()).addEventListener(FirstOutputEvent.type, () => notices++);
 
             expect(notices).toBe(0);
         });

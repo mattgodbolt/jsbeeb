@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { attachDesktopVdfs, desktopVdfsStore, initialise } from "../../../src/app/electron.js";
+import { ArrangementChangeEvent } from "../../../src/web/floating-panel.js";
+import { SlotChangedEvent } from "../../../src/web/media-slots.js";
 import { teardownDom } from "../helpers.js";
 
 describe("the Electron hooks", () => {
@@ -70,7 +72,7 @@ describe("the Electron hooks", () => {
             { id: "watches", title: "Watches", menuGroup: "CPU", open: false },
         ]);
         watches.isOpen = true;
-        panels.dispatchEvent(new Event("change"));
+        panels.dispatchEvent(new ArrangementChangeEvent(watches));
         expect(api.setPanels).toHaveBeenLastCalledWith([
             { id: "watches", title: "Watches", menuGroup: "CPU", open: true },
         ]);
@@ -105,9 +107,9 @@ describe("the Electron hooks", () => {
     it("saves what a slot is known by as a setting once it settles", () => {
         initialise(deps);
         const slot = { busy: null, urlParams: () => ({ disc: undefined, disc1: "file:///discs/b.ssd" }) };
-        deps.media.slots.dispatchEvent(new CustomEvent("changed", { detail: { slot } }));
+        deps.media.slots.dispatchEvent(new SlotChangedEvent(slot));
         expect(api.saveSettings).toHaveBeenCalledWith({ disc: undefined, disc1: "file:///discs/b.ssd" });
-        deps.media.slots.dispatchEvent(new CustomEvent("changed", { detail: { slot: { ...slot, busy: {} } } }));
+        deps.media.slots.dispatchEvent(new SlotChangedEvent({ ...slot, busy: {} }));
         expect(api.saveSettings).toHaveBeenCalledTimes(1);
     });
 

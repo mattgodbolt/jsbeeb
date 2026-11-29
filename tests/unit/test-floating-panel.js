@@ -2,10 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+    ArrangementChangeEvent,
     FloatingPanel,
     MenuGroup,
     navbarHeightOf,
     PanelArrangement,
+    PanelCloseEvent,
+    PanelOpenEvent,
     panelShell,
 } from "../../src/web/floating-panel.js";
 import { EndEdge, Gap, overlaps, StartEdge } from "../../src/web/panel-layout.js";
@@ -107,7 +110,8 @@ describe("FloatingPanel", () => {
         it("starts closed and opens, closes and toggles, saying so once per change", () => {
             const floating = watches();
             const seen = [];
-            for (const type of ["open", "close"]) floating.addEventListener(type, () => seen.push(type));
+            for (const type of [PanelOpenEvent.type, PanelCloseEvent.type])
+                floating.addEventListener(type, () => seen.push(type));
             expect(floating.isOpen).toBe(false);
             floating.open();
             floating.open();
@@ -115,7 +119,7 @@ describe("FloatingPanel", () => {
             floating.toggle();
             expect(floating.panel.hidden).toBe(true);
             floating.close();
-            expect(seen).toEqual(["open", "close"]);
+            expect(seen).toEqual([PanelOpenEvent.type, PanelCloseEvent.type]);
         });
 
         it("notes each opening as its feature's", () => {
@@ -415,7 +419,7 @@ describe("FloatingPanel", () => {
         it("says which panel opened or closed", () => {
             const floating = watches();
             const changed = [];
-            arrangement.addEventListener("change", (e) => changed.push(e.detail.floating));
+            arrangement.addEventListener(ArrangementChangeEvent.type, ({ floating }) => changed.push(floating));
             floating.open();
             floating.close();
             expect(changed).toEqual([floating, floating]);

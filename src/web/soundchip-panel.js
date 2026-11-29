@@ -1,6 +1,7 @@
 import { SoundChip, ToneCounterSteps } from "../soundchip.js";
 import { decodedPanel, DecodedRegisters, register, spelt } from "./decoded-registers.js";
 import { EndEdge, StartEdge } from "./panel-layout.js";
+import { PanelCloseEvent } from "./floating-panel.js";
 
 const MinPanelSize = { w: 240, h: 120 };
 const NoiseChannel = 3;
@@ -153,7 +154,7 @@ export class SoundChipPanel {
         this._registers = new DecodedRegisters(column, Sections);
         column.append(this._muteStrip());
         body.append(column);
-        floating.addEventListener("close", () => {
+        floating.addEventListener(PanelCloseEvent.type, () => {
             if (this._muted.some(Boolean)) this._setMuted(this._muted.map(() => false));
         });
         this.update();

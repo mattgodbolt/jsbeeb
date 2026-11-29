@@ -1,7 +1,7 @@
 import { IbmDiscFormat } from "../disc-format.js";
 import { discReport } from "../disc.js";
 import { setText } from "./dom-utils.js";
-import { FloatingPanel, MenuGroup } from "./floating-panel.js";
+import { FloatingPanel, MenuGroup, PanelCloseEvent, PanelOpenEvent } from "./floating-panel.js";
 import { EndEdge, StartEdge } from "./panel-layout.js";
 import {
     DensityPalette,
@@ -140,9 +140,9 @@ export class DiscVisualiser {
             arrangement,
         });
         // Before the first draw, which needs the canvas sized.
-        this.floating.addEventListener("open", () => this._start());
+        this.floating.addEventListener(PanelOpenEvent.type, () => this._start());
         this._refresh = this.floating.whileOpen(() => this.update());
-        this.floating.addEventListener("close", () => this._stop());
+        this.floating.addEventListener(PanelCloseEvent.type, () => this._stop());
         this._bindChoice("[data-drive]", (button) => this._select(Number(button.dataset.drive), this._isSideUpper));
         this._bindChoice("[data-side]", (button) => this._select(this._driveIndex, button.dataset.side === "1"));
         this._bindChoice("[data-view]", (button) => this._setView(button.dataset.view));

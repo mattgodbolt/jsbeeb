@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RewindUI } from "../../src/web/rewind-ui.js";
 import { previewFrame } from "../../src/web/rewind-thumbnail.js";
 import { PanelArrangement } from "../../src/web/floating-panel.js";
-import { ReplayHistory, snapshotCycle } from "../../src/replay.js";
+import { LandedEvent, ReplayHistory, snapshotCycle } from "../../src/replay.js";
 import { cycleCount, stateHash } from "../../src/lockstep.js";
 import { TEST_6502 } from "../../src/models.js";
-import { RunMode } from "../../src/web/emulation-loop.js";
+import { FrameCaptureEvent, ReplacingStateEvent, RewindCaptureEvent, RunMode } from "../../src/web/emulation-loop.js";
 import { keyCodes } from "../../src/keymap.js";
 import { domFromIndexHtml, loadBytes, machineShowingFrames, sentEvents, stubCanvases, teardownDom } from "./helpers.js";
 
@@ -53,13 +53,13 @@ describe("RewindUI", () => {
     // The loop running a frame and asking for its capture, once a RewindUI is listening.
     const frame = () => {
         cpu.execute(FrameCycles);
-        loop.dispatchEvent(new Event("frame-capture"));
+        loop.dispatchEvent(new FrameCaptureEvent());
     };
     // Each a frame, then a rewind capture of it; returns the hash of the machine at each.
     const captured = (count) =>
         Array.from({ length: count }, () => {
             frame();
-            loop.dispatchEvent(new Event("rewind-capture"));
+            loop.dispatchEvent(new RewindCaptureEvent());
             return stateHash(cpu);
         });
     const at = (snapshot) => snapshotCycle(cpu, snapshot);
@@ -278,7 +278,7 @@ describe("RewindUI", () => {
             const ui = make();
             captured(2);
             ui.open();
-            loop.dispatchEvent(new Event("replacing-state"));
+            loop.dispatchEvent(new ReplacingStateEvent());
             expect(panel().hidden).toBe(true);
             expect(resume).toHaveBeenCalledTimes(1);
             expect(ui.rewindBuffer.length).toBe(0);
@@ -368,7 +368,7 @@ describe("RewindUI", () => {
         });
 
         it.each([
-            ["the machine's state is replaced", () => loop.dispatchEvent(new Event("replacing-state"))],
+            ["the machine's state is replaced", () => loop.dispatchEvent(new ReplacingStateEvent())],
             ["it is reset", (ui) => ui.reset()],
         ])("gives step back every snapshot in either ring, and forgets them all when %s", (_, forget) => {
             const ui = make();
@@ -384,7 +384,7 @@ describe("RewindUI", () => {
             captured(5);
             const [rewinds, frames] = [ui.rewindBuffer.getAll(), ui.frames.getAll()];
             const forgotten = new Set([...rewinds.slice(3), frames.at(-1)]);
-            history.dispatchEvent(new CustomEvent("landed", { detail: { forgotten } }));
+            history.dispatchEvent(new LandedEvent(forgotten));
             expect(ui.rewindBuffer.getAll()).toEqual(rewinds.slice(0, 3));
             expect(ui.frames.getAll()).toEqual(frames.slice(0, 2));
         });

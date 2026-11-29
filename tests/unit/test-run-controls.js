@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RunControls } from "../../src/web/run-controls.js";
+import { RunningEvent } from "../../src/web/emulation-loop.js";
 import { domFromIndexHtml, teardownDom } from "./helpers.js";
 
 class FakeLoop extends EventTarget {
@@ -16,12 +17,12 @@ class FakeLoop extends EventTarget {
 
     go() {
         this.running = true;
-        this.dispatchEvent(new Event("running"));
+        this.dispatchEvent(new RunningEvent());
     }
 
     stop() {
         this.running = false;
-        this.dispatchEvent(new Event("running"));
+        this.dispatchEvent(new RunningEvent());
     }
 }
 

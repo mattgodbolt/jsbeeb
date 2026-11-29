@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Keyboard } from "../../src/web/keyboard.js";
+import { NoticeEvent } from "../../src/notice.js";
 import { ATOM, stringToATOMKeys } from "../../src/keymap-atom.js";
 import { BBC, keyCodes, userKeymap } from "../../src/keymap.js";
 import { fakeKeyboardProcessor } from "../helpers/fake-keyboard-processor.js";
@@ -522,7 +523,7 @@ describe("Keyboard", () => {
 
     test("handleMacCapsLock taps the key and says why, however often it is pressed", () => {
         const notices = [];
-        keyboard.addEventListener("notice", (e) => notices.push(e.detail));
+        keyboard.addEventListener(NoticeEvent.type, (e) => notices.push(e));
 
         keyboard.handleMacCapsLock();
         keyboard.handleMacCapsLock();
