@@ -2,8 +2,8 @@
 
 There are three ways to put a BBC Micro in another page: a link to the full site, with the media and settings in the
 URL; an iframe of `/player/`, which shows only the screen; or the `jsbeeb/web` library, which runs the machine on the
-page's own canvas. Design is what we are building to; Steps is what is left. Once Steps is empty, this becomes the
-guide.
+page's own canvas. Design is what we are building to; Steps is how we get there. Once the steps are done, this becomes
+the guide.
 
 ## Design
 
@@ -48,8 +48,8 @@ await beeb.keyboard.type("RUN\r");
   `error`, `audiostate`, `lights`.
 - Facets: `keyboard`, `media`; later `memory`, `debug`, `hardware`, as asked for. `MachineSession` drives the same
   facets.
-- Needs only the canvas: no stylesheet, markup or element ids. It sets the drawing size (896 by 600) and the page sets
-  the displayed size. The monitor picture, toasts and lights bar belong to the full site; the library reports through
+- Needs only the canvas: no stylesheet, markup or element ids. It sets the drawing size; the page may set the displayed
+  size. The monitor picture, toasts and lights bar belong to the full site; the library reports through
   its events.
 - Touches no storage, URL, service worker or analytics. Listens only on the element it is given.
 - Several machines per page; `destroy()` leaves nothing behind.
