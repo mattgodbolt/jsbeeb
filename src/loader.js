@@ -63,6 +63,20 @@ function loadDataHttp(url) {
     });
 }
 
+let _assetBase = "";
+
+/**
+ * Where the emulator's own files (ROMs, built-in discs and tapes, sounds, pictures) are served from: a URL or path
+ * ending in a slash, or "" for paths relative to the page (in Node, to setNodeBasePath's root or else the working
+ * directory).
+ */
+export function setAssetBase(base) {
+    _assetBase = base;
+}
+
+/** The URL of `path`, a file under public/, from the asset base. */
+export const assetUrl = (path) => `${_assetBase}${path}`;
+
 let _nodeBasePath = null;
 
 export function setNodeBasePath(basePath) {

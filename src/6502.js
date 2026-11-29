@@ -16,7 +16,7 @@ import { AtomPPIA } from "./ppia.js";
 import { AtomMMC2 } from "./mmc.js";
 import { signExtend } from "./binary.js";
 import { hexbyte } from "./hex.js";
-import { loadData } from "./loader.js";
+import { assetUrl, loadData } from "./loader.js";
 import { MediaResolver } from "./media-resolver.js";
 import { BrkOpcode, Breakpoints } from "./breakpoints.js";
 import { DramRefresh } from "./dram-refresh.js";
@@ -658,8 +658,9 @@ class Tube6502 extends Base6502 {
     }
 
     async loadOs() {
-        console.log(`Loading tube rom from roms/${this.model.os}`);
-        const data = await loadData(`roms/${this.model.os}`);
+        const os = assetUrl(`roms/${this.model.os}`);
+        console.log(`Loading tube rom from ${os}`);
+        const data = await loadData(os);
         if (data.length !== TubeRomBytes) throw new Error(`Broken ROM file (length=${data.length})`);
         this.rom.set(data, TubeRomBytes);
     }
@@ -1577,7 +1578,7 @@ export class Cpu6502 extends Base6502 {
      * extra ROMs into the empty sockets and highest banks left.
      */
     async loadOs(os, ...modelRoms) {
-        os = `roms/${os}`;
+        os = assetUrl(`roms/${os}`);
         console.log(`Loading OS from ${os}`);
         const ramRomOs = this.ramRomOs;
         const data = await loadData(os);
@@ -2284,7 +2285,7 @@ export class AtomCpu6502 extends Cpu6502 {
         if (this.config.bankRoms.length) throw new Error("The Atom has no sideways ROM banks to load a ROM into");
         const extraRoms = [...modelRoms, ...this.config.fittedRoms, ...this.config.extraRoms];
         const bankRoms = this.model.banks || [];
-        os = `roms/${os}`;
+        os = assetUrl(`roms/${os}`);
         console.log(`Loading Atom OS from ${os}`);
         const data = await loadData(os);
         const len = data.length;

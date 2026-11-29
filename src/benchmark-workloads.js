@@ -1,9 +1,9 @@
 import { crc32, isGzip, ungzip } from "./archive.js";
 import * as fdc from "./fdc.js";
-import { loadData } from "./loader.js";
+import { assetUrl, loadData } from "./loader.js";
 import { assertSnapshotFits, restoreSnapshot, snapshotFromJSON } from "./snapshot.js";
 
-/** Where the workloads live, under `public/` and so served next to the page. */
+/** Where the workloads live, under `public/`. */
 export const WorkloadsDir = "benchmarks";
 const ManifestFile = `${WorkloadsDir}/workloads.json`;
 const DiscKeys = ["disc1", "disc2"];
@@ -22,7 +22,7 @@ const hex = (value) => `&${value.toString(HexRadix).toUpperCase()}`;
  * @returns {Promise<object[]>}
  */
 export async function listWorkloads() {
-    const bytes = await loadData(ManifestFile);
+    const bytes = await loadData(assetUrl(ManifestFile));
     return JSON.parse(new TextDecoder().decode(bytes)).workloads;
 }
 
@@ -38,7 +38,7 @@ export async function readWorkload(name) {
         const known = workloads.map((candidate) => candidate.name).join(", ");
         throw new Error(`No benchmark workload "${name}"; the workloads are ${known}`);
     }
-    const bytes = await loadData(`${WorkloadsDir}/${workload.snapshot}`);
+    const bytes = await loadData(assetUrl(`${WorkloadsDir}/${workload.snapshot}`));
     // Vite's preview server sends a .gz file with Content-Encoding: gzip, so the browser has already inflated it.
     const json = isGzip(bytes) ? await ungzip(bytes) : bytes;
     const snapshot = snapshotFromJSON(new TextDecoder().decode(json));
@@ -63,7 +63,7 @@ async function readDiscImages(media = {}) {
             images.push(null);
             continue;
         }
-        const data = await loadData(`discs/${name}`);
+        const data = await loadData(assetUrl(`discs/${name}`));
         if (crc32(data) !== media[`${key}Crc32`]) {
             throw new Error(`discs/${name} is not the disc the workload was made with`);
         }

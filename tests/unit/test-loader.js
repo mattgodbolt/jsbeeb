@@ -1,7 +1,17 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { loadData, LoadFailures } from "../../src/loader.js";
+import { readWorkload, restoreWorkload } from "../../src/benchmark-workloads.js";
+import { DdNoise } from "../../src/ddnoise.js";
+import { Filestore } from "../../src/filestore.js";
+import * as loader from "../../src/loader.js";
+import { loadData, LoadFailures, setAssetBase } from "../../src/loader.js";
+import { TeletextAdaptor } from "../../src/teletext_adaptor.js";
+import { TestMachine } from "../../src/test-machine.js";
+import { PALCompositeFilter } from "../../src/video-filters/pal-composite.js";
+import { PassthroughFilter } from "../../src/video-filters/passthrough-filter.js";
+import { XbrFilter } from "../../src/video-filters/xbr-filter.js";
+import { stubAudioContext } from "../helpers/stub-audio-context.js";
 
 const httpFailure = (status, loadFailure) => ({ message: expect.stringContaining(`http code ${status}`), loadFailure });
 
@@ -80,6 +90,50 @@ describe("loadData in a browser", () => {
         respond = response;
         await expect((await browserLoadData())("https://example.com/a.ssd")).rejects.toMatchObject(failure);
     });
+});
+
+describe("built-in assets", () => {
+    const PublicUrl = new URL("../../public/", import.meta.url).href;
+    const boot = (model, options) => new TestMachine(model, options).initialise();
+
+    afterEach(() => {
+        setAssetBase("");
+        vi.restoreAllMocks();
+    });
+
+    it.each([
+        [
+            "a model's ROMs and a benchmark workload's snapshot and discs",
+            async () => {
+                const machine = new TestMachine();
+                await machine.initialise();
+                await restoreWorkload(machine.processor, await readWorkload("elite"));
+            },
+        ],
+        ["a Master's host and Tube ROMs", () => boot("Master", { tube: true })],
+        ["an Atom's ROMs", () => boot("Atom")],
+        ["a teletext channel", () => new TeletextAdaptor({ interrupt: 0 }).loadChannelStream(0)],
+        ["the file server's files", () => new Filestore().load()],
+        [
+            "the disc drive's sounds",
+            () => new DdNoise({ ...stubAudioContext(), decodeAudioData: async () => ({}) }).initialise(),
+        ],
+    ])("loads %s from the asset base", async (_, load) => {
+        vi.spyOn(console, "log").mockImplementation(() => {});
+        const loads = vi.spyOn(loader, "loadData");
+        setAssetBase(PublicUrl);
+        await load();
+        expect(loads).toHaveBeenCalled();
+        expect(loads.mock.calls.filter(([url]) => !url.startsWith(PublicUrl))).toEqual([]);
+    });
+
+    it.each([PALCompositeFilter, PassthroughFilter, XbrFilter].map((filter) => [filter.name, filter]))(
+        "shows %s's monitor from the asset base",
+        (_, filter) => {
+            setAssetBase(PublicUrl);
+            expect(filter.getDisplayConfig().image.startsWith(PublicUrl)).toBe(true);
+        },
+    );
 });
 
 describe("LoadFailures", () => {

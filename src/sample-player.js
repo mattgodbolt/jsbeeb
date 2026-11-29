@@ -1,4 +1,4 @@
-import { loadData } from "./loader.js";
+import { assetUrl, loadData } from "./loader.js";
 
 /**
  * Base class for audio components that load and play back sample buffers
@@ -21,7 +21,7 @@ export class SamplePlayer {
     }
 
     /**
-     * Load a map of {name: path} into decoded AudioBuffers stored in this.sounds. A sound that
+     * Load a map of {name: path under public/} into decoded AudioBuffers stored in this.sounds. A sound that
      * cannot be fetched or decoded is left out, and plays as silence.
      */
     async loadSounds(pathMap) {
@@ -29,7 +29,7 @@ export class SamplePlayer {
         await Promise.all(
             Object.entries(pathMap).map(async ([name, path]) => {
                 try {
-                    const data = await loadData(path);
+                    const data = await loadData(assetUrl(path));
                     this.sounds[name] = await this.context.decodeAudioData(data.buffer);
                 } catch (error) {
                     failures.push(`${path} (${error?.message ?? error})`);
