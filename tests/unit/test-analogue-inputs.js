@@ -170,10 +170,14 @@ describe("AnalogueInputs", () => {
             deps.processor.amxMouse = amxMouse;
             monitor = document.getElementById("cub-monitor");
             monitor.requestPointerLock = vi.fn(async () => lockTo(monitor));
+            document.exitPointerLock = vi.fn();
             vi.spyOn(deps.screenCanvas, "getBoundingClientRect").mockReturnValue({ width: ScreenWidth });
         });
 
-        afterEach(() => lockTo(null));
+        afterEach(() => {
+            lockTo(null);
+            delete document.exitPointerLock;
+        });
 
         it("locks the pointer with the first click, which presses nothing, and presses buttons after", () => {
             make();
@@ -267,6 +271,16 @@ describe("AnalogueInputs", () => {
             expect(amxMouse.setButtons).not.toHaveBeenCalled();
             expect(amxMouse.move).not.toHaveBeenCalled();
             expect(deps.audioHandler.tryResume).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ["lets go of a pointer lock it holds", () => monitor, [[]]],
+            ["leaves another element's pointer lock alone", () => document.body, []],
+        ])("%s when disposed", (_, holder, exits) => {
+            const inputs = make();
+            lockTo(holder());
+            inputs.dispose();
+            expect(document.exitPointerLock.mock.calls).toEqual(exits);
         });
 
         it("takes nothing from the mouse where the machine has none", () => {

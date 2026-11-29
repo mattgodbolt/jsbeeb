@@ -59,6 +59,7 @@ export class AmxMouseInput {
 
     dispose() {
         this.listeners.abort();
+        if (this.locked) this.target.ownerDocument.exitPointerLock();
     }
 
     get locked() {
