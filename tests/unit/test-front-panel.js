@@ -19,7 +19,7 @@ describe("FrontPanel", () => {
             atomppia: { motorOn: false, playTape: vi.fn(), stopTape: vi.fn(), rewindTape: vi.fn() },
             econet: null,
         };
-        loop = new EventTarget();
+        loop = Object.assign(new EventTarget(), { isSpeedy: () => false, virtualMhz: () => null });
     });
 
     afterEach(teardownDom);
@@ -58,6 +58,36 @@ describe("FrontPanel", () => {
             processor.atomppia.motorOn = true;
             panel.syncLights();
             expect(lit("motorlight")).toBe(true);
+        });
+    });
+
+    describe("the speed readout", () => {
+        const tick = () => loop.dispatchEvent(new Event("tick"));
+        const speedIconsShown = () =>
+            ["speed-normal", "speed-turbo"].filter((id) => !document.getElementById(id).hidden);
+
+        it("shows normal speed, turbo while the loop runs speedy, and normal again after", () => {
+            make();
+            for (const speedy of [false, true, false]) {
+                loop.isSpeedy = () => speedy;
+                tick();
+                expect(speedIconsShown()).toEqual([speedy ? "speed-turbo" : "speed-normal"]);
+            }
+        });
+
+        it("shows the emulated speed every few seconds, once there is one", () => {
+            vi.useFakeTimers({ toFake: ["performance"] });
+            const shown = () => document.querySelector("#leds .virtualMHz").textContent;
+            make();
+            vi.advanceTimersByTime(4000);
+            tick();
+            expect(shown()).toBe("");
+            loop.virtualMhz = () => 2.04;
+            tick();
+            expect(shown()).toBe("");
+            vi.advanceTimersByTime(4000);
+            tick();
+            expect(shown()).toBe("2.0");
         });
     });
 

@@ -82,6 +82,8 @@ export class Layout {
         this.display = display;
         this.cubMonitor = document.getElementById("cub-monitor");
         this.cubMonitorPic = document.getElementById("cub-monitor-pic");
+        this.picturedFilter = null;
+        this.showMonitorPicture();
         this.borderReservedSize = embed ? 0 : 100;
         this.bottomReservedSize = embed ? 0 : 68;
         this.touchKeyboardRoom = null;
@@ -169,7 +171,22 @@ export class Layout {
         );
     }
 
+    /** The monitor picture around the screen follows the filter in use. */
+    showMonitorPicture() {
+        const { filterClass } = this.display;
+        if (filterClass === this.picturedFilter) return;
+        this.picturedFilter = filterClass;
+        const config = filterClass.getDisplayConfig();
+        Object.assign(this.cubMonitorPic, {
+            src: config.image,
+            alt: config.imageAlt,
+            width: config.imageWidth,
+            height: config.imageHeight,
+        });
+    }
+
     resize() {
+        this.showMonitorPicture();
         const fitted = this._fit();
         this.cubMonitor.style.height = fitted.monitor.height + "px";
         this.cubMonitor.style.width = fitted.monitor.width + "px";

@@ -7,7 +7,7 @@ import { findModel } from "../../src/models.js";
 import { Printer } from "../../src/printer.js";
 import { ReplayHistory } from "../../src/replay.js";
 import { previewFrame } from "../../src/web/rewind-thumbnail.js";
-import { IntCa1, PcrCa2High, PcrCa2Low, ViaRegister, domFromIndexHtml, loadBytes, teardownDom } from "./helpers.js";
+import { IntCa1, PcrCa2High, PcrCa2Low, ViaRegister, loadBytes, teardownDom } from "./helpers.js";
 import { singleStep } from "../helpers/single-step.js";
 
 const settings = (overrides = {}) => ({
@@ -78,7 +78,6 @@ describe("Machine", () => {
     let fakeProcessor;
 
     beforeEach(() => {
-        domFromIndexHtml("fsmenuitem");
         fakeProcessor = {
             uservia: {},
             acia: { addEventListener: vi.fn(), setRs423Handler: vi.fn() },
@@ -101,6 +100,8 @@ describe("Machine", () => {
             video: {},
             audioHandler: { soundChip: {}, ddNoise: {}, relayNoise: {}, initialise: vi.fn().mockResolvedValue() },
             dbgr: {},
+            onNotice: vi.fn(),
+            onLoadFailure: vi.fn(),
             build: vi.fn(() => fakeProcessor),
         };
     });
@@ -129,17 +130,10 @@ describe("Machine", () => {
         expect(fakeProcessor.atommc.attachGamepad).toHaveBeenCalledWith(deps.gamepad);
     });
 
-    it("hides the filestore menu on a machine without Econet", () => {
-        const machine = make();
-        expect(machine.econet).toBeNull();
-        expect(document.getElementById("fsmenuitem").style.display).toBe("none");
-    });
-
-    it("fits an Econet when asked, sharing it with the CMOS", () => {
+    it("fits an Econet only when asked", () => {
+        expect(make().econet).toBeNull();
         deps.settings = settings({ hasEconet: true });
-        const machine = make();
-        expect(machine.econet).toBeTruthy();
-        expect(document.getElementById("fsmenuitem").style.display).toBe("");
+        expect(make().econet).toBeTruthy();
     });
 
     describe("start", () => {

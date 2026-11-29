@@ -62,6 +62,15 @@ describe("PageActions", () => {
     });
 
     describe("the filestore download", () => {
+        it.each([
+            ["hides the Econet file server menu item on a machine without Econet", null, "none"],
+            ["keeps it on a machine with one", {}, ""],
+        ])("%s", (_, econet, display) => {
+            deps.processor.econet = econet;
+            make();
+            expect(document.getElementById("fsmenuitem").style.display).toBe(display);
+        });
+
         it("does nothing on a machine without a filestore", () => {
             const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, "click");
             make();

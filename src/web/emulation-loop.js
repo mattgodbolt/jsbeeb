@@ -1,6 +1,5 @@
 import { FramesPerSecond, TickMs } from "../emulation-tick.js";
 import { noteError, noteFeature } from "./analytics.js";
-import { toast } from "./toast.js";
 import { shortcutLabel } from "./shortcuts.js";
 
 export const RewindCaptureInterval = 50; // emulated frames, ~1 second
@@ -26,52 +25,37 @@ const AudioDebugLogIntervalMs = 1000;
 const AudioDebugSlowTickMs = 30;
 const AudioDebugSlowPresentMs = 30;
 
-const VirtualMhzUpdateMs = 3333;
 const DefaultBenchmarkCycles = 10 * 1000 * 1000;
 const BenchmarkFrameSkip = 1000000;
 
-class VirtualSpeedUpdater {
+class VirtualSpeed {
     constructor(cpuSpeed) {
         this.cpuSpeed = cpuSpeed;
         this.cycles = 0;
         this.time = 0;
-        this.v = document.querySelector(".virtualMHz");
-        this.normalIcon = document.getElementById("speed-normal");
-        this.turboIcon = document.getElementById("speed-turbo");
-        this.speedy = false;
-        this.display();
     }
 
-    update(cycles, time, speedy) {
+    add(cycles, time) {
+        if (this.cycles >= 10 * this.cpuSpeed) this.cycles = this.time = 0;
         this.cycles += cycles;
         this.time += time;
-        if (speedy === this.speedy) return;
-        this.speedy = speedy;
-        this.normalIcon.hidden = speedy;
-        this.turboIcon.hidden = !speedy;
     }
 
-    display() {
-        if (this.cycles) {
-            const thisMHz = this.cycles / this.time / 1000;
-            this.v.textContent = thisMHz.toFixed(1);
-            if (this.cycles >= 10 * this.cpuSpeed) {
-                this.cycles = this.time = 0;
-            }
-        }
-        setTimeout(() => this.display(), VirtualMhzUpdateMs);
+    get mhz() {
+        return this.cycles ? this.cycles / this.time / 1000 : null;
     }
 }
 
 /**
  * Runs the machine in real time: the tick that turns wall-clock time into
  * cycles, starting and stopping, the audio lead, fast-forward and the speed
- * readout. Owns `running`, and dispatches a "running" event whenever it
+ * it runs at. Owns `running`, and dispatches a "running" event whenever it
  * changes hands, "tick" on every timer tick and on every vsync that runs the
  * machine (the first tick only takes the time), "frame-capture" after a tick
  * that ends an emulated frame's worth of cycles (at most one a tick), and
  * "rewind-capture" straight after one that ends RewindCaptureInterval frames'
- * worth, for whoever keeps the machine's history.
+ * worth, for whoever keeps the machine's history. What it has to say goes to
+ * `onNotice`.
  *
  * `mode` is a RunMode. Anything that needs the machine held still while it
  * works (a dialog, a snapshot, the rewind panel, a hidden tab) takes a `hold()`,
@@ -89,8 +73,10 @@ export class EmulationLoop extends EventTarget {
         cpuSpeed,
         fastTape,
         audioStatsNode,
+        onNotice,
     }) {
         super();
+        this.onNotice = onNotice;
         this.processor = processor;
         this.display = display;
         this.audioHandler = audioHandler;
@@ -118,7 +104,7 @@ export class EmulationLoop extends EventTarget {
         this.resumeOnVisible = null;
         this.lockstep = null;
 
-        this.virtualSpeedUpdater = new VirtualSpeedUpdater(cpuSpeed);
+        this.virtualSpeed = new VirtualSpeed(cpuSpeed);
         this.audioDebugLog = { start: 0, ticks: 0, cycles: 0, maxIdle: 0, maxExecute: 0, maxPaint: 0, maxSnapshot: 0 };
 
         document.addEventListener("visibilitychange", () => this.holdWhileHidden(), false);
@@ -214,13 +200,13 @@ export class EmulationLoop extends EventTarget {
 
     toggleFastAsPossible() {
         if (this.lockstep) {
-            toast("Turbo is not available in a shared session.", { title: "Turbo" });
+            this.onNotice({ message: "Turbo is not available in a shared session.", title: "Turbo" });
             return;
         }
         this.fastAsPossible = !this.fastAsPossible;
         noteFeature("turbo", this.fastAsPossible ? "enter" : "leave");
         const [now, next] = this.fastAsPossible ? ["on", "off"] : ["off", "on"];
-        toast(`Turbo is ${now}. ${shortcutLabel("Alt-T")} turns it ${next}.`, { title: "Turbo" });
+        this.onNotice({ message: `Turbo is ${now}. ${shortcutLabel("Alt-T")} turns it ${next}.`, title: "Turbo" });
     }
 
     /**
@@ -281,6 +267,11 @@ export class EmulationLoop extends EventTarget {
         return this.fastAsPossible || (this.fastTape && this.processor.tapeInterface.motorOn);
     }
 
+    /** The emulated speed in MHz over up to the last ten emulated seconds, or null before anything has run. */
+    virtualMhz() {
+        return this.virtualSpeed.mhz;
+    }
+
     tick() {
         if (!this.running) {
             this.emulatedTo = 0;
@@ -315,7 +306,7 @@ export class EmulationLoop extends EventTarget {
                 }
                 audioHandler.flushChipEvents();
                 const end = performance.now();
-                this.virtualSpeedUpdater.update(cycles, end - start, speedy);
+                this.virtualSpeed.add(cycles, end - start);
                 const paintMs = display.takePaintMs();
                 let snapshotMs = 0;
                 this.frameCycleCounter += cycles;

@@ -5,13 +5,13 @@ import { Scheduler } from "../../src/scheduler.js";
 import { AudioHandler } from "../../src/web/audio-handler.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { stubAudioContext } from "../helpers/stub-audio-context.js";
-import { domFromIndexHtml, teardownDom, toasts } from "./helpers.js";
-
-const SuspendedText = "Your browser has suspended audio";
+import { teardownDom } from "./helpers.js";
 
 describe("AudioHandler", () => {
     let contexts;
     let worklets;
+    let states;
+    let notices;
 
     function fakeContext(hasWorklet, addModule) {
         return {
@@ -73,20 +73,19 @@ describe("AudioHandler", () => {
 
     function makeHandler(options = {}) {
         return new AudioHandler({
-            warningNode: document.getElementById("audio-warning"),
+            onAudioState: (...state) => states.push(state),
+            onNotice: ({ message }) => notices.push(message),
             noSeek: true,
             cpuSpeed: 2000000,
             ...options,
         });
     }
 
-    const warning = () => document.getElementById("audio-warning");
-    const warningShown = () => warning().style.display !== "none";
-
     beforeEach(() => {
         contexts = [];
         worklets = [];
-        domFromIndexHtml("audio-warning");
+        states = [];
+        notices = [];
         vi.stubGlobal("AudioContext", undefined);
         vi.stubGlobal("webkitAudioContext", undefined);
     });
@@ -96,55 +95,36 @@ describe("AudioHandler", () => {
     describe("without an audio worklet API", () => {
         beforeEach(() => stubAudio({ hasWorklet: false }));
 
-        it("says so in the warning banner, and is ready at once, as unavailable", async () => {
+        it("says so, and is ready at once, as unavailable", async () => {
             const handler = makeHandler();
 
-            expect(warningShown()).toBe(true);
-            expect(warning().textContent).toContain("No audio worklet API");
+            expect(states).toEqual([["no-worklet"]]);
             expect(handler.failure).toBe("No audio worklet API was found");
             await expect(handler.ready).resolves.toBe("unavailable");
         });
 
-        it("leaves the banner up when the audio status is checked", () => {
+        it("says nothing more when the audio status is checked", () => {
             const handler = makeHandler();
 
             handler.checkStatus();
 
-            expect(warningShown()).toBe(true);
-        });
-
-        it("closes without taking the keyboard", () => {
-            makeHandler();
-            const close = warning().querySelector(".btn-close");
-
-            const mousedown = new window.MouseEvent("mousedown", { bubbles: true, cancelable: true });
-            close.dispatchEvent(mousedown);
-            close.click();
-
-            expect(mousedown.defaultPrevented).toBe(true);
-            expect(warningShown()).toBe(false);
+            expect(states).toEqual([["no-worklet"]]);
         });
     });
 
     describe("with an audio worklet API", () => {
         beforeEach(() => stubAudio());
 
-        it("starts with no warning", () => {
-            makeHandler();
-
-            expect(warningShown()).toBe(false);
-            expect(warning().textContent).toContain(SuspendedText);
-        });
-
-        it("warns while the audio is suspended", () => {
+        it("says whether the audio is suspended each time its status is checked, and nothing before", () => {
             const handler = makeHandler();
+            expect(states).toEqual([]);
 
-            for (const context of contexts) context.state = "suspended";
-            handler.checkStatus();
+            for (const state of ["suspended", "running"]) {
+                for (const context of contexts) context.state = state;
+                handler.checkStatus();
+            }
 
-            expect(warningShown()).toBe(true);
-            expect(warning().textContent).toContain(SuspendedText);
-            expect(warning().querySelector(".btn-close")).toBe(null);
+            expect(states).toEqual([["suspended"], ["running"]]);
         });
 
         it("ships the chip's writes with the emulator's position on flush", async () => {
@@ -321,28 +301,17 @@ describe("AudioHandler", () => {
             handler._onBufferMusic5000(block);
             expect(music5000.port.posted).toEqual([{ command: "samples", samples: block }]);
         });
-
-        it("fades the warning out once the audio is running again", () => {
-            const handler = makeHandler();
-
-            for (const context of contexts) context.state = "suspended";
-            handler.checkStatus();
-            for (const context of contexts) context.state = "running";
-            handler.checkStatus();
-
-            expect(warning().style.opacity).toBe("0");
-        });
     });
 
     describe("when muted", () => {
         beforeEach(() => stubAudio());
 
-        it("makes no audio context, not even for a Music 5000, never warns, and is ready as muted", async () => {
+        it("makes no audio context, not even for a Music 5000, never says a state, and is ready as muted", async () => {
             const handler = makeHandler({ muted: true, hasMusic5000: true });
             handler.checkStatus();
 
             expect(contexts).toHaveLength(0);
-            expect(warningShown()).toBe(false);
+            expect(states).toEqual([]);
             expect(handler.failure).toBe(null);
             await expect(handler.ready).resolves.toBe("muted");
         });
@@ -376,18 +345,15 @@ describe("AudioHandler", () => {
 
         beforeEach(() => vi.spyOn(console, "error").mockImplementation(() => {}));
 
-        it("says there will be no sound in the banner, leaves it up, and is ready as unavailable", async () => {
+        it("says why it failed, and nothing more, and is ready as unavailable", async () => {
             stubAudio({ addModule: rejectModule("audio-renderer") });
 
             const handler = makeHandler();
 
-            await vi.waitFor(() => expect(warningShown()).toBe(true));
-            expect(warning().textContent).toContain("no sound");
-            expect(warning().textContent).toContain("Blocked by an extension");
+            await expect(handler.ready).resolves.toBe("unavailable");
             expect(handler.failure).toBe("The audio system could not be started (Blocked by an extension)");
             handler.checkStatus();
-            expect(warningShown()).toBe(true);
-            await expect(handler.ready).resolves.toBe("unavailable");
+            expect(states).toEqual([["failed", "Blocked by an extension"]]);
         });
 
         it("keeps no chip events, as nothing will ever take them", async () => {
@@ -412,13 +378,13 @@ describe("AudioHandler", () => {
             expect(handler._chipEvents).toHaveLength(1);
         });
 
-        it("toasts about the Music 5000 and leaves the banner down", async () => {
+        it("gives notice about the Music 5000, and has the main sound still to come", async () => {
             stubAudio({ addModule: rejectModule("music5000") });
 
             makeHandler({ hasMusic5000: true });
 
-            await vi.waitFor(() => expect(toasts()).toEqual([expect.stringContaining("Music 5000 will be silent")]));
-            expect(warningShown()).toBe(false);
+            await vi.waitFor(() => expect(notices).toEqual([expect.stringContaining("Music 5000 will be silent")]));
+            expect(states).toEqual([]);
         });
     });
 
@@ -477,8 +443,7 @@ describe("AudioHandler", () => {
         );
     });
 
-    describe("without a warning node", () => {
-        const noWarningNode = { warningNode: undefined };
+    describe("its failure", () => {
         const rejectModule = async () => {
             throw new Error("Blocked by an extension");
         };
@@ -487,7 +452,7 @@ describe("AudioHandler", () => {
 
         it("has no failure while the audio comes up", async () => {
             stubAudio();
-            const handler = makeHandler(noWarningNode);
+            const handler = makeHandler();
 
             await expect(handler.ready).resolves.toBe("ok");
             expect(handler.failure).toBe(null);
@@ -502,34 +467,31 @@ describe("AudioHandler", () => {
             ],
         ])("reports %s as its failure", async (_name, audio, failure) => {
             stubAudio(audio);
-            const handler = makeHandler(noWarningNode);
+            const handler = makeHandler();
 
             await expect(handler.ready).resolves.toBe("unavailable");
             expect(handler.failure).toBe(failure);
         });
-
-        it("checks a suspended context without a banner, and resumes it on tryResume", async () => {
-            stubAudio();
-            const handler = makeHandler(noWarningNode);
-            const resume = vi.fn(async () => {});
-            for (const context of contexts) {
-                context.state = "suspended";
-                context.resume = resume;
-            }
-
-            const page = document.body.innerHTML;
-            handler.checkStatus();
-            expect(document.body.innerHTML).toBe(page);
-            await handler.tryResume();
-
-            expect(resume).toHaveBeenCalledOnce();
-        });
     });
 
-    it("shows no warning when there is no audio at all, says why, and is ready as unavailable", async () => {
+    it("resumes a suspended context on tryResume", async () => {
+        stubAudio();
+        const handler = makeHandler();
+        const resume = vi.fn(async () => {});
+        for (const context of contexts) {
+            context.state = "suspended";
+            context.resume = resume;
+        }
+
+        await handler.tryResume();
+
+        expect(resume).toHaveBeenCalledOnce();
+    });
+
+    it("says no state when there is no audio at all, gives why as its failure, and is ready as unavailable", async () => {
         const handler = makeHandler();
 
-        expect(warningShown()).toBe(false);
+        expect(states).toEqual([]);
         expect(handler.failure).toBe("This browser has no Web Audio");
         await expect(handler.ready).resolves.toBe("unavailable");
     });

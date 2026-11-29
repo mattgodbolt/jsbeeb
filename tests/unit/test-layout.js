@@ -170,11 +170,32 @@ describe("Layout", () => {
 
         it("takes two more looks shortly after load, when the page has settled", () => {
             make();
-            expect(display.filterClass.getDisplayConfig).not.toHaveBeenCalled();
+            const { calls } = display.filterClass.getDisplayConfig.mock;
+            const atLoad = calls.length;
             vi.advanceTimersByTime(1);
-            expect(display.filterClass.getDisplayConfig).toHaveBeenCalledTimes(1);
+            expect(calls.length).toBe(atLoad + 1);
             vi.advanceTimersByTime(499);
-            expect(display.filterClass.getDisplayConfig).toHaveBeenCalledTimes(2);
+            expect(calls.length).toBe(atLoad + 2);
+        });
+    });
+
+    describe("the monitor picture", () => {
+        const filterShowing = (image) => ({
+            getDisplayConfig: () => ({ ...Config, image, imageAlt: `A monitor for ${image}` }),
+        });
+        const picture = () => document.getElementById("cub-monitor-pic");
+
+        it("follows the filter in use, from the start and after a change of mode", () => {
+            display.filterClass = filterShowing("images/tv.png");
+            const layout = make();
+            expect([picture().getAttribute("src"), picture().alt, picture().width]).toEqual([
+                "images/tv.png",
+                "A monitor for images/tv.png",
+                Config.imageWidth,
+            ]);
+            display.filterClass = filterShowing("images/cub.png");
+            layout.resize();
+            expect(picture().getAttribute("src")).toBe("images/cub.png");
         });
     });
 
