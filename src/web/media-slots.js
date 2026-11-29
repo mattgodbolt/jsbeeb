@@ -174,6 +174,7 @@ export class MediaSlots extends EventTarget {
     }
 
     async attempt(slot, descriptor, { fetch, inUrl, recent = true }) {
+        if (this.disposed) return { result: LoadResult.overtaken };
         const claim = (slot.claim = {});
         const overtaken = () => slot.claim !== claim || this.disposed;
         slot.busy = descriptor;

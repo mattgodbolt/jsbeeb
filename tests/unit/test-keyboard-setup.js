@@ -78,21 +78,27 @@ describe("KeyboardSetup", () => {
         teardownDom();
     });
 
-    it("hears keys and pastes only on its target, and none once disposed", () => {
+    const listenOn = (target, options) => {
         setup.dispose();
-        const machine = document.body.appendChild(document.createElement("div"));
-        const inside = machine.appendChild(document.createElement("button"));
-        const outside = document.body.appendChild(document.createElement("button"));
-        const onMachine = new KeyboardSetup({
+        setup = new KeyboardSetup({
             actions,
             accessibilitySwitches,
             processor,
             loop,
             dbgr,
             keys,
-            target: machine,
+            target,
             onNotice: () => {},
+            ...options,
         });
+        return setup;
+    };
+
+    it("hears keys and pastes only on its target, and none once disposed", () => {
+        const machine = document.body.appendChild(document.createElement("div"));
+        const inside = machine.appendChild(document.createElement("button"));
+        const outside = document.body.appendChild(document.createElement("button"));
+        const onMachine = listenOn(machine);
         const bubbling = (type, init) => new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
         const heard = () => ({
             down: processor.sysvia.keyDown.mock.calls.length,
@@ -122,49 +128,27 @@ describe("KeyboardSetup", () => {
     });
 
     it("lets go of every key when focus leaves an element it listens on, not as focus moves within it", () => {
-        setup.dispose();
         const machine = document.body.appendChild(document.createElement("div"));
         const inside = machine.appendChild(document.createElement("button"));
         const alsoInside = machine.appendChild(document.createElement("button"));
         const outside = document.body.appendChild(document.createElement("button"));
-        const onMachine = new KeyboardSetup({
-            actions,
-            accessibilitySwitches,
-            processor,
-            loop,
-            dbgr,
-            keys,
-            target: machine,
-            onNotice: () => {},
-        });
+        listenOn(machine);
 
         inside.focus();
         alsoInside.focus();
         expect(processor.sysvia.clearKeys).not.toHaveBeenCalled();
         outside.focus();
         expect(processor.sysvia.clearKeys).toHaveBeenCalledTimes(1);
-        onMachine.dispose();
     });
 
     it.each([
         ["inside", (machine) => machine],
         ["outside", () => document.body],
     ])("keeps every key held through a dead key's input method reset, with the field %s the element", (_, parent) => {
-        setup.dispose();
         const machine = document.body.appendChild(document.createElement("div"));
         const inside = machine.appendChild(document.createElement("button"));
         const field = parent(machine).appendChild(document.createElement("textarea"));
-        const onMachine = new KeyboardSetup({
-            actions,
-            accessibilitySwitches,
-            processor,
-            loop,
-            dbgr,
-            keys,
-            target: machine,
-            imeResetField: field,
-            onNotice: () => {},
-        });
+        listenOn(machine, { imeResetField: field });
 
         inside.focus();
         inside.dispatchEvent(
@@ -174,7 +158,6 @@ describe("KeyboardSetup", () => {
         expect(processor.sysvia.keyDown).toHaveBeenCalledTimes(1);
         expect(processor.sysvia.clearKeys).not.toHaveBeenCalled();
         expect(document.activeElement).toBe(inside);
-        onMachine.dispose();
     });
 
     it("types nothing more of a paste once disposed", () => {

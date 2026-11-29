@@ -1,15 +1,12 @@
 // The display on a real WebGL context, which jsdom has none of: served from the source by a dev server of its own,
 // not the built page.
 
-import { fileURLToPath } from "node:url";
-
 import { expect, test } from "@playwright/test";
 import { createServer } from "vite";
 
 import { chromeArgs } from "../../tools/chrome-gl.js";
 import { firShaderPlugin } from "../../tools/vite-plugin-fir-shader.js";
-
-const RepoRoot = fileURLToPath(new URL("../..", import.meta.url));
+import { RepoRoot } from "../helpers/repo-files.js";
 
 let server;
 let origin;
