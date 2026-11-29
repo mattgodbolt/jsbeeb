@@ -1,5 +1,10 @@
 # Embedding jsbeeb
 
+There are three ways to put a BBC Micro in another page: a link to the full site, with the media and settings in the
+URL; an iframe of `/player/`, which shows only the screen; or the `jsbeeb/web` library, which runs the machine on the
+page's own canvas. Design is what we are building to; Steps is what is left. Once Steps is empty, this becomes the
+guide.
+
 ## Design
 
 ### Link
@@ -43,6 +48,9 @@ await beeb.keyboard.type("RUN\r");
   `error`, `audiostate`, `lights`.
 - Facets: `keyboard`, `media`; later `memory`, `debug`, `hardware`, as asked for. `MachineSession` drives the same
   facets.
+- Needs only the canvas: no stylesheet, markup or element ids. It sets the drawing size (896 by 600) and the page sets
+  the displayed size. The monitor picture, toasts and lights bar belong to the full site; the library reports through
+  its events.
 - Touches no storage, URL, service worker or analytics. Listens only on the element it is given.
 - Several machines per page; `destroy()` leaves nothing behind.
 - Assets resolve via `import.meta.url`; `assets` overrides.
@@ -67,7 +75,7 @@ await beeb.keyboard.type("RUN\r");
 - [ ] Contract test: real link shapes boot to a known screen, an HTTP check that `bbc.godbolt.org` still redirects,
       every documented snapshot version restores
 - [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, nothing Node-only in the browser path,
-      `MachineSession` on the same facets
+      no page element but the canvas, `MachineSession` on the same facets
 - [ ] Types, plus a test that snapshots the public API
 - [ ] Consumer test: `npm pack` into `examples/embed-vite`, build, boot two machines, destroy one
 - [ ] Leak test: create and destroy many times
