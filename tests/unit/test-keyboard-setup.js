@@ -146,6 +146,51 @@ describe("KeyboardSetup", () => {
         onMachine.dispose();
     });
 
+    it.each([
+        ["inside", (machine) => machine],
+        ["outside", () => document.body],
+    ])("keeps every key held through a dead key's input method reset, with the field %s the element", (_, parent) => {
+        setup.dispose();
+        const machine = document.body.appendChild(document.createElement("div"));
+        const inside = machine.appendChild(document.createElement("button"));
+        const field = parent(machine).appendChild(document.createElement("textarea"));
+        const onMachine = new KeyboardSetup({
+            actions,
+            accessibilitySwitches,
+            processor,
+            loop,
+            dbgr,
+            keys,
+            target: machine,
+            imeResetField: field,
+            onNotice: () => {},
+        });
+
+        inside.focus();
+        inside.dispatchEvent(
+            new KeyboardEvent("keydown", { code: keyCodes.APOSTROPHE, key: "Dead", shift: true, bubbles: true }),
+        );
+
+        expect(processor.sysvia.keyDown).toHaveBeenCalledTimes(1);
+        expect(processor.sysvia.clearKeys).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(inside);
+        onMachine.dispose();
+    });
+
+    it("types nothing more of a paste once disposed", () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const input = { keyDown: vi.fn(), keyUp: vi.fn(), keyRaw: vi.fn(), setReset: vi.fn(), clearKeys: vi.fn() };
+        setup.keyboard.setInput(input);
+        loop.mode = RunMode.paused;
+        setup.keyboard.sendRawKeyboard([processor.model.keys.A], false);
+
+        setup.dispose();
+        loop.mode = RunMode.running;
+        vi.runAllTimers();
+
+        expect(input.keyRaw).not.toHaveBeenCalled();
+    });
+
     it("leaves the document's keys held as focus moves about the page, which lets go of them on window blur", () => {
         const button = document.body.appendChild(document.createElement("button"));
         button.focus();

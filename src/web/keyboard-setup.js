@@ -52,9 +52,9 @@ export class KeyboardSetup {
      * @param {import("./debug.js").Debugger} opts.dbgr
      * @param {import("./panel-keys.js").PanelKeys} opts.keys the panels' keys, answered while the machine is stopped
      * @param {EventTarget} opts.target where the machine's keys and pastes are listened for; an element lets go of
-     *   every key when focus leaves it
-     * @param {HTMLElement} [opts.imeResetField] a hidden text field that focus passes through to drop a dead key the
-     *   input method holds
+     *   every key when focus leaves it, other than through the IME reset field
+     * @param {HTMLElement} [opts.imeResetField] a hidden text field, anywhere on the page, that focus passes through
+     *   to drop a dead key the input method holds
      * @param {(notice: { message: string, title: string, quietKey?: string }) => void} opts.onNotice
      */
     constructor({
@@ -70,6 +70,7 @@ export class KeyboardSetup {
         onNotice,
     }) {
         this.loop = loop;
+        this.resettingInputMethod = false;
         this.keys = keys;
         keys.register({
             table: PauseKeys,
@@ -82,7 +83,7 @@ export class KeyboardSetup {
             inputEnabledFunction: inKeyboardSink,
             shortcutsBlockedFunction: () => !!document.activeElement?.closest(ShortcutSinks),
             runningFunction: () => loop.isRunning(),
-            resetInputMethodFunction: imeResetField ? () => resetInputMethodThrough(imeResetField) : undefined,
+            resetInputMethodFunction: imeResetField ? () => this.resetInputMethod(imeResetField) : undefined,
             keyLayout,
         }));
         keyboard.addEventListener(NoticeEvent.type, onNotice);
@@ -126,12 +127,19 @@ export class KeyboardSetup {
         // The document's keys are let go when the window loses focus, by the page (page-actions.js).
         if (target instanceof Element)
             listen("focusout", (evt) => {
-                if (!target.contains(evt.relatedTarget)) keyboard.clearKeys();
+                if (!this.resettingInputMethod && !target.contains(evt.relatedTarget)) keyboard.clearKeys();
             });
+    }
+
+    resetInputMethod(textField) {
+        this.resettingInputMethod = true;
+        resetInputMethodThrough(textField);
+        this.resettingInputMethod = false;
     }
 
     dispose() {
         this.listeners.abort();
+        this.keyboard.cancelPaste();
     }
 
     /**

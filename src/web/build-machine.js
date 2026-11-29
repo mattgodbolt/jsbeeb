@@ -53,8 +53,7 @@ const MicrophoneSetupDelayMs = 1000;
  * @param {() => Storage} options.cmosStorage where the CMOS is kept
  * @param {import("./media-catalogue.js").RecentMedia} options.recent keeps what was loaded recently
  * @param {EventTarget} options.keyboardTarget where the machine's keys and pastes are listened for
- * @param {HTMLElement} [options.imeResetField] see KeyboardSetup; inside the keyboard target, if that is an element,
- *   or passing through it lets go of the keys
+ * @param {HTMLElement} [options.imeResetField] see KeyboardSetup
  * @param {HTMLElement} [options.monitor] the element whose mouse events reach the machine; the screen by default
  * @param {HTMLElement | null} [options.audioStatsNode] where the audio debug chart is drawn, if anywhere
  * @param {{ bank: number, rom: string }[]} [options.bankRoms] ROMs for named banks, from the URL
