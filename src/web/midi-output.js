@@ -1,4 +1,4 @@
-import { localStore } from "./browser-storage.js";
+import { keepLocally, localStore } from "./browser-storage.js";
 
 const StoredOutputId = "midiOutputId";
 const NoOutputLabel = "No MIDI Interface";
@@ -135,7 +135,7 @@ export class MidiOutput {
         if (!this.selectionEnabled) return;
         this.output = this.access?.outputs.get(this.select.value) ?? null;
         if (this.output) {
-            localStore().setItem(StoredOutputId, this.output.id);
+            keepLocally(StoredOutputId, this.output.id);
             this.warnedNoOutput = false;
             this.updateStatus();
         } else {
