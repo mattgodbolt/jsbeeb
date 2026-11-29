@@ -39,7 +39,7 @@ export class MediaLoader extends EventTarget {
      * @param {object} deps
      * @param {Function} deps.isSnapshotFile says whether a dropped file is a save state
      * @param {Function} deps.loadSnapshot restores a dropped save state
-     * @param {import("./media-catalogue.js").RecentMedia} [deps.recent] keeps what was loaded recently
+     * @param {import("./media-catalogue.js").RecentMedia} deps.recent keeps what was loaded recently
      */
     constructor({ processor, model, drives, isSnapshotFile, loadSnapshot, recent }) {
         super();

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BuiltInImages, MediaLoader } from "../../src/web/media-loader.js";
 import { addArchiveSources } from "../../src/web/archive-sources.js";
-import { MachineRequirements } from "../../src/web/media-catalogue.js";
+import { MachineRequirements, RecentMedia } from "../../src/web/media-catalogue.js";
 import { DiscLayout } from "../../src/disc.js";
 import { discFor } from "../../src/fdc.js";
 import { toHfe } from "../../src/disc-hfe.js";
@@ -28,6 +28,7 @@ describe("MediaLoader", () => {
             drives: { layoutForDrive: () => DiscLayout.auto, putDiscIn: vi.fn(), eject: vi.fn() },
             isSnapshotFile: (name) => name.endsWith(".snp"),
             loadSnapshot: vi.fn(),
+            recent: new RecentMedia(),
         };
         sources = { sth: vi.fn(), tapeSth: vi.fn(), hfe: vi.fn(), drive: vi.fn(), browser: vi.fn() };
     });

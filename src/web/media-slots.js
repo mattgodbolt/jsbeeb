@@ -71,9 +71,9 @@ export class MediaSlots extends EventTarget {
      * @param {object} deps
      * @param {object} deps.loader fetches a reference into a disc or a tape (loadDiscImage, loadTapeImage)
      * @param {import("./drives.js").Drives} deps.drives
-     * @param {import("./media-catalogue.js").RecentMedia} [deps.recent] keeps what was loaded recently
+     * @param {import("./media-catalogue.js").RecentMedia} deps.recent keeps what was loaded recently
      */
-    constructor({ loader, drives, processor, recent = null }) {
+    constructor({ loader, drives, processor, recent }) {
         super();
         this.loader = loader;
         this.drives = drives;
@@ -174,7 +174,7 @@ export class MediaSlots extends EventTarget {
         else this.drives.eject(slot.index);
         slot.ref = media ? ref : undefined;
         slot.inUrl = inUrl;
-        if (recent && slot.ref) this.recent?.note(slot.ref, slot.kind);
+        if (recent && slot.ref) this.recent.note(slot.ref, slot.kind);
         this.dispatchEvent(new CustomEvent("installed", { detail: { slot } }));
         this.changed(slot);
     }
