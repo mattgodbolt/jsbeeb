@@ -18,7 +18,7 @@ import { teardownDom } from "./helpers.js";
 const BuilderModule = "src/web/build-machine.js";
 const SiteOnlyModule =
     /^src\/web\/(?:analytics|audio-warning|browser-storage|config[^/]*|console-surface|debug[^/]*|floating-panel|help|modals|page-actions|panel-[^/]*|[^/]*-panel|popup-menu|quick-settings|reporting|run-controls|settings|startup|toast|url-state)\.js$|^bootstrap/;
-// Both are listed as gaps in #1948: labelPageShortcuts relabels the site's help, and the keyboard leaves the site's
+// Both are gaps for #1956: labelPageShortcuts relabels the site's help, and the keyboard leaves the site's
 // paste box, media window and panel fields their keys.
 const KnownPageLookups = ["src/web/shortcuts.js", "src/web/keyboard-setup.js"];
 // An id selector in any string, written out or interpolated; the disassembler's "#$" is an immediate operand.
@@ -58,6 +58,7 @@ describe("buildMachine", () => {
                 (module) => !KnownPageLookups.includes(module) && PageLookup.test(code(module)),
             );
             expect(looksUp).toEqual([]);
+            expect(KnownPageLookups.filter((module) => !PageLookup.test(code(module)))).toEqual([]);
             expect(ours.filter((module) => /\blocalStorage\b/.test(code(module)))).toEqual([]);
         });
     });
@@ -160,7 +161,7 @@ describe("buildMachine", () => {
             await vi.waitFor(() => expect(cyclesRun(machine)).toBeGreaterThan(before));
         };
 
-        it("two run apart, and one disposed leaves the other running and nothing of its own on the page", async () => {
+        it("two run apart, and one disposed leaves the other running and nothing of its own on the document or window", async () => {
             const audio = stubWebAudio();
             const onDocument = listenersOn(document);
             const onWindow = listenersOn(window);

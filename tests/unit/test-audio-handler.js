@@ -228,13 +228,14 @@ describe("AudioHandler", () => {
         it("says nothing of a sound setup that fails after it was disposed", async () => {
             const setup = deferred();
             stubAudio({ addModule: () => setup.promise });
-            const handler = makeHandler();
+            const handler = makeHandler({ hasMusic5000: true });
 
             handler.dispose();
             setup.reject(new Error("closed"));
 
             await expect(handler.ready).resolves.toBeDefined();
-            expect(states).toEqual([]);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect({ states, notices }).toEqual({ states: [], notices: [] });
         });
 
         it("closes both its audio contexts when disposed, and hears no more of their state", () => {

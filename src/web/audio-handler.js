@@ -139,6 +139,7 @@ export class AudioHandler {
                 this._music5000workletnode.connect(context.destination);
             })
             .catch((error) => {
+                if (this.disposed) return;
                 console.error("Unable to initialise Music 5000 audio", error);
                 this.onNotice({
                     message: `The Music 5000 will be silent: its audio could not be started (${error?.message ?? error}). Reloading the page may help.`,
