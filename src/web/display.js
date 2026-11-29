@@ -3,7 +3,6 @@ import { MaxPersistenceMs, persistenceFromMs } from "./canvas.js";
 import { FakeAtomVideo, FakeVideo, Video } from "../video.js";
 import { LineGridRows } from "../video-filters/pixel-grid.js";
 import { MasterChromaThreshold, ModelBChromaThreshold, PALCompositeFilter } from "../video-filters/pal-composite.js";
-import { toast } from "./toast.js";
 
 // While running fast the state machines still run accurately, but painting is
 // the most expensive part of jsbeeb, so most frames are skipped. Odd, so that
@@ -30,6 +29,7 @@ export class Display {
         hasVideoNula = false,
         onMissingVideoNula = null,
         onNulaOverComposite,
+        onNotice,
         frameSkip = 0,
         makeCanvas = (canvasEl, filterClass) =>
             tryGl
@@ -46,6 +46,7 @@ export class Display {
         this.presentScheduled = false;
         this.presented = true;
         this.onNulaOverComposite = onNulaOverComposite;
+        this.onNotice = onNotice;
         this.partialNulaLevels = false;
         this.partialNulaLevelsThisField = false;
 
@@ -99,8 +100,6 @@ export class Display {
                       },
                   },
               );
-
-        this.setCrtPic();
     }
 
     /**
@@ -218,7 +217,6 @@ export class Display {
         // The new mode's picture replaces the old one's, not glows through it.
         this.fieldsSincePresent = MaxDecayFields;
         this.video.paint();
-        this.setCrtPic();
     }
 
     /** Tells `onNulaOverComposite` when the TV picture shows NuLA levels its chroma can only guess at. */
@@ -244,20 +242,11 @@ export class Display {
         if (this.canvas.filterClass === filterClass) return;
         const reason = this.canvas.fallbackReason ? ` (${this.canvas.fallbackReason})` : "";
         const { name } = filterClass.getDisplayConfig();
-        toast(`${name} is not available on this device, so the standard display is in use${reason}.`, {
+        this.onNotice({
+            message: `${name} is not available on this device, so the standard display is in use${reason}.`,
             title: "Display",
             quietKey: "quietDisplayFallback",
         });
-    }
-
-    /** The monitor picture around the screen follows the filter in use. */
-    setCrtPic() {
-        const config = this.filterClass.getDisplayConfig();
-        const monitorPic = document.getElementById("cub-monitor-pic");
-        monitorPic.src = config.image;
-        monitorPic.alt = config.imageAlt;
-        monitorPic.width = config.imageWidth;
-        monitorPic.height = config.imageHeight;
     }
 
     /** This tick's time spent copying frames out of the emulator, and start counting afresh. */

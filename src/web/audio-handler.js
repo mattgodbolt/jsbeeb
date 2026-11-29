@@ -4,8 +4,7 @@ import { RelayNoise, FakeRelayNoise } from "../relaynoise.js";
 import { Music5000, FakeMusic5000 } from "../music5000.js";
 import { DefaultTargetLatencyMs } from "../audio-latency.js";
 import { createAudioContext } from "./audio-utils.js";
-import { toggle, fadeIn, fadeOut } from "./dom-utils.js";
-import { toast } from "./toast.js";
+import { toggle } from "./dom-utils.js";
 
 import rendererUrl from "./audio-renderer.js?worker&url";
 import music5000WorkletUrl from "../music5000-worklet.js?worker&url";
@@ -17,15 +16,25 @@ const StallSpikeHeight = 20;
 // the picture, deep enough to ride out the browser starving the tab.
 const UnfocusedLatencyMs = 200;
 
+export const AudioState = Object.freeze({
+    running: "running",
+    suspended: "suspended",
+    failed: "failed",
+    noWorklet: "no-worklet",
+});
+
 export class AudioHandler {
     /**
      * @param {object} options
-     * @param {HTMLElement} [options.warningNode] where to say that the audio is suspended or could not start; without
-     * one the handler says nothing, and `failure` is the only report of a failure
+     * @param {(state: (typeof AudioState)[keyof typeof AudioState], reason?: string) => void} options.onAudioState
+     * told the status each time it is checked, and once if the sound cannot start; a browser without Web Audio at all
+     * is reported only by `failure`
+     * @param {(notice: { message: string, title: string, quietKey: string }) => void} options.onNotice
      * @param {boolean} [options.muted] make no sound: no audio context is made
      */
     constructor({
-        warningNode,
+        onAudioState,
+        onNotice,
         statsNode,
         audioOutput,
         audioFilterFreq,
@@ -42,11 +51,11 @@ export class AudioHandler {
         this.isAtom = isAtom;
         this.audioLatencyMs = audioLatencyMs ?? DefaultTargetLatencyMs;
         this.windowFocused = document.hasFocus();
-        this.warningNode = warningNode ?? null;
+        this.onAudioState = onAudioState;
+        this.onNotice = onNotice;
         this.noAudio = false;
         /** Why there is no sound, set before `ready` resolves, or null; a context that is only suspended is not one. */
         this.failure = null;
-        if (this.warningNode) toggle(this.warningNode, false);
         this.stats = {};
         this.eventCounts = { stall: 0, skip: 0, leadMinMs: Infinity };
         this._chipEvents = [];
@@ -103,8 +112,6 @@ export class AudioHandler {
             return this.noAudio || !this.audioContext ? "unavailable" : "ok";
         });
 
-        this.warningNode?.addEventListener("mousedown", () => this.tryResume());
-
         this.audioContextM5000 = null;
         this._music5000workletnode = null;
         this.music5000 = hasMusic5000 ? this._createMusic5000() : new FakeMusic5000();
@@ -112,19 +119,7 @@ export class AudioHandler {
 
     _warnNoWorklet() {
         this.failure = "No audio worklet API was found";
-        if (!this.warningNode) return;
-        const localhost = new URL(window.location);
-        localhost.hostname = "localhost";
-        this.warningNode.classList.add("alert-dismissible");
-        this.warningNode.innerHTML = `No audio worklet API was found - there will be no audio.
-            If you are running a local jsbeeb, you must either use a host of
-            <a href="${localhost}">localhost</a>,
-            or serve the content over <em>https</em>.
-            <button type="button" class="btn-close" aria-label="Close"></button>`;
-        const close = this.warningNode.querySelector(".btn-close");
-        close.addEventListener("mousedown", (event) => event.preventDefault());
-        close.addEventListener("click", () => toggle(this.warningNode, false));
-        toggle(this.warningNode, true);
+        this.onAudioState(AudioState.noWorklet);
     }
 
     // The Music 5000 gets its own context, running at the board's own sample rate.
@@ -144,10 +139,11 @@ export class AudioHandler {
             })
             .catch((error) => {
                 console.error("Unable to initialise Music 5000 audio", error);
-                toast(
-                    `The Music 5000 will be silent: its audio could not be started (${error?.message ?? error}). Reloading the page may help.`,
-                    { title: "Music 5000", quietKey: "quietMusic5000Audio" },
-                );
+                this.onNotice({
+                    message: `The Music 5000 will be silent: its audio could not be started (${error?.message ?? error}). Reloading the page may help.`,
+                    title: "Music 5000",
+                    quietKey: "quietMusic5000Audio",
+                });
             });
         return new Music5000((buffer) => this._onBufferMusic5000(buffer));
     }
@@ -249,9 +245,7 @@ export class AudioHandler {
         this.noAudio = true;
         const reason = error?.message ?? error;
         this.failure = `The audio system could not be started (${reason})`;
-        if (!this.warningNode) return;
-        this.warningNode.textContent = `There will be no sound: the audio system could not be started (${reason}). Reloading the page may help.`;
-        fadeIn(this.warningNode);
+        this.onAudioState(AudioState.failed, reason);
     }
 
     _addStat(stat, info) {
@@ -308,13 +302,12 @@ export class AudioHandler {
     }
 
     checkStatus() {
-        if (this.noAudio || !this.warningNode) return;
+        if (this.noAudio) return;
         if (!this.audioContext && !this.audioContextM5000) return;
         const suspended =
             (this.audioContext && this.audioContext.state === "suspended") ||
             (this.audioContextM5000 && this.audioContextM5000.state === "suspended");
-        if (suspended) fadeIn(this.warningNode);
-        else fadeOut(this.warningNode);
+        this.onAudioState(suspended ? AudioState.suspended : AudioState.running);
     }
 
     async initialise() {

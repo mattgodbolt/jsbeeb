@@ -3,22 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TickMs } from "../../src/emulation-tick.js";
 import { EmulationLoop, RunMode } from "../../src/web/emulation-loop.js";
-import { domFromIndexHtml, fakeAnimationFrames, sentEvents, teardownDom, toasts } from "./helpers.js";
+import { fakeAnimationFrames, sentEvents, teardownDom } from "./helpers.js";
 
 const ClocksPerSecond = 2000000;
-// Bootstrap's stand-in for a transitionend in jsdom fires after 5 ms.
-const ToastShowMs = 10;
 
 describe("EmulationLoop", () => {
     let deps;
     let vsyncs;
+    let notices;
 
     beforeEach(() => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
         // Move off zero: the loop uses last === 0 to mean "first tick".
         vi.advanceTimersByTime(1000);
         vsyncs = fakeAnimationFrames();
-        domFromIndexHtml("leds");
+        notices = [];
         deps = {
             processor: {
                 execute: vi.fn(() => true),
@@ -48,13 +47,12 @@ describe("EmulationLoop", () => {
             cpuSpeed: ClocksPerSecond,
             fastTape: false,
             audioStatsNode: null,
+            onNotice: ({ message }) => notices.push(message),
         };
     });
 
-    // The loop's ticks rearm themselves, so teardownDom cannot run the timers out. A toast
-    // still has to finish showing, on Bootstrap's own timer, before it can be disposed.
+    // The loop's ticks rearm themselves, so teardownDom cannot run the timers out.
     afterEach(async () => {
-        vi.advanceTimersByTime(ToastShowMs);
         vi.clearAllTimers();
         await teardownDom();
     });
@@ -62,7 +60,6 @@ describe("EmulationLoop", () => {
     const make = () => new EmulationLoop(deps);
     const lockstepStub = () => ({ execute: vi.fn(() => true) });
     const cyclesExecuted = () => deps.processor.execute.mock.calls.map(([cycles]) => cycles);
-    const speedIconsShown = () => ["speed-normal", "speed-turbo"].filter((id) => !document.getElementById(id).hidden);
 
     const started = () => {
         const loop = make();
@@ -108,6 +105,35 @@ describe("EmulationLoop", () => {
 
     const vsync = (time) => vsyncs.run(time);
 
+    it("averages its speed over at least ten emulated seconds, starting afresh only when taken past them", () => {
+        const TurboTickCycles = ClocksPerSecond / 50;
+        const TicksInTenSeconds = (10 * ClocksPerSecond) / TurboTickCycles;
+        let now = performance.now();
+        let executeMs;
+        vi.spyOn(performance, "now").mockImplementation(() => now);
+        deps.processor.execute.mockImplementation(() => {
+            now += executeMs;
+            return true;
+        });
+        const loop = started();
+        loop.toggleFastAsPossible();
+        expect(loop.takeVirtualMhz()).toBeNull();
+        const EarlyTicks = 10;
+        const run = (ticks, ms) => {
+            executeMs = ms;
+            for (let i = 0; i < ticks; i++) loop.tick();
+        };
+        run(EarlyTicks, 5);
+        expect(loop.takeVirtualMhz()).toBeCloseTo(TurboTickCycles / 5 / 1000);
+        run(TicksInTenSeconds, 10);
+        const totalMs = EarlyTicks * 5 + TicksInTenSeconds * 10;
+        expect(loop.takeVirtualMhz()).toBeCloseTo(
+            ((EarlyTicks + TicksInTenSeconds) * TurboTickCycles) / totalMs / 1000,
+        );
+        run(1, 5);
+        expect(loop.takeVirtualMhz()).toBeCloseTo(TurboTickCycles / 5 / 1000);
+    });
+
     describe("on a vsync", () => {
         it("runs the machine up to the vsync and presents in the same callback", () => {
             started();
@@ -122,12 +148,12 @@ describe("EmulationLoop", () => {
 
         it("times the run from when the callback ran, not from the vsync", () => {
             const loop = started();
-            const update = vi.spyOn(loop.virtualSpeedUpdater, "update");
+            const update = vi.spyOn(loop.virtualSpeed, "add");
             vi.advanceTimersByTime(TickMs);
             const vsyncTime = performance.now() + 5;
             vi.advanceTimersByTime(7);
             vsync(vsyncTime);
-            expect(update).toHaveBeenLastCalledWith((5 * ClocksPerSecond) / 1000, 0, false);
+            expect(update).toHaveBeenLastCalledWith((5 * ClocksPerSecond) / 1000, 0);
         });
 
         it("presents but emulates nothing for a vsync a timer tick has already passed", () => {
@@ -175,7 +201,7 @@ describe("EmulationLoop", () => {
         ["going as fast as possible", { turbo: true }, true],
         ["fast tape with the cassette motor running", { fastTape: true, motorOn: true }, true],
         ["the cassette motor running without fast tape", { motorOn: true }, false],
-    ])("runs speedy, a fiftieth of a second per tick and showing turbo, only when told: %s", (_, setup, speedy) => {
+    ])("runs speedy, a fiftieth of a second per tick, only when told: %s", (_, setup, speedy) => {
         deps.fastTape = !!setup.fastTape;
         const loop = started();
         if (setup.turbo) loop.toggleFastAsPossible();
@@ -183,7 +209,6 @@ describe("EmulationLoop", () => {
         vi.advanceTimersByTime(TickMs);
         expect(cyclesExecuted().at(-1)).toBe(speedy ? ClocksPerSecond / 50 : (TickMs * ClocksPerSecond) / 1000);
         expect(deps.display.setSpeedy).toHaveBeenLastCalledWith(speedy);
-        expect(speedIconsShown()).toEqual([speedy ? "speed-turbo" : "speed-normal"]);
         expect(loop.isRunning()).toBe(true);
     });
 
@@ -192,7 +217,7 @@ describe("EmulationLoop", () => {
         vi.resetModules();
         const { EmulationLoop: MacEmulationLoop } = await import("../../src/web/emulation-loop.js");
         new MacEmulationLoop(deps).toggleFastAsPossible();
-        expect(toasts()).toEqual([expect.stringContaining("Turbo is on. ⌥T turns it off.")]);
+        expect(notices).toEqual([expect.stringContaining("Turbo is on. ⌥T turns it off.")]);
     });
 
     it("says whether turbo is now on or off each time it is toggled, and notes each toggle", () => {
@@ -200,7 +225,7 @@ describe("EmulationLoop", () => {
         const loop = make();
         loop.toggleFastAsPossible();
         loop.toggleFastAsPossible();
-        expect(toasts()).toEqual([
+        expect(notices).toEqual([
             expect.stringContaining("Turbo is on. Alt-T turns it off."),
             expect.stringContaining("Turbo is off. Alt-T turns it on."),
         ]);
@@ -208,20 +233,6 @@ describe("EmulationLoop", () => {
             { feature: "turbo", action: "enter" },
             { feature: "turbo", action: "leave" },
         ]);
-    });
-
-    describe("the speed readout", () => {
-        it("shows normal speed, turbo while the machine runs speedy, and normal again after", () => {
-            const loop = started();
-            vi.advanceTimersByTime(TickMs);
-            expect(speedIconsShown()).toEqual(["speed-normal"]);
-            loop.toggleFastAsPossible();
-            vi.advanceTimersByTime(TickMs);
-            expect(speedIconsShown()).toEqual(["speed-turbo"]);
-            loop.toggleFastAsPossible();
-            vi.advanceTimersByTime(TickMs);
-            expect(speedIconsShown()).toEqual(["speed-normal"]);
-        });
     });
 
     it("stops into the debugger when the processor stops itself", () => {
@@ -592,19 +603,18 @@ describe("EmulationLoop", () => {
             expect(deps.gamepad.update).not.toHaveBeenCalled();
         });
 
-        it("never goes speedy, even with turbo on from before the session, which it shows again once it ends", () => {
+        it("never goes speedy, even with turbo on from before the session, which applies again once it ends", () => {
             const loop = started();
             loop.toggleFastAsPossible();
             vi.advanceTimersByTime(TickMs);
-            expect(speedIconsShown()).toEqual(["speed-turbo"]);
+            expect(deps.display.setSpeedy).toHaveBeenLastCalledWith(true);
             loop.setLockstep(lockstep);
             vi.advanceTimersByTime(TickMs);
             expect(lockstepCycles().reduce((sum, cycles) => sum + cycles)).toBe((TickMs * ClocksPerSecond) / 1000);
             expect(deps.display.setSpeedy).toHaveBeenLastCalledWith(false);
-            expect(speedIconsShown()).toEqual(["speed-normal"]);
             loop.setLockstep(null);
             vi.advanceTimersByTime(TickMs);
-            expect(speedIconsShown()).toEqual(["speed-turbo"]);
+            expect(deps.display.setSpeedy).toHaveBeenLastCalledWith(true);
         });
 
         it("refuses turbo, saying why, rather than arming it for after the session", () => {
@@ -614,7 +624,7 @@ describe("EmulationLoop", () => {
             loop.toggleFastAsPossible();
             loop.setLockstep(null);
             expect(loop.isSpeedy()).toBe(false);
-            expect(toasts()).toEqual([expect.stringContaining("not available in a shared session")]);
+            expect(notices).toEqual([expect.stringContaining("not available in a shared session")]);
             expect(sent("feature_used")).toEqual([]);
         });
 

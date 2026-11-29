@@ -4,8 +4,7 @@ import { Cmos, localStoragePersistence } from "../cmos.js";
 import { Econet } from "../econet.js";
 import { LoadSD } from "../mmc.js";
 import { tubeModelFor } from "../models.js";
-import { toast } from "./toast.js";
-import { errorText, reportLoadFailure, showNotice } from "./reporting.js";
+import { errorText } from "./reporting.js";
 import { loadData } from "../loader.js";
 
 /**
@@ -50,7 +49,10 @@ export function buildEmulationConfig({
     });
 }
 
-/** The emulated machine itself: the processor with everything bolted to it, and its start-up. */
+/**
+ * The emulated machine itself: the processor with everything bolted to it, and its start-up. What it has to say goes
+ * to `onNotice`, and an image that fails to load to `onLoadFailure(description, error)`.
+ */
 export class Machine {
     constructor({
         model,
@@ -70,27 +72,25 @@ export class Machine {
         audioHandler,
         dbgr,
         gamepad,
+        onNotice,
+        onLoadFailure,
         build = (cpuModel, options) => new cpuModel.Cpu(cpuModel, options),
     }) {
         this.model = model;
         this.audioHandler = audioHandler;
         this.speechOutput = speechOutput;
-
-        this.econet = null;
-        if (settings.hasEconet) {
-            this.econet = new Econet(stationId, model.cyclesPerSecond);
-        } else {
-            document.getElementById("fsmenuitem").style.display = "none";
-        }
+        this.onLoadFailure = onLoadFailure;
+        this.econet = settings.hasEconet ? new Econet(stationId, model.cyclesPerSecond) : null;
 
         this.cmos = new Cmos(
             localStoragePersistence(
                 () => window.localStorage,
                 (error) =>
-                    toast(
-                        `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
-                        { title: "Settings", quietKey: "quietCmosSave" },
-                    ),
+                    onNotice({
+                        message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
+                        title: "Settings",
+                        quietKey: "quietCmosSave",
+                    }),
             ),
             model.cmosOverride,
             this.econet,
@@ -124,8 +124,9 @@ export class Machine {
         printer.attach(this.processor);
         // The same pad presses the Atom's keys too.
         if (model.isAtom) this.processor.atommc.attachGamepad(gamepad);
-        this.processor.teletextAdaptor?.addEventListener("notice", showNotice);
-        this.processor.acia.addEventListener("notice", showNotice);
+        const passOn = (event) => onNotice(event.detail);
+        this.processor.teletextAdaptor?.addEventListener("notice", passOn);
+        this.processor.acia.addEventListener("notice", passOn);
     }
 
     /**
@@ -162,7 +163,7 @@ export class Machine {
         embedBasic,
         basicNeedsRun,
     }) {
-        const { processor } = this;
+        const { processor, onLoadFailure } = this;
         await Promise.all([this.audioHandler.initialise(), processor.initialise()]);
 
         // Wire up the composite RS-423 handler now that the touchscreen exists.
@@ -176,7 +177,7 @@ export class Machine {
                 try {
                     await load();
                 } catch (error) {
-                    reportLoadFailure(description, error);
+                    onLoadFailure(description, error);
                 }
             })();
             imageLoads.push(loading);

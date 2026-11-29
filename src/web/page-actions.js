@@ -47,6 +47,7 @@ export class PageActions {
             event.preventDefault();
             this.softReset();
         });
+        if (!processor.econet) document.getElementById("fsmenuitem").style.display = "none";
         document.getElementById("download-filestore-link").addEventListener("click", () => this.downloadFilestore());
 
         if (Object.hasOwn(parsedQuery, "about")) modals.show("info");

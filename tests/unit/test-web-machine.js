@@ -7,7 +7,7 @@ import { findModel } from "../../src/models.js";
 import { Printer } from "../../src/printer.js";
 import { ReplayHistory } from "../../src/replay.js";
 import { previewFrame } from "../../src/web/rewind-thumbnail.js";
-import { IntCa1, PcrCa2High, PcrCa2Low, ViaRegister, domFromIndexHtml, loadBytes, teardownDom } from "./helpers.js";
+import { IntCa1, PcrCa2High, PcrCa2Low, ViaRegister, loadBytes, teardownDom } from "./helpers.js";
 import { singleStep } from "../helpers/single-step.js";
 
 const settings = (overrides = {}) => ({
@@ -78,7 +78,6 @@ describe("Machine", () => {
     let fakeProcessor;
 
     beforeEach(() => {
-        domFromIndexHtml("fsmenuitem");
         fakeProcessor = {
             uservia: {},
             acia: { addEventListener: vi.fn(), setRs423Handler: vi.fn() },
@@ -101,6 +100,8 @@ describe("Machine", () => {
             video: {},
             audioHandler: { soundChip: {}, ddNoise: {}, relayNoise: {}, initialise: vi.fn().mockResolvedValue() },
             dbgr: {},
+            onNotice: vi.fn(),
+            onLoadFailure: vi.fn(),
             build: vi.fn(() => fakeProcessor),
         };
     });
@@ -129,17 +130,25 @@ describe("Machine", () => {
         expect(fakeProcessor.atommc.attachGamepad).toHaveBeenCalledWith(deps.gamepad);
     });
 
-    it("hides the filestore menu on a machine without Econet", () => {
-        const machine = make();
-        expect(machine.econet).toBeNull();
-        expect(document.getElementById("fsmenuitem").style.display).toBe("none");
+    it("fits an Econet only when asked", () => {
+        expect(make().econet).toBeNull();
+        deps.settings = settings({ hasEconet: true });
+        expect(make().econet).toBeTruthy();
     });
 
-    it("fits an Econet when asked, sharing it with the CMOS", () => {
-        deps.settings = settings({ hasEconet: true });
-        const machine = make();
-        expect(machine.econet).toBeTruthy();
-        expect(document.getElementById("fsmenuitem").style.display).toBe("");
+    it("passes on the ACIA's and teletext adaptor's notices, after its own when *CONFIGURE settings cannot be kept", () => {
+        vi.spyOn(window, "localStorage", "get").mockReturnValue(Object.freeze({}));
+        fakeProcessor.acia = Object.assign(new EventTarget(), { setRs423Handler: vi.fn() });
+        fakeProcessor.teletextAdaptor = new EventTarget();
+        make();
+        const notice = (message) => new CustomEvent("notice", { detail: { message, title: "Serial" } });
+        fakeProcessor.acia.dispatchEvent(notice("From the ACIA"));
+        fakeProcessor.teletextAdaptor.dispatchEvent(notice("From the teletext adaptor"));
+        expect(deps.onNotice.mock.calls.map(([{ message }]) => message)).toEqual([
+            expect.stringContaining("*CONFIGURE will not be kept"),
+            "From the ACIA",
+            "From the teletext adaptor",
+        ]);
     });
 
     describe("start", () => {
@@ -211,6 +220,15 @@ describe("Machine", () => {
             const started = startDeps();
             started.media.slots.load.mockResolvedValue("failed");
             await expect(machine.start({ ...started, discImage: "gone.ssd", tape: "t.uef" })).resolves.toBeDefined();
+        });
+
+        it("reports an image that fails to load", async () => {
+            const machine = make();
+            const started = startDeps();
+            const error = new Error("404");
+            started.media.slots.load.mockRejectedValue(error);
+            await machine.start({ ...started, discImage: "gone.ssd" });
+            expect(deps.onLoadFailure).toHaveBeenCalledWith("disc gone.ssd", error);
         });
 
         it("only loads an MMC image on an Atom", async () => {

@@ -169,12 +169,36 @@ describe("Layout", () => {
         });
 
         it("takes two more looks shortly after load, when the page has settled", () => {
+            const monitorWidth = () => document.getElementById("cub-monitor").style.width;
             make();
-            expect(display.filterClass.getDisplayConfig).not.toHaveBeenCalled();
+            expect(monitorWidth()).toBe("");
             vi.advanceTimersByTime(1);
-            expect(display.filterClass.getDisplayConfig).toHaveBeenCalledTimes(1);
-            vi.advanceTimersByTime(499);
-            expect(display.filterClass.getDisplayConfig).toHaveBeenCalledTimes(2);
+            expect(monitorWidth()).toBe("1024px");
+            vi.spyOn(window, "innerWidth", "get").mockReturnValue(412);
+            vi.advanceTimersByTime(498);
+            expect(monitorWidth()).toBe("1024px");
+            vi.advanceTimersByTime(1);
+            expect(monitorWidth()).toBe("412px");
+        });
+    });
+
+    describe("the monitor picture", () => {
+        const filterShowing = (image) => ({
+            getDisplayConfig: () => ({ ...Config, image, imageAlt: `A monitor for ${image}` }),
+        });
+        const picture = () => document.getElementById("cub-monitor-pic");
+
+        it("follows the filter in use, from the start and after a change of mode", () => {
+            display.filterClass = filterShowing("images/tv.png");
+            const layout = make();
+            expect([picture().getAttribute("src"), picture().alt, picture().width]).toEqual([
+                "images/tv.png",
+                "A monitor for images/tv.png",
+                Config.imageWidth,
+            ]);
+            display.filterClass = filterShowing("images/cub.png");
+            layout.resize();
+            expect(picture().getAttribute("src")).toBe("images/cub.png");
         });
     });
 

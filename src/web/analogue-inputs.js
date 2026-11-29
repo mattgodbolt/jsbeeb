@@ -3,7 +3,6 @@ import { MicrophoneInput } from "./microphone-input.js";
 import { MouseJoystickSource } from "../mouse-joystick-source.js";
 import { AmxMouseInput } from "./amx-mouse-input.js";
 import { calculateMouseCoordinates } from "../mouse-coordinates.js";
-import { toast } from "./toast.js";
 
 const AdcChannelCount = 4;
 
@@ -17,6 +16,7 @@ export class AnalogueInputs {
      * @param {object} options
      * @param {object} options.processor - the machine whose ADC and touchscreen the inputs feed
      * @param {HTMLCanvasElement} options.screenCanvas - the screen, which mouse positions are measured across
+     * @param {HTMLElement} options.monitor - the element whose mouse events reach the machine, the screen or around it
      * @param {() => Gamepad[]} options.getGamepads
      * @param {import("./settings.js").Settings} options.settings
      * @param {object} options.audioHandler - woken by any mouse event on the monitor
@@ -24,24 +24,38 @@ export class AnalogueInputs {
      *     at 0 to 1 across and down it, before the machine; true when it took the click
      * @param {(event: MouseEvent, x: number, y: number) => boolean} options.takeScreenMenu - offered each right click
      *     on the screen, as `takeScreenClick` is, before the browser's own menu; true when it took the click
+     * @param {(notice: { message: string, title: string }) => void} options.onNotice
+     * @param {(status: string) => void} options.onMicrophoneStatus - told how asking for the microphone went
      */
-    constructor({ processor, screenCanvas, getGamepads, settings, audioHandler, takeScreenClick, takeScreenMenu }) {
+    constructor({
+        processor,
+        screenCanvas,
+        monitor,
+        getGamepads,
+        settings,
+        audioHandler,
+        takeScreenClick,
+        takeScreenMenu,
+        onNotice,
+        onMicrophoneStatus,
+    }) {
         this.processor = processor;
         this.settings = settings;
+        this.onNotice = onNotice;
+        this.onMicrophoneStatus = onMicrophoneStatus;
 
         this.gamepadSource = new GamepadSource(getGamepads);
         // Create MicrophoneInput but don't enable by default
         this.microphoneInput = new MicrophoneInput();
         this.microphoneInput.setErrorCallback((message) => {
-            toast(`${message} The microphone channel has been turned off.`, { title: "Microphone" });
+            onNotice({ message: `${message} The microphone channel has been turned off.`, title: "Microphone" });
         });
 
         // Create MouseJoystickSource but don't enable by default
         this.mouseJoystickSource = new MouseJoystickSource(screenCanvas);
 
-        const cubMonitor = document.getElementById("cub-monitor");
         const amxMouseInput =
-            processor.amxMouse && new AmxMouseInput({ mouse: processor.amxMouse, target: cubMonitor, screenCanvas });
+            processor.amxMouse && new AmxMouseInput({ mouse: processor.amxMouse, target: monitor, screenCanvas });
         const screenPoint = (evt) => calculateMouseCoordinates(evt, screenCanvas.getBoundingClientRect());
         const onCubMouseEvent = (evt) => {
             audioHandler.tryResume();
@@ -70,9 +84,9 @@ export class AnalogueInputs {
             }
         };
         for (const eventType of ["mousemove", "mousedown", "mouseup"]) {
-            cubMonitor.addEventListener(eventType, onCubMouseEvent);
+            monitor.addEventListener(eventType, onCubMouseEvent);
         }
-        cubMonitor.addEventListener("contextmenu", (evt) => {
+        monitor.addEventListener("contextmenu", (evt) => {
             const { x, y } = screenPoint(evt);
             if (takeScreenMenu(evt, x, y)) evt.preventDefault();
         });
@@ -91,11 +105,12 @@ export class AnalogueInputs {
         this.mouseJoystickSource.setVia(mouseJoystickEnabled ? processor.sysvia : null);
 
         if (microphoneChannel !== undefined && !microphoneChannelExists) {
-            toast(
-                `There is no analogue channel ${microphoneChannel}; channels are 0 to 3. ` +
+            this.onNotice({
+                message:
+                    `There is no analogue channel ${microphoneChannel}; channels are 0 to 3. ` +
                     `The microphone channel has been turned off.`,
-                { title: "Microphone" },
-            );
+                title: "Microphone",
+            });
             this.clearMicrophoneChannel();
         }
     }
@@ -121,8 +136,7 @@ export class AnalogueInputs {
     async setupMicrophone() {
         // The channel can have been turned off between the request and now.
         if (this.settings.microphoneChannel === undefined) return;
-        const micPermissionStatus = document.getElementById("micPermissionStatus");
-        micPermissionStatus.textContent = "Requesting microphone access...";
+        this.onMicrophoneStatus("Requesting microphone access...");
 
         // Try to initialise the microphone
         const { disposeCount } = this.microphoneInput;
@@ -131,7 +145,7 @@ export class AnalogueInputs {
         if (this.microphoneInput.disposeCount !== disposeCount) return;
         if (success) {
             // Note: Channel assignment is handled by updateAdcSources()
-            micPermissionStatus.textContent = "Microphone connected successfully";
+            this.onMicrophoneStatus("Microphone connected successfully");
             await this.ensureMicrophoneRunning();
 
             // Try starting audio context from user gesture
@@ -140,7 +154,7 @@ export class AnalogueInputs {
             };
             document.addEventListener("click", tryAgain);
         } else {
-            micPermissionStatus.textContent = `Error: ${this.microphoneInput.getErrorMessage() || "Unknown error"}`;
+            this.onMicrophoneStatus(`Error: ${this.microphoneInput.getErrorMessage() || "Unknown error"}`);
             this.clearMicrophoneChannel();
         }
     }

@@ -2,6 +2,8 @@ import { toast } from "./toast.js";
 import { noteFeature } from "./analytics.js";
 import { shortcutLabel } from "./shortcuts.js";
 
+const VirtualMhzUpdateMs = 3333;
+
 class Light {
     constructor(name) {
         this.dom = document.getElementById(name);
@@ -17,7 +19,7 @@ class Light {
 
 /**
  * The furniture around the screen: the keyboard, drive and cassette lights,
- * and the pop-up window the printer prints into.
+ * the speed readout, and the pop-up window the printer prints into.
  */
 export class FrontPanel {
     constructor({ processor, model, printer, loop }) {
@@ -26,7 +28,10 @@ export class FrontPanel {
         this.printer = printer;
         this.printerWindow = null;
         this.printerTextArea = null;
-        loop.addEventListener("tick", () => this.syncLights());
+        loop.addEventListener("tick", () => {
+            this.syncLights();
+            this.syncSpeed();
+        });
         printer.addEventListener("output", (event) => this.printChar(event.detail));
         printer.addEventListener("first-output", () =>
             toast(`Printer output is being kept. Press ${shortcutLabel("Alt-B")} to open the printer window.`, {
@@ -42,6 +47,13 @@ export class FrontPanel {
         this.drive1 = new Light("drive1");
         this.network = new Light("networklight");
 
+        this.loop = loop;
+        this.speedNormal = document.getElementById("speed-normal");
+        this.speedTurbo = document.getElementById("speed-turbo");
+        this.virtualMhz = document.querySelector("#leds .virtualMHz");
+        this.speedy = false;
+        this.virtualMhzShownAt = performance.now();
+
         this.updateLedVisibility();
     }
 
@@ -51,6 +63,22 @@ export class FrontPanel {
         }
         for (const el of document.querySelectorAll(".drives-only")) {
             el.style.display = this.model.hasDiscDrives ? "" : "none";
+        }
+    }
+
+    syncSpeed() {
+        const { loop } = this;
+        const speedy = loop.isSpeedy();
+        if (speedy !== this.speedy) {
+            this.speedy = speedy;
+            this.speedNormal.hidden = speedy;
+            this.speedTurbo.hidden = !speedy;
+        }
+        const now = performance.now();
+        if (now - this.virtualMhzShownAt >= VirtualMhzUpdateMs) {
+            this.virtualMhzShownAt = now;
+            const mhz = loop.takeVirtualMhz();
+            if (mhz !== null) this.virtualMhz.textContent = mhz.toFixed(1);
         }
     }
 

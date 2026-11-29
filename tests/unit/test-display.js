@@ -6,7 +6,7 @@ import { FakeAtomVideo, FakeVideo } from "../../src/video.js";
 import { PassthroughFilter } from "../../src/video-filters/passthrough-filter.js";
 import { LineGridRows } from "../../src/video-filters/pixel-grid.js";
 import { MasterChromaThreshold, ModelBChromaThreshold } from "../../src/video-filters/pal-composite.js";
-import { domFromIndexHtml, fakeAnimationFrames, teardownDom, toasts } from "./helpers.js";
+import { fakeAnimationFrames, teardownDom } from "./helpers.js";
 
 const FbWidth = 1024;
 
@@ -23,20 +23,23 @@ const fakeCanvasFor = (element, filterClass, overrides = {}) => ({
 describe("Display", () => {
     let animationFrames;
     let fakeCanvas;
+    let screenCanvas;
+    let notices;
 
     beforeEach(() => {
-        domFromIndexHtml("cub-monitor");
         animationFrames = fakeAnimationFrames();
+        screenCanvas = document.createElement("canvas");
+        notices = [];
     });
 
     afterEach(teardownDom);
 
     const make = (options = {}) => {
-        const screenCanvas = document.getElementById("screen");
         const display = new Display({
             screenCanvas,
             model: { isMaster: false, isAtom: false },
             mode: "rgb",
+            onNotice: ({ message }) => notices.push(message),
             makeCanvas: (canvasEl, filterClass) =>
                 (fakeCanvas = fakeCanvasFor(canvasEl, filterClass, {
                     setFilter: vi.fn((newFilterClass) => (fakeCanvas.filterClass = newFilterClass)),
@@ -65,14 +68,8 @@ describe("Display", () => {
     it("sizes the canvas element for the mode before the context exists", () => {
         const display = make();
         const config = display.filterClass.getDisplayConfig();
-        expect(document.getElementById("screen").width).toBe(config.canvasWidth);
-        expect(document.getElementById("screen").height).toBe(config.canvasHeight);
-    });
-
-    it("dresses the monitor for the filter in use", () => {
-        const display = make();
-        const config = display.filterClass.getDisplayConfig();
-        expect(document.getElementById("cub-monitor-pic").src).toContain(config.image);
+        expect(screenCanvas.width).toBe(config.canvasWidth);
+        expect(screenCanvas.height).toBe(config.canvasHeight);
     });
 
     it("coalesces paints into one present per animation frame", () => {
@@ -331,7 +328,7 @@ describe("Display", () => {
                     { fallbackReason: "no WebGL" },
                 )),
         });
-        expect(toasts()).toEqual([expect.stringContaining("no WebGL")]);
+        expect(notices).toEqual([expect.stringContaining("no WebGL")]);
     });
 
     describe("VideoNuLA colours in the TV view", () => {

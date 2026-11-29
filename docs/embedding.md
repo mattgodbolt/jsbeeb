@@ -75,9 +75,9 @@ await beeb.keyboard.type("RUN\r");
 - [ ] Contract test: real link shapes boot to a known screen, an HTTP check that `bbc.godbolt.org` still redirects,
       every documented snapshot version restores
 - [ ] Groundwork, each leaving the full site unchanged:
-  - [ ] Web modules reach no page element but the canvas (#1944)
-  - [ ] Built-in assets from one settable base (#1945)
-  - [ ] Keyboard listens on a given element (#1946)
+  - [x] Web modules reach no page element but the canvas (#1944)
+  - [x] Built-in assets from one settable base (#1945)
+  - [x] Keyboard listens on a given element (#1946)
   - [ ] Analytics, URL and storage left to the site (#1947)
   - [ ] One function builds the running machine, with `dispose()` (#1948)
 - [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, nothing Node-only in the browser path,

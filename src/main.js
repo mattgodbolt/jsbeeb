@@ -13,6 +13,8 @@ import { attachBrowserVdfs, attachVdfsMenu } from "./web/vdfs-ui.js";
 import { ServedMessage } from "./web/vdfs-notice.js";
 import { attachDesktopVdfs, desktopVdfsStore, initialise as electron, isDesktopApp } from "./app/electron.js";
 import { AudioHandler } from "./web/audio-handler.js";
+import { AudioWarning } from "./web/audio-warning.js";
+import { notify, reportLoadFailure } from "./web/reporting.js";
 import { installIcons } from "./web/icons.js";
 import { QuickSettings } from "./web/quick-settings.js";
 import { toast } from "./web/toast.js";
@@ -199,6 +201,7 @@ const display = new Display({
     hasVideoNula,
     onMissingVideoNula: answerMissingVideoNula({ inSession: () => !!loop.lockstep, settings }),
     onNulaOverComposite: answerNulaOverComposite({ switchToRgb: () => settings.set({ displayMode: "rgb" }) }),
+    onNotice: notify,
     frameSkip: parsedQuery.frameSkip ?? 0,
 });
 const { screenCanvas, video } = display;
@@ -206,8 +209,10 @@ const { screenCanvas, video } = display;
 const audioStatsEl = document.getElementById("audio-stats");
 if (audioStatsEl) audioStatsEl.hidden = !parsedQuery.audioDebug;
 const audioStatsNode = parsedQuery.audioDebug ? audioStatsEl : null;
+const audioWarning = new AudioWarning(document.getElementById("audio-warning"), () => audioHandler.tryResume());
 const audioHandler = new AudioHandler({
-    warningNode: document.getElementById("audio-warning"),
+    onAudioState: (state, reason) => audioWarning.show(state, reason),
+    onNotice: notify,
     statsNode: audioStatsNode,
     audioOutput,
     audioFilterFreq: parsedQuery.audiofilterfreq,
@@ -250,6 +255,8 @@ const machine = new Machine({
     audioHandler,
     dbgr,
     gamepad,
+    onNotice: notify,
+    onLoadFailure: reportLoadFailure,
 });
 const processor = machine.processor;
 midiOutput.setInterfaceEnabled(processor.hasMidiInterface);
@@ -279,6 +286,7 @@ const loop = new EmulationLoop({
     cpuSpeed,
     fastTape: !!parsedQuery.fasttape,
     audioStatsNode,
+    onNotice: notify,
 });
 loop.addEventListener("tick", () =>
     midiOutput.beginBatch(processor.scheduler.epoch, performance.now(), cpuSpeed, loop.isSpeedy()),
@@ -358,11 +366,16 @@ const snapshots = new SnapshotUI({
 const inputs = new AnalogueInputs({
     processor,
     screenCanvas,
+    monitor: document.getElementById("cub-monitor"),
     getGamepads: machine.spec.getGamepads,
     settings,
     audioHandler,
     takeScreenClick: (x, y) => dbgr.showScreenByteAt(x, y),
     takeScreenMenu: (e, x, y) => dbgr.offerScreenByteAt(e, x, y),
+    onNotice: notify,
+    onMicrophoneStatus: (status) => {
+        document.getElementById("micPermissionStatus").textContent = status;
+    },
 });
 if (settings.microphoneChannel !== undefined) {
     // We need to use setTimeout to make sure this runs after the page has loaded
@@ -451,7 +464,7 @@ settings.on("speakerAmount", (amount) => audioHandler.setSpeakerAmount(amount));
 settings.on("displayMode", (mode) => {
     display.setMode(mode);
     config.setPersistenceInUse(display.persistenceSetting());
-    // The monitor picture may have changed shape.
+    // The monitor picture follows the new filter, and may have changed shape.
     layout.resize();
 });
 config.setPersistenceInUse(display.persistenceSetting());

@@ -6,16 +6,19 @@ import { Adc } from "../../src/adc.js";
 import { AmxButtons } from "../../src/amx-mouse.js";
 import { Scheduler } from "../../src/scheduler.js";
 import { Settings } from "../../src/web/settings.js";
-import { domFromIndexHtml, fakeUrlState, teardownDom, toasts } from "./helpers.js";
+import { domFromIndexHtml, fakeUrlState, teardownDom } from "./helpers.js";
 
 describe("AnalogueInputs", () => {
     let deps;
     let channels;
+    let notices;
+    let statuses;
 
     beforeEach(() => {
         vi.useFakeTimers();
         domFromIndexHtml("cub-monitor");
-        document.body.append(Object.assign(document.createElement("div"), { id: "micPermissionStatus" }));
+        notices = [];
+        statuses = [];
         const adconverter = new Adc({}, new Scheduler());
         channels = adconverter.channelSources;
         deps = {
@@ -25,11 +28,14 @@ describe("AnalogueInputs", () => {
                 touchScreen: { onMouse: vi.fn() },
             },
             screenCanvas: document.getElementById("screen"),
+            monitor: document.getElementById("cub-monitor"),
             getGamepads: () => [],
             settings: new Settings({ urlState: fakeUrlState() }),
             audioHandler: { tryResume: vi.fn() },
             takeScreenClick: () => false,
             takeScreenMenu: () => false,
+            onNotice: ({ message }) => notices.push(message),
+            onMicrophoneStatus: (status) => statuses.push(status),
         };
         vi.spyOn(deps.settings.urlState, "updateUrl");
     });
@@ -88,7 +94,7 @@ describe("AnalogueInputs", () => {
             const inputs = make();
             inputs.updateAdcSources(false, 5);
             for (let ch = 0; ch < 4; ch++) expect(channels[ch]).toBe(inputs.gamepadSource);
-            expect(toasts()).toEqual([expect.stringContaining("no analogue channel 5")]);
+            expect(notices).toEqual([expect.stringContaining("no analogue channel 5")]);
             expect(deps.settings.microphoneChannel).toBeUndefined();
             expect(deps.settings.urlState.params.microphoneChannel).toBeUndefined();
             expect(deps.settings.urlState.updateUrl).toHaveBeenCalled();
@@ -341,7 +347,7 @@ describe("AnalogueInputs", () => {
             const grants = [];
             const denials = [];
             const stops = [];
-            const status = () => document.getElementById("micPermissionStatus").textContent;
+            const status = () => statuses.at(-1);
 
             beforeEach(() => {
                 grants.length = denials.length = stops.length = 0;
@@ -373,7 +379,7 @@ describe("AnalogueInputs", () => {
                 await setup;
 
                 expect(stops[0]).toHaveBeenCalledTimes(stopCount);
-                expect(toasts()).toEqual([]);
+                expect(notices).toEqual([]);
                 expect(status()).not.toMatch(/Error/);
             });
 
@@ -390,7 +396,7 @@ describe("AnalogueInputs", () => {
                 expect(stops[1]).not.toHaveBeenCalled();
                 expect(deps.settings.microphoneChannel).toBe(3);
                 expect(status()).toBe("Microphone connected successfully");
-                expect(toasts()).toEqual([]);
+                expect(notices).toEqual([]);
             });
         });
     });
@@ -405,6 +411,19 @@ describe("AnalogueInputs", () => {
     });
 
     describe("a microphone that cannot start", () => {
+        it("says why, in a notice and in its status, where the browser has no Web Audio", async () => {
+            vi.spyOn(console, "error").mockImplementation(() => {});
+            vi.spyOn(console, "log").mockImplementation(() => {});
+            vi.stubGlobal("AudioContext", undefined);
+            vi.stubGlobal("webkitAudioContext", undefined);
+            deps.settings.microphoneChannel = 2;
+            await make().setupMicrophone();
+            expect(notices).toEqual([
+                expect.stringMatching(/^WebAudio is not available.*The microphone channel has been turned off\.$/),
+            ]);
+            expect(statuses.at(-1)).toMatch(/^Error: WebAudio is not available/);
+        });
+
         it("reports, clears the setting and takes it out of the URL", async () => {
             deps.settings.microphoneChannel = 2;
             deps.settings.urlState.params.microphoneChannel = 2;
@@ -412,7 +431,7 @@ describe("AnalogueInputs", () => {
             vi.spyOn(inputs.microphoneInput, "initialise").mockResolvedValue(false);
             vi.spyOn(inputs.microphoneInput, "getErrorMessage").mockReturnValue("denied");
             await inputs.setupMicrophone();
-            expect(document.getElementById("micPermissionStatus").textContent).toBe("Error: denied");
+            expect(statuses.at(-1)).toBe("Error: denied");
             expect(deps.settings.microphoneChannel).toBeUndefined();
             expect(deps.settings.urlState.params.microphoneChannel).toBeUndefined();
             expect(deps.settings.urlState.updateUrl).toHaveBeenCalled();
