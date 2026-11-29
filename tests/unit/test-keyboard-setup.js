@@ -70,11 +70,16 @@ describe("KeyboardSetup", () => {
         });
     });
 
-    afterEach(teardownDom);
+    afterEach(() => {
+        setup.dispose();
+        teardownDom();
+    });
 
     it("hears keys and pastes only on its target, and none once disposed", () => {
         setup.dispose();
         const machine = document.body.appendChild(document.createElement("div"));
+        const inside = machine.appendChild(document.createElement("button"));
+        const outside = document.body.appendChild(document.createElement("button"));
         const onMachine = new KeyboardSetup({
             actions,
             accessibilitySwitches,
@@ -84,18 +89,32 @@ describe("KeyboardSetup", () => {
             keys,
             target: machine,
         });
-        const typeAndPaste = (on) => {
-            on.dispatchEvent(keyEvent("keydown", keyCodes.A));
-            on.dispatchEvent(pasteEvent("*CAT"));
+        const bubbling = (type, init) => new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
+        const heard = () => ({
+            down: processor.sysvia.keyDown.mock.calls.length,
+            up: processor.sysvia.keyUp.mock.calls.length,
+            go: loop.go.mock.calls.length,
+            paste: actions.paste.mock.calls.length,
+        });
+        const useEverything = (from) => {
+            loop.mode = RunMode.running;
+            from.dispatchEvent(bubbling("keydown", { code: keyCodes.A }));
+            from.dispatchEvent(pasteEvent("*CAT"));
+            loop.mode = RunMode.paused;
+            from.dispatchEvent(bubbling("keypress", { key: "g" }));
         };
 
-        typeAndPaste(document);
-        typeAndPaste(machine);
-        onMachine.dispose();
-        typeAndPaste(machine);
+        useEverything(outside);
+        expect(heard()).toEqual({ down: 0, up: 0, go: 0, paste: 0 });
+        useEverything(inside);
+        outside.dispatchEvent(bubbling("keyup", { code: keyCodes.A }));
+        expect(heard()).toEqual({ down: 1, up: 0, go: 1, paste: 1 });
+        inside.dispatchEvent(bubbling("keyup", { code: keyCodes.A }));
+        expect(heard()).toEqual({ down: 1, up: 1, go: 1, paste: 1 });
 
-        expect(processor.sysvia.keyDown).toHaveBeenCalledTimes(1);
-        expect(actions.paste).toHaveBeenCalledTimes(1);
+        onMachine.dispose();
+        useEverything(inside);
+        expect(heard()).toEqual({ down: 1, up: 1, go: 1, paste: 1 });
     });
 
     describe("the accessibility switches", () => {

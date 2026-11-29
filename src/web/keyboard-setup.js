@@ -96,8 +96,8 @@ export class KeyboardSetup {
         const handleSwitch = (index) => (down) => accessibilitySwitches.setSwitch(index, down);
         SwitchKeys.forEach((name, index) => keyboard.registerAltKeyHandler(keyCodes[name], handleSwitch(index)));
 
-        this.listening = new AbortController();
-        const listen = (type, handler) => target.addEventListener(type, handler, { signal: this.listening.signal });
+        this.listeners = new AbortController();
+        const listen = (type, handler) => target.addEventListener(type, handler, { signal: this.listeners.signal });
         listen("keydown", (evt) => {
             actions.onAnyKeyDown();
             keyboard.keyDown(evt);
@@ -112,7 +112,7 @@ export class KeyboardSetup {
     }
 
     dispose() {
-        this.listening.abort();
+        this.listeners.abort();
     }
 
     /**
