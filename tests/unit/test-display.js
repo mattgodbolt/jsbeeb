@@ -115,9 +115,17 @@ describe("Display", () => {
     });
 
     it("puts back the canvas it was given when disposed, where WebGL failed and a 2D copy took its place", () => {
-        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation((type) =>
-            type === "2d" ? { fillRect() {}, createImageData: () => ({ data: new Uint8ClampedArray(4) }) } : null,
-        );
+        // An element that has handed out a WebGL context, here one that fails to set up, never hands out a 2D one.
+        const spent = new WeakSet();
+        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (type) {
+            if (type !== "2d") {
+                spent.add(this);
+                return {};
+            }
+            return spent.has(this)
+                ? null
+                : { fillRect() {}, createImageData: () => ({ data: new Uint8ClampedArray(4) }) };
+        });
         vi.spyOn(console, "log").mockImplementation(() => {});
         const holder = document.body.appendChild(document.createElement("div"));
         holder.append(screenCanvas);
