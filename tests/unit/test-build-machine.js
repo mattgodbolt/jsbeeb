@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { createZipBlob } from "../../src/archive.js";
 import { buildMachine } from "../../src/web/build-machine.js";
-import { RecentMedia } from "../../src/web/media-catalogue.js";
+import { describeRef, RecentMedia } from "../../src/web/media-catalogue.js";
 import { GamePad } from "../../src/web/gamepads.js";
 import { PanelKeys } from "../../src/web/panel-keys.js";
 import { PanelArrangement } from "../../src/web/floating-panel.js";
@@ -13,7 +14,7 @@ import { findModel } from "../../src/models.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { RepoRoot } from "../helpers/repo-files.js";
 import { stubWebAudio } from "../helpers/stub-audio-context.js";
-import { teardownDom } from "./helpers.js";
+import { ssdImage, teardownDom } from "./helpers.js";
 
 const BuilderModule = "src/web/build-machine.js";
 const SiteOnlyModule =
@@ -64,33 +65,49 @@ describe("buildMachine", () => {
     });
 
     describe("on a page", () => {
+        let contexts;
+
         beforeEach(() => {
             vi.stubGlobal("XMLHttpRequest", FileBackedXhr);
-            vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ({
-                fillRect() {},
-                createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
-                putImageData() {},
-                drawImage() {},
-            }));
+            contexts = new Map();
+            vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function () {
+                if (!contexts.has(this))
+                    contexts.set(this, {
+                        fillRect() {},
+                        createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+                        putImageData() {},
+                        drawImage: vi.fn(),
+                    });
+                return contexts.get(this);
+            });
         });
 
         afterEach(teardownDom);
 
-        const listenersOn = (target) => {
+        /** Every listener on the window or a node of the page from here on, while it stays, as `{ on, type }`. */
+        const pageListeners = () => {
             const live = new Set();
-            const { addEventListener, removeEventListener } = target;
-            vi.spyOn(target, "addEventListener").mockImplementation((type, listener, options) => {
-                const entry = { type, listener };
-                live.add(entry);
-                options?.signal?.addEventListener("abort", () => live.delete(entry));
-                addEventListener.call(target, type, listener, options);
+            const onPage = (target) => target === window || target instanceof Node;
+            const { addEventListener, removeEventListener } = EventTarget.prototype;
+            vi.spyOn(EventTarget.prototype, "addEventListener").mockImplementation(function (type, listener, options) {
+                if (onPage(this)) {
+                    const entry = { on: this, type, listener };
+                    live.add(entry);
+                    options?.signal?.addEventListener("abort", () => live.delete(entry));
+                }
+                addEventListener.call(this, type, listener, options);
             });
-            vi.spyOn(target, "removeEventListener").mockImplementation((type, listener, options) => {
-                for (const entry of live) if (entry.type === type && entry.listener === listener) live.delete(entry);
-                removeEventListener.call(target, type, listener, options);
-            });
+            vi.spyOn(EventTarget.prototype, "removeEventListener").mockImplementation(
+                function (type, listener, options) {
+                    for (const entry of live)
+                        if (entry.on === this && entry.type === type && entry.listener === listener) live.delete(entry);
+                    removeEventListener.call(this, type, listener, options);
+                },
+            );
             return live;
         };
+        const named = ({ on, type }) =>
+            `${on === window ? "window" : on === document ? "document" : on.localName} ${type}`;
 
         const settingsFor = (model, overrides) => ({
             model,
@@ -161,31 +178,77 @@ describe("buildMachine", () => {
             await vi.waitFor(() => expect(cyclesRun(machine)).toBeGreaterThan(before));
         };
 
-        it("two run apart, and one disposed leaves the other running and nothing of its own on the document or window", async () => {
+        it("two run apart, and one disposed leaves the other running and nothing of its own on the page", async () => {
             const audio = stubWebAudio();
-            const onDocument = listenersOn(document);
-            const onWindow = listenersOn(window);
-            const pageListeners = () => [...onDocument, ...onWindow];
+            const live = pageListeners();
 
-            const leftAlone = pageListeners();
             const first = await runningMachine({ hasAmxMouse: true });
             const firstsContexts = [...audio.contexts];
-            const firstsListeners = pageListeners().filter((entry) => !leftAlone.includes(entry));
+            const firstsListeners = [...live];
             const second = await runningMachine();
-            expect(firstsListeners.map(({ type }) => type)).toEqual(
-                expect.arrayContaining(["visibilitychange", "pointerlockchange", "pointerlockerror"]),
+            expect(firstsListeners.map(named)).toEqual(
+                expect.arrayContaining([
+                    "div keydown",
+                    "div focusout",
+                    "canvas mousedown",
+                    "document visibilitychange",
+                    "document pointerlockchange",
+                ]),
             );
             await runsOn(first);
             await runsOn(second);
 
             first.dispose();
 
-            expect(pageListeners().filter((entry) => firstsListeners.includes(entry))).toEqual([]);
+            expect(firstsListeners.filter((entry) => live.has(entry)).map(named)).toEqual([]);
             expect(firstsContexts.map((context) => context.close.mock.calls.length)).toEqual([1]);
             const stoppedAt = cyclesRun(first);
             await runsOn(second);
             expect(cyclesRun(first)).toBe(stoppedAt);
+            const drawn = contexts.get(first.screenCanvas).drawImage;
+            drawn.mockClear();
+            first.video.paint();
+            first.display.present();
+            expect(drawn).not.toHaveBeenCalled();
             second.dispose();
+        });
+
+        it("puts nothing in and says nothing from a load still in flight when disposed", async () => {
+            const said = [];
+            const parts = built(
+                {},
+                {
+                    onNotice: ({ message }) => said.push(message),
+                    onLoadFailure: (description) => said.push(description),
+                },
+            );
+            const zip = await createZipBlob([
+                { name: "side1.ssd", data: ssdImage() },
+                { name: "side2.ssd", data: ssdImage() },
+            ]).arrayBuffer();
+            const { slots } = parts.media;
+
+            const loading = slots.load(
+                slots.drive(0),
+                describeRef(`data:${Buffer.from(zip).toString("base64")}`, "disc"),
+            );
+            parts.dispose();
+            await loading;
+
+            expect(said).toEqual([]);
+            expect(parts.processor.fdc.drives[0].disc).toBeFalsy();
+        });
+
+        it("lets go of what it had built when a part fails to build", () => {
+            vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+            const audio = stubWebAudio();
+            const live = pageListeners();
+
+            expect(() => built({}, { keys: {} })).toThrow(TypeError);
+
+            expect(audio.contexts.map((context) => context.close.mock.calls.length)).toEqual([1]);
+            expect([...live].map(named)).toEqual([]);
+            expect(vi.getTimerCount()).toBe(0);
         });
 
         it("says nothing at its start-up times once disposed, and a second dispose does nothing more", () => {

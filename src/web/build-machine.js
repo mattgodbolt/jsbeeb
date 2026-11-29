@@ -16,6 +16,14 @@ import { Printer } from "../printer.js";
 const AudioStatusDelayMs = 1000;
 // Some browsers only give the microphone a running context after the page has loaded.
 const MicrophoneSetupDelayMs = 1000;
+const ReportingCallbacks = [
+    "onNotice",
+    "onLoadFailure",
+    "onAudioState",
+    "onMicrophoneStatus",
+    "onMissingVideoNula",
+    "onNulaOverComposite",
+];
 
 /**
  * @typedef {object} BuiltMachine
@@ -35,8 +43,8 @@ const MicrophoneSetupDelayMs = 1000;
  * @property {SpeechOutput} speechOutput
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
  *   machine's own does, to wake the sound and the microphone
- * @property {() => void} dispose stops the machine for good and lets go of everything the parts hold on the page:
- *   listeners, timers, audio contexts and the GL context; a second call does nothing
+ * @property {() => void} dispose stops the machine for good and lets go of what its parts hold on the page (see
+ *   buildMachine); a second call does nothing
  */
 
 /**
@@ -44,6 +52,11 @@ const MicrophoneSetupDelayMs = 1000;
  * loop that runs it in real time, its keyboard and analogue inputs, and its drives and media. It touches no page
  * element but those it is given, and no storage but what `cmosStorage` and `recent` give; what it has to say goes to
  * the callbacks. `machine.start()` boots it, and the loop's `go()` runs it.
+ *
+ * `dispose()` removes its listeners on the page, the keyboard target and the monitor; lets go of a pointer lock and
+ * the microphone; closes its audio contexts; clears its timers, a paste being typed and the canvas's GL objects; puts
+ * back the canvas if a 2D copy took its place; and silences the callbacks, so a load or set-up still in flight puts
+ * nothing in and says nothing. A build that throws part way releases what it had built before the error goes on.
  *
  * @param {object} options
  * @param {HTMLCanvasElement} options.canvas the screen; a fallback to a 2D canvas may put a copy in its place
@@ -75,7 +88,29 @@ const MicrophoneSetupDelayMs = 1000;
  * @param {() => void} [options.onNulaOverComposite] see Display
  * @returns {BuiltMachine}
  */
-export function buildMachine({
+export function buildMachine(options) {
+    const releases = [];
+    let disposed = false;
+    const dispose = () => {
+        if (disposed) return;
+        disposed = true;
+        for (const release of releases.reverse()) release();
+    };
+    const untilDisposed = (callback) =>
+        callback &&
+        ((...args) => {
+            if (!disposed) callback(...args);
+        });
+    const silenced = Object.fromEntries(ReportingCallbacks.map((name) => [name, untilDisposed(options[name])]));
+    try {
+        return { ...assemble({ ...options, ...silenced, onDispose: (release) => releases.push(release) }), dispose };
+    } catch (error) {
+        dispose();
+        throw error;
+    }
+}
+
+function assemble({
     canvas,
     model,
     settings,
@@ -103,7 +138,13 @@ export function buildMachine({
     onMicrophoneStatus,
     onMissingVideoNula,
     onNulaOverComposite,
+    onDispose,
 }) {
+    const later = (ms, callback) => {
+        const timer = window.setTimeout(callback, ms);
+        onDispose(() => window.clearTimeout(timer));
+    };
+
     const cpuMultiplier = parsedQuery.cpuMultiplier ?? 1;
     if (cpuMultiplier !== 1) console.log(`CPU multiplier set to ${cpuMultiplier}`);
     const cpuSpeed = model.cyclesPerSecond;
@@ -122,6 +163,7 @@ export function buildMachine({
         onNotice,
         frameSkip: parsedQuery.frameSkip ?? 0,
     });
+    onDispose(() => display.dispose());
     const { screenCanvas, video } = display;
 
     const audioHandler = new AudioHandler({
@@ -139,7 +181,8 @@ export function buildMachine({
         hasMusic5000: settings.hasMusic5000,
         muted: !!parsedQuery.mute,
     });
-    const timers = [window.setTimeout(() => audioHandler.checkStatus(), AudioStatusDelayMs)];
+    onDispose(() => audioHandler.dispose());
+    later(AudioStatusDelayMs, () => audioHandler.checkStatus());
 
     const printer = new Printer();
     const accessibilitySwitches = new AccessibilitySwitches();
@@ -180,6 +223,7 @@ export function buildMachine({
         audioStatsNode,
         onNotice,
     });
+    onDispose(() => loop.dispose());
 
     const onAnyKeyDown = () => {
         audioHandler.tryResume();
@@ -202,6 +246,7 @@ export function buildMachine({
         imeResetField,
         onNotice,
     });
+    onDispose(() => keyboardSetup.dispose());
     const { keyboard } = keyboardSetup;
 
     const drives = new Drives({
@@ -221,6 +266,7 @@ export function buildMachine({
         onNotice,
         onLoadFailure,
     });
+    onDispose(() => media.slots.dispose());
     const autoBoot = new Autoboot({
         model,
         processor,
@@ -239,11 +285,10 @@ export function buildMachine({
         onNotice,
         onMicrophoneStatus,
     });
-    if (settings.microphoneChannel !== undefined)
-        timers.push(window.setTimeout(() => inputs.setupMicrophone(), MicrophoneSetupDelayMs));
+    onDispose(() => inputs.dispose());
+    if (settings.microphoneChannel !== undefined) later(MicrophoneSetupDelayMs, () => inputs.setupMicrophone());
     inputs.updateAdcSources(settings.mouseJoystickEnabled, settings.microphoneChannel);
 
-    let disposed = false;
     return {
         display,
         screenCanvas,
@@ -260,15 +305,5 @@ export function buildMachine({
         printer,
         speechOutput,
         onAnyKeyDown,
-        dispose() {
-            if (disposed) return;
-            disposed = true;
-            for (const timer of timers) window.clearTimeout(timer);
-            loop.dispose();
-            keyboardSetup.dispose();
-            inputs.dispose();
-            audioHandler.dispose();
-            display.dispose();
-        },
     };
 }
