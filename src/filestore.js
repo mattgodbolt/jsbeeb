@@ -2,7 +2,7 @@
 // https://github.com/mmbeeb/FSEM
 
 import { ReceiveBlock, EconetPacket } from "./econet.js";
-import { loadData } from "./loader.js";
+import { assetUrl, loadData } from "./loader.js";
 
 export class Filestore {
     constructor(cpu, econet) {
@@ -302,7 +302,10 @@ export class Filestore {
     }
 
     async load() {
-        [this.l3fs, this.pristineDisc] = await Promise.all([loadData("econet/L3FS.dat"), loadData("econet/scsi.dat")]);
+        [this.l3fs, this.pristineDisc] = await Promise.all([
+            loadData(assetUrl("econet/L3FS.dat")),
+            loadData(assetUrl("econet/scsi.dat")),
+        ]);
     }
 
     /** Restarts the file server on its pristine disc, once load() has resolved. */

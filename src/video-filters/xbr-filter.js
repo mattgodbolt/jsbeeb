@@ -4,6 +4,7 @@
 import VERT_SHADER from "./shaders/xbr.vert.glsl?raw";
 import FRAG_SHADER from "./shaders/xbr.frag.glsl?raw";
 import { compileProgram } from "./shader-program.js";
+import { assetUrl } from "../loader.js";
 import { LineGridRows } from "./pixel-grid.js";
 
 // The framebuffer texture GlCanvas hands us is square and fixed at this size.
@@ -13,7 +14,7 @@ export class XbrFilter {
     static getDisplayConfig() {
         return {
             name: "Smoothed (xBR)",
-            image: "images/cub-monitor.png",
+            image: assetUrl("images/cub-monitor.png"),
             imageAlt: "A fake CUB computer monitor",
             imageWidth: 896,
             imageHeight: 648,

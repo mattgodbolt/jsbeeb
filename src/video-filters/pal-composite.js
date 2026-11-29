@@ -13,6 +13,7 @@
 import VERT_SHADER from "./shaders/pal-composite.vert.glsl?raw";
 import FRAG_SHADER from "./shaders/pal-composite.frag.glsl?raw";
 import { compileProgram } from "./shader-program.js";
+import { assetUrl } from "../loader.js";
 import { PalCyclesPerLine, PalPhasePerLine } from "../video.js";
 
 /**
@@ -31,7 +32,7 @@ export class PALCompositeFilter {
     static getDisplayConfig() {
         return {
             name: "PAL TV",
-            image: "images/tv.png",
+            image: assetUrl("images/tv.png"),
             imageAlt: "A Ferguson television",
             imageWidth: 1000,
             imageHeight: 717,
