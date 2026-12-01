@@ -88,8 +88,8 @@ async function open({ userAgent = CurrentChrome, ga = true, webdriver = false } 
             }
         },
     });
-    if (window.document.readyState === "loading") {
-        await new Promise((resolve) => window.document.addEventListener("DOMContentLoaded", resolve));
+    if (window.document.readyState !== "complete") {
+        await new Promise((resolve) => window.addEventListener("load", resolve));
     }
     return window;
 }
