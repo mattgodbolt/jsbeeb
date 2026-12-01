@@ -571,6 +571,38 @@ describe("Canvas", () => {
         }
     });
 
+    describe("as bestCanvas's last resort", () => {
+        const element = (spent) => ({
+            getContext: (kind) => (kind === "2d" ? (spent ? null : fake2dContext()) : null),
+            cloneNode: () => ({ getContext: (kind) => (kind === "2d" ? fake2dContext() : null) }),
+            replaceWith: vi.fn(),
+        });
+
+        it.each([
+            ["WebGL is unavailable", "draws on the element", false, false, "same"],
+            ["WebGL is unavailable, replacement allowed", "draws on the element", false, true, "same"],
+            ["the element is spent", "throws", true, false, "throws"],
+            ["the element is spent, replacement allowed", "draws on a copy", true, true, "copy"],
+        ])("when %s, %s", (_, __, spent, replaceElement, outcome) => {
+            vi.spyOn(document, "createElement").mockImplementation(() => ({ getContext: () => fake2dContext() }));
+            try {
+                const el = element(spent);
+                const make = () => bestCanvas(el, PassthroughFilter, true, { replaceElement });
+                if (outcome === "throws") {
+                    expect(make).toThrow(/2D context/);
+                    expect(el.replaceWith).not.toHaveBeenCalled();
+                    return;
+                }
+                const canvas = make();
+                expect(canvas.renderer).toBe("canvas2d");
+                expect(canvas.element === el).toBe(outcome === "same");
+                expect(el.replaceWith).toHaveBeenCalledTimes(outcome === "copy" ? 1 : 0);
+            } finally {
+                vi.restoreAllMocks();
+            }
+        });
+    });
+
     it("can be disposed even though it owns no GL objects", () => {
         // Callers should not have to know which sort of canvas they have.
         const backing = { width: 1024, height: 625, getContext: () => null };

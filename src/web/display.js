@@ -33,7 +33,7 @@ export class Display {
         frameSkip = 0,
         makeCanvas = (canvasEl, filterClass) =>
             tryGl
-                ? canvasLib.bestCanvas(canvasEl, filterClass, lowLatency)
+                ? canvasLib.bestCanvas(canvasEl, filterClass, lowLatency, { replaceElement: true })
                 : new canvasLib.Canvas(canvasEl, lowLatency),
     }) {
         this.screenCanvas = screenCanvas;
