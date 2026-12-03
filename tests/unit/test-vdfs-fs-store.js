@@ -13,6 +13,20 @@ const written = (data = [1], extra = {}) => ({
     ...extra,
 });
 
+const TempFolderIsCaseSensitive = await (async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "vdfs-case-"));
+    try {
+        await fs.mkdir(path.join(dir, "a"));
+        await fs.mkdir(path.join(dir, "A"));
+        return true;
+    } catch (error) {
+        if (error.code === "EEXIST") return false;
+        throw error;
+    } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+    }
+})();
+
 describe("VDFS folder store", () => {
     let outside;
     let root;
@@ -205,14 +219,17 @@ describe("VDFS folder store", () => {
             expect(await fs.readdir(path.join(root, "Games"))).toEqual([]);
         });
 
-        it("is the one that has the exact spelling, when the host has two that differ by case", async () => {
-            await fs.mkdir(path.join(root, "abc"));
-            await fs.mkdir(path.join(root, "ABC"));
-            await store.writeFile(["ABC", "F"], written([1]));
-            await store.writeFile(["abc", "G"], written([2]));
-            expect(await fs.readdir(path.join(root, "ABC"))).toEqual(["F"]);
-            expect(await fs.readdir(path.join(root, "abc"))).toEqual(["G"]);
-        });
+        it.skipIf(!TempFolderIsCaseSensitive)(
+            "is the one that has the exact spelling, when the host has two that differ by case",
+            async () => {
+                await fs.mkdir(path.join(root, "abc"));
+                await fs.mkdir(path.join(root, "ABC"));
+                await store.writeFile(["ABC", "F"], written([1]));
+                await store.writeFile(["abc", "G"], written([2]));
+                expect(await fs.readdir(path.join(root, "ABC"))).toEqual(["F"]);
+                expect(await fs.readdir(path.join(root, "abc"))).toEqual(["G"]);
+            },
+        );
 
         it("is never found by a name that is a .inf file's", async () => {
             await fs.mkdir(path.join(root, "x"));
@@ -227,12 +244,15 @@ describe("VDFS folder store", () => {
             expect(await fs.readdir(root)).toEqual(["ABC"]);
         });
 
-        it("is left alone, and so is every file, when a save finds a directory among the names it would replace", async () => {
-            await fs.mkdir(path.join(root, "Abc"));
-            await fs.writeFile(path.join(root, "ABC"), "x");
-            await expect(store.writeFile(["abc"], written())).rejects.toThrow("Abc is a directory");
-            expect((await fs.readdir(root)).sort()).toEqual(["ABC", "Abc"]);
-        });
+        it.skipIf(!TempFolderIsCaseSensitive)(
+            "is left alone, and so is every file, when a save finds a directory among the names it would replace",
+            async () => {
+                await fs.mkdir(path.join(root, "Abc"));
+                await fs.writeFile(path.join(root, "ABC"), "x");
+                await expect(store.writeFile(["abc"], written())).rejects.toThrow("Abc is a directory");
+                expect((await fs.readdir(root)).sort()).toEqual(["ABC", "Abc"]);
+            },
+        );
 
         it("is not a file to give information to", async () => {
             await fs.mkdir(path.join(root, "DIR"));
