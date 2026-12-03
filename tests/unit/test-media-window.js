@@ -11,6 +11,7 @@ import { TickEvent } from "../../src/web/emulation-loop.js";
 import { followMedia } from "../../src/web/media-reports.js";
 import { Drives } from "../../src/web/drives.js";
 import { DriveTracks } from "../../src/url-params.js";
+import { notify, reportLoadFailure } from "../../src/web/reporting.js";
 import { discFor } from "../../src/fdc.js";
 import { DiscLayout } from "../../src/disc.js";
 import { toHfe } from "../../src/disc-hfe.js";
@@ -87,6 +88,7 @@ describe("MediaWindow", () => {
             hasDiscDrives: true,
             driveTracks: [DriveTracks.auto, DriveTracks.auto],
             confirm: vi.fn(),
+            onNotice: notify,
         });
         const processor = { fdc, tapeInterface, hasTube: false, reset: vi.fn() };
         const media = new EventTarget();
@@ -96,7 +98,13 @@ describe("MediaWindow", () => {
             loadTapeImage: vi.fn(),
             openFile: vi.fn(),
         });
-        media.slots = new MediaSlots({ loader: media, drives, processor, recent: new RecentMedia() });
+        media.slots = new MediaSlots({
+            loader: media,
+            drives,
+            processor,
+            recent: new RecentMedia(() => window.localStorage),
+            onLoadFailure: reportLoadFailure,
+        });
         followMedia({ slots: media.slots, drives }, urlState);
         vi.spyOn(urlState, "set");
         const model = { isAtom: false, hasDiscDrives: true };

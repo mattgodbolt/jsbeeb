@@ -1,4 +1,3 @@
-import { toast } from "./toast.js";
 import { DiscLayout, toSsdOrDsd } from "../disc.js";
 import { toHfe } from "../disc-hfe.js";
 import { downloadDriveData } from "./dom-utils.js";
@@ -25,8 +24,9 @@ export class TracksChangedEvent extends Event {
  * each drive's 40/80 track switch, and downloading what a drive holds.
  */
 export class Drives extends EventTarget {
-    constructor({ fdc, hasDiscDrives, driveTracks, confirm }) {
+    constructor({ fdc, hasDiscDrives, driveTracks, confirm, onNotice }) {
         super();
+        this.onNotice = onNotice;
         this.fdc = fdc;
         this.hasDiscDrives = hasDiscDrives;
         this.driveTracks = driveTracks;
@@ -42,7 +42,7 @@ export class Drives extends EventTarget {
     /** @returns {import("../disc.js").Disc|null} the disc in the drive, saying so when there is nothing to download */
     discToDownload(driveIndex) {
         const disc = this.fdc.drives[driveIndex].disc;
-        if (!disc) toast(`There is no disc in drive ${driveIndex} to download.`, { title: "Disc" });
+        if (!disc) this.onNotice({ message: `There is no disc in drive ${driveIndex} to download.`, title: "Disc" });
         return disc ?? null;
     }
 
@@ -131,7 +131,8 @@ export class Drives extends EventTarget {
         loadedDisc.notifyOnFirstTrackWrite(() => {
             if (this.saidWritesAreNotKept) return;
             this.saidWritesAreNotKept = true;
-            toast(`Changes to ${loadedDisc.name} are not saved. Use the drive's Save button to keep a copy.`, {
+            this.onNotice({
+                message: `Changes to ${loadedDisc.name} are not saved. Use the drive's Save button to keep a copy.`,
                 title: "Disc",
                 quietKey: "quietDiscNotSaved",
             });
@@ -140,7 +141,8 @@ export class Drives extends EventTarget {
 
     noteDriveTracks(driveIndex, discName) {
         const tracks = tracksLabel(this.fdc.drives[driveIndex].tracksPerStep);
-        toast(`Drive ${driveIndex} switched to ${tracks} track for ${discName}.`, {
+        this.onNotice({
+            message: `Drive ${driveIndex} switched to ${tracks} track for ${discName}.`,
             title: "Disc drive",
             quietKey: "quietDriveTracks",
         });

@@ -3,7 +3,7 @@ import { blankImage, discFor, guessDiscTypeFromName } from "../fdc.js";
 import { stringToUint8Array, uint8ArrayToString } from "../binary.js";
 import { localStore } from "./browser-storage.js";
 import { browserDiscNames, describeBrowserDisc } from "./media-catalogue.js";
-import { errorText } from "./reporting.js";
+import { errorText } from "../notice.js";
 import { toast } from "./toast.js";
 
 /**
@@ -49,5 +49,5 @@ export function addBrowserDiscs(media) {
             ),
         ),
     );
-    media.addLister("browser", () => browserDiscNames().map(describeBrowserDisc));
+    media.addLister("browser", () => browserDiscNames(localStore()).map(describeBrowserDisc));
 }

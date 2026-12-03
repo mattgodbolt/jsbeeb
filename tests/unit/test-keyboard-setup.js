@@ -58,6 +58,7 @@ describe("KeyboardSetup", () => {
         dbgr = { toggleDebugger: vi.fn(), togglePanels: vi.fn() };
         keys = new PanelKeys(new PanelArrangement(() => window.localStorage));
         loop = stubLoop();
+        domFromIndexHtml("ime-reset");
         setup = new KeyboardSetup({
             actions,
             accessibilitySwitches,
@@ -67,6 +68,8 @@ describe("KeyboardSetup", () => {
             keys,
             keyLayout: "physical",
             target: document,
+            imeResetField: document.getElementById("ime-reset"),
+            onNotice: () => {},
         });
     });
 
@@ -75,20 +78,27 @@ describe("KeyboardSetup", () => {
         teardownDom();
     });
 
-    it("hears keys and pastes only on its target, and none once disposed", () => {
+    const listenOn = (target, options) => {
         setup.dispose();
-        const machine = document.body.appendChild(document.createElement("div"));
-        const inside = machine.appendChild(document.createElement("button"));
-        const outside = document.body.appendChild(document.createElement("button"));
-        const onMachine = new KeyboardSetup({
+        setup = new KeyboardSetup({
             actions,
             accessibilitySwitches,
             processor,
             loop,
             dbgr,
             keys,
-            target: machine,
+            target,
+            onNotice: () => {},
+            ...options,
         });
+        return setup;
+    };
+
+    it("hears keys and pastes only on its target, and none once disposed", () => {
+        const machine = document.body.appendChild(document.createElement("div"));
+        const inside = machine.appendChild(document.createElement("button"));
+        const outside = document.body.appendChild(document.createElement("button"));
+        const onMachine = listenOn(machine);
         const bubbling = (type, init) => new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
         const heard = () => ({
             down: processor.sysvia.keyDown.mock.calls.length,
@@ -115,6 +125,60 @@ describe("KeyboardSetup", () => {
         onMachine.dispose();
         useEverything(inside);
         expect(heard()).toEqual({ down: 1, up: 1, go: 1, paste: 1 });
+    });
+
+    it("lets go of every key when focus leaves an element it listens on, not as focus moves within it", () => {
+        const machine = document.body.appendChild(document.createElement("div"));
+        const inside = machine.appendChild(document.createElement("button"));
+        const alsoInside = machine.appendChild(document.createElement("button"));
+        const outside = document.body.appendChild(document.createElement("button"));
+        listenOn(machine);
+
+        inside.focus();
+        alsoInside.focus();
+        expect(processor.sysvia.clearKeys).not.toHaveBeenCalled();
+        outside.focus();
+        expect(processor.sysvia.clearKeys).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ["inside", (machine) => machine],
+        ["outside", () => document.body],
+    ])("keeps every key held through a dead key's input method reset, with the field %s the element", (_, parent) => {
+        const machine = document.body.appendChild(document.createElement("div"));
+        const inside = machine.appendChild(document.createElement("button"));
+        const field = parent(machine).appendChild(document.createElement("textarea"));
+        listenOn(machine, { imeResetField: field });
+
+        inside.focus();
+        inside.dispatchEvent(
+            new KeyboardEvent("keydown", { code: keyCodes.APOSTROPHE, key: "Dead", shift: true, bubbles: true }),
+        );
+
+        expect(processor.sysvia.keyDown).toHaveBeenCalledTimes(1);
+        expect(processor.sysvia.clearKeys).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(inside);
+    });
+
+    it("types nothing more of a paste once disposed", () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const input = { keyDown: vi.fn(), keyUp: vi.fn(), keyRaw: vi.fn(), setReset: vi.fn(), clearKeys: vi.fn() };
+        setup.keyboard.setInput(input);
+        loop.mode = RunMode.paused;
+        setup.keyboard.sendRawKeyboard([processor.model.keys.A], false);
+
+        setup.dispose();
+        loop.mode = RunMode.running;
+        vi.runAllTimers();
+
+        expect(input.keyRaw).not.toHaveBeenCalled();
+    });
+
+    it("leaves the document's keys held as focus moves about the page, which lets go of them on window blur", () => {
+        const button = document.body.appendChild(document.createElement("button"));
+        button.focus();
+        button.blur();
+        expect(processor.sysvia.clearKeys).not.toHaveBeenCalled();
     });
 
     describe("the accessibility switches", () => {
@@ -200,7 +264,6 @@ describe("KeyboardSetup", () => {
     });
 
     it("passes focus through a text field and back on a dead key", () => {
-        domFromIndexHtml("ime-reset");
         const button = document.createElement("button");
         document.body.append(button);
         button.focus();

@@ -54,8 +54,10 @@ export class AnalogueInputs {
         // Create MouseJoystickSource but don't enable by default
         this.mouseJoystickSource = new MouseJoystickSource(screenCanvas);
 
-        const amxMouseInput =
-            processor.amxMouse && new AmxMouseInput({ mouse: processor.amxMouse, target: monitor, screenCanvas });
+        this.listeners = new AbortController();
+        const { signal } = this.listeners;
+        const amxMouseInput = (this.amxMouseInput =
+            processor.amxMouse && new AmxMouseInput({ mouse: processor.amxMouse, target: monitor, screenCanvas }));
         const screenPoint = (evt) => calculateMouseCoordinates(evt, screenCanvas.getBoundingClientRect());
         const onCubMouseEvent = (evt) => {
             audioHandler.tryResume();
@@ -84,12 +86,23 @@ export class AnalogueInputs {
             }
         };
         for (const eventType of ["mousemove", "mousedown", "mouseup"]) {
-            monitor.addEventListener(eventType, onCubMouseEvent);
+            monitor.addEventListener(eventType, onCubMouseEvent, { signal });
         }
-        monitor.addEventListener("contextmenu", (evt) => {
-            const { x, y } = screenPoint(evt);
-            if (takeScreenMenu(evt, x, y)) evt.preventDefault();
-        });
+        monitor.addEventListener(
+            "contextmenu",
+            (evt) => {
+                const { x, y } = screenPoint(evt);
+                if (takeScreenMenu(evt, x, y)) evt.preventDefault();
+            },
+            { signal },
+        );
+    }
+
+    /** Lets go of the page and the microphone. */
+    dispose() {
+        this.listeners.abort();
+        this.amxMouseInput?.dispose();
+        this.microphoneInput.dispose();
     }
 
     /** Helper to manage ADC source configuration */
@@ -152,7 +165,7 @@ export class AnalogueInputs {
             const tryAgain = async () => {
                 if (await this.ensureMicrophoneRunning()) document.removeEventListener("click", tryAgain);
             };
-            document.addEventListener("click", tryAgain);
+            document.addEventListener("click", tryAgain, { signal: this.listeners.signal });
         } else {
             this.onMicrophoneStatus(`Error: ${this.microphoneInput.getErrorMessage() || "Unknown error"}`);
             this.clearMicrophoneChannel();

@@ -1,7 +1,7 @@
 import * as disc from "../fdc.js";
 import { GoogleDriveLoader } from "./google-drive.js";
 import { toast } from "./toast.js";
-import { errorText } from "./reporting.js";
+import { errorText } from "../notice.js";
 import { replaceOrAddExtension } from "../archive.js";
 import { describeDriveFile } from "./media-catalogue.js";
 import { failedFor, LoadFailures } from "../loader.js";

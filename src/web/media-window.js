@@ -11,7 +11,8 @@ import {
     sourceName,
     sourceOf,
 } from "./media-catalogue.js";
-import { errorText, reportLoadFailure } from "./reporting.js";
+import { errorText } from "../notice.js";
+import { reportLoadFailure } from "./reporting.js";
 import { guessDiscTypeFromName } from "../fdc.js";
 import { findModel } from "../models.js";
 import { toast } from "./toast.js";

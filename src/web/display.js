@@ -45,6 +45,7 @@ export class Display {
         this.presentMsMax = 0;
         this.presentScheduled = false;
         this.presented = true;
+        this.disposed = false;
         this.onNulaOverComposite = onNulaOverComposite;
         this.onNotice = onNotice;
         this.partialNulaLevels = false;
@@ -55,6 +56,7 @@ export class Display {
         // creating the context, which fixes its initial viewport.
         this.sizeCanvasFor(this.filterClass);
         this.canvas = makeCanvas(screenCanvas, this.filterClass);
+        this.givenCanvas = screenCanvas;
         this.screenCanvas = this.canvas.element;
         this.reportAnyFallback(this.filterClass);
         this.filterClass = this.canvas.filterClass;
@@ -167,7 +169,7 @@ export class Display {
     }
 
     present() {
-        if (this.presented) return;
+        if (this.presented || this.disposed) return;
         this.presented = true;
         const start = performance.now();
         const { minx, miny, maxx, maxy } = this.pendingFrame;
@@ -247,6 +249,16 @@ export class Display {
             title: "Display",
             quietKey: "quietDisplayFallback",
         });
+    }
+
+    /**
+     * Releases the canvas's GL objects and puts back the canvas it was given, so another display can be built on it;
+     * the context stays, as an element only ever hands out the one. Nothing is presented after.
+     */
+    dispose() {
+        this.disposed = true;
+        this.canvas.dispose();
+        if (this.screenCanvas !== this.givenCanvas) this.screenCanvas.replaceWith(this.givenCanvas);
     }
 
     /** This tick's time spent copying frames out of the emulator, and start counting afresh. */

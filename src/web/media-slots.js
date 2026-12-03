@@ -1,4 +1,3 @@
-import { reportLoadFailure } from "./reporting.js";
 import { sourceName } from "./media-catalogue.js";
 
 const DriveNames = ["drive 0", "drive 1"];
@@ -123,15 +122,23 @@ export class MediaSlots extends EventTarget {
      * @param {object} deps.loader fetches a reference into a disc or a tape (loadDiscImage, loadTapeImage)
      * @param {import("./drives.js").Drives} deps.drives
      * @param {import("./media-catalogue.js").RecentMedia} deps.recent keeps what was loaded recently
+     * @param {(description: string, error: unknown) => void} deps.onLoadFailure told of each load that fails
      */
-    constructor({ loader, drives, processor, recent }) {
+    constructor({ loader, drives, processor, recent, onLoadFailure }) {
         super();
+        this.onLoadFailure = onLoadFailure;
         this.loader = loader;
         this.drives = drives;
         this.processor = processor;
         this.recent = recent;
         this.driveSlots = [0, 1].map((index) => new Slot(this, "disc", index));
         this.deck = new Slot(this, "tape", 0);
+        this.disposed = false;
+    }
+
+    /** Loads in flight, and any asked for after, put nothing in the machine. */
+    dispose() {
+        this.disposed = true;
     }
 
     get all() {
@@ -148,7 +155,7 @@ export class MediaSlots extends EventTarget {
     }
 
     /**
-     * Loads a descriptor's media into a slot, reporting a failure on the slot and as a toast.
+     * Loads a descriptor's media into a slot, reporting a failure on the slot and to `onLoadFailure`.
      * The default fetch resolves the descriptor's reference; `fetch` can make the media some
      * other way (a disc created on Google Drive, say) and name the reference it ends up with.
      *
@@ -167,13 +174,15 @@ export class MediaSlots extends EventTarget {
     }
 
     async attempt(slot, descriptor, { fetch, inUrl, recent = true }) {
+        if (this.disposed) return { result: LoadResult.overtaken };
         const claim = (slot.claim = {});
+        const overtaken = () => slot.claim !== claim || this.disposed;
         slot.busy = descriptor;
         slot.failed = null;
         this.changed(slot);
         try {
             const { media, ref = descriptor.ref } = await (fetch ?? (() => this.fetchDefault(slot, descriptor)))();
-            if (slot.claim !== claim) return { result: LoadResult.overtaken, ref };
+            if (overtaken()) return { result: LoadResult.overtaken, ref };
             if (!media) {
                 slot.busy = null;
                 this.changed(slot);
@@ -182,10 +191,10 @@ export class MediaSlots extends EventTarget {
             this.install(slot, media, ref, inUrl ?? descriptor.source !== "session", recent);
             return { result: LoadResult.loaded, ref };
         } catch (error) {
-            if (slot.claim !== claim) return { result: LoadResult.overtaken };
+            if (overtaken()) return { result: LoadResult.overtaken };
             slot.busy = null;
             if (!fetch) slot.failed = { descriptor, error };
-            reportLoadFailure(`${descriptor.title} from ${sourceName(descriptor.source)}`, error);
+            this.onLoadFailure(`${descriptor.title} from ${sourceName(descriptor.source)}`, error);
             this.changed(slot);
             return { result: LoadResult.failed, error };
         }
@@ -206,6 +215,7 @@ export class MediaSlots extends EventTarget {
      * @param {string} [options.entry] how it was asked for: `drop`, `file` or `restore`
      */
     put(slot, media, ref, { inUrl = true, recent = true, entry } = {}) {
+        if (this.disposed) return;
         slot.claim = {};
         this.install(slot, media, ref, inUrl, recent);
         this.reportLoad({ slot, entry, ref, result: LoadResult.loaded });

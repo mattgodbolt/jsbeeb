@@ -12,43 +12,32 @@ import { canChooseFolder, browserVdfsStore } from "./web/vdfs-folder.js";
 import { attachBrowserVdfs, attachVdfsMenu } from "./web/vdfs-ui.js";
 import { ServedMessage } from "./web/vdfs-notice.js";
 import { attachDesktopVdfs, desktopVdfsStore, initialise as electron, isDesktopApp } from "./app/electron.js";
-import { AudioHandler } from "./web/audio-handler.js";
 import { AudioWarning } from "./web/audio-warning.js";
 import { notify, reportLoadFailure } from "./web/reporting.js";
 import { installIcons } from "./web/icons.js";
 import { QuickSettings } from "./web/quick-settings.js";
 import { toast } from "./web/toast.js";
 import { registerServiceWorker } from "./web/install.js";
-import { MediaLoader } from "./web/media-loader.js";
 import { followMedia } from "./web/media-reports.js";
 import { RecentMedia } from "./web/media-catalogue.js";
 import { addBrowserDiscs } from "./web/local-disc.js";
 import { addArchiveSources } from "./web/archive-sources.js";
 import { GoogleDriveSource } from "./web/google-drive-source.js";
 import { isSnapshotFile, SnapshotUI } from "./web/snapshot-ui.js";
-import { Autoboot } from "./web/autoboot.js";
-import { Display } from "./web/display.js";
 import { persistenceSettings } from "./web/canvas.js";
 import { Layout } from "./web/layout.js";
-import { EmulationLoop, LoopErrorEvent, PauseEvent, RunMode, TickEvent, TurboEvent } from "./web/emulation-loop.js";
+import { LoopErrorEvent, PauseEvent, RunMode, TickEvent, TurboEvent } from "./web/emulation-loop.js";
+import { buildMachine } from "./web/build-machine.js";
 import { RunControls } from "./web/run-controls.js";
 import { exposeConsoleSurface } from "./web/console-surface.js";
-import { KeyboardSetup } from "./web/keyboard-setup.js";
 import { TouchKeyboard } from "./web/touch-keyboard.js";
 import { labelPageShortcuts } from "./web/shortcuts.js";
-import { AccessibilitySwitches } from "./web/accessibility-switches.js";
-import { AnalogueInputs } from "./web/analogue-inputs.js";
 import { FrontPanel } from "./web/front-panel.js";
-import { Machine } from "./web/machine.js";
-import { Drives } from "./web/drives.js";
 import { UrlState } from "./web/url-state.js";
 import { Modals } from "./web/modals.js";
 import { Settings } from "./web/settings.js";
 import { Config, RestartRequiredEvent } from "./web/config.js";
-import { SpeechOutput } from "./web/speech-output.js";
 import { MidiOutput } from "./web/midi-output.js";
-import { Printer } from "./printer.js";
-import { DefaultStationId } from "./econet.js";
 import { RewindUI } from "./web/rewind-ui.js";
 import { ReplayHistory } from "./replay.js";
 import { DiscVisualiser } from "./web/disc-visualiser.js";
@@ -103,15 +92,6 @@ const midiOutput = new MidiOutput({
     status: document.getElementById("midi-output-status"),
 });
 
-const extraRoms = (parsedQuery.rom ?? []).filter(Boolean);
-
-const cpuMultiplier = parsedQuery.cpuMultiplier ?? 1;
-const noSeek = !!parsedQuery.noseek;
-const stationId = parsedQuery.stationId ?? DefaultStationId;
-
-const tryGl = parsedQuery.glEnabled ?? true;
-const lowLatency = parsedQuery.lowLatency ?? true;
-
 // ------------------------------------------------------------------------
 // The pieces that exist before the machine: settings, screen, sound.
 // ------------------------------------------------------------------------
@@ -137,26 +117,12 @@ if (!window.isSecureContext)
 
 registerServiceWorker(window, { benchmark: !!benchmarkPage });
 
-const printer = new Printer();
-
-const accessibilitySwitches = new AccessibilitySwitches();
-
 const settings = new Settings({ urlState });
-const { keyLayout, displayMode, audioOutput, speakerAmount } = settings;
 const { model, hasVideoNula } = settings;
 const plan = startupPlan(parsedQuery, model);
 const gamepad = new GamePad(model);
 const takenFromHost = takenFromHostValues(settings, parsedQuery);
 const config = new Config(settings, midiOutput);
-
-const speechOutput = new SpeechOutput();
-const speak = (enabled) => {
-    speechOutput.enabled = enabled;
-    if (enabled && typeof speechSynthesis === "undefined")
-        toast("This browser has no speech synthesis, so speech output has nothing to speak with.", { title: "Speech" });
-};
-speak(settings.speechOutput);
-settings.on("speechOutput", speak);
 
 // Must come after we know the model, to validate names against those of the hardware.
 const bankRoms = [];
@@ -190,48 +156,9 @@ if (driveTrackWarnings.length) {
     });
 }
 
-if (cpuMultiplier !== 1) console.log(`CPU multiplier set to ${cpuMultiplier}`);
-const cpuSpeed = model.cyclesPerSecond;
-const clocksPerSecond = (cpuMultiplier * cpuSpeed) | 0;
-
-const display = new Display({
-    screenCanvas: document.getElementById("screen"),
-    model,
-    mode: displayMode,
-    tryGl,
-    lowLatency,
-    fakeVideo: !!parsedQuery.fakeVideo,
-    hasVideoNula,
-    onMissingVideoNula: answerMissingVideoNula({ inSession: () => !!loop.lockstep, settings }),
-    onNulaOverComposite: answerNulaOverComposite({ switchToRgb: () => settings.set({ displayMode: "rgb" }) }),
-    onNotice: notify,
-    frameSkip: parsedQuery.frameSkip ?? 0,
-});
-const { screenCanvas, video } = display;
-
 const audioStatsEl = document.getElementById("audio-stats");
 if (audioStatsEl) audioStatsEl.hidden = !parsedQuery.audioDebug;
-const audioStatsNode = parsedQuery.audioDebug ? audioStatsEl : null;
 const audioWarning = new AudioWarning(document.getElementById("audio-warning"), () => audioHandler.tryResume());
-const audioHandler = new AudioHandler({
-    onAudioState: (state, reason) => audioWarning.show(state, reason),
-    onNotice: notify,
-    statsNode: audioStatsNode,
-    audioOutput,
-    audioFilterFreq: parsedQuery.audiofilterfreq,
-    audioFilterQ: parsedQuery.audiofilterq,
-    speakerAmount,
-    audioLatencyMs: parsedQuery.audioLatencyMs,
-    noSeek,
-    cpuSpeed,
-    isAtom: model.isAtom,
-    hasMusic5000: settings.hasMusic5000,
-    muted: !!parsedQuery.mute,
-});
-// Firefox will report that audio is suspended even when it will
-// start playing without user interaction, so we need to delay a
-// little to get a reliable indication.
-window.setTimeout(() => audioHandler.checkStatus(), 1000);
 
 new QuickSettings(settings);
 
@@ -240,29 +167,64 @@ new QuickSettings(settings);
 // ------------------------------------------------------------------------
 
 // Depends on the settings having applied the URL parameters.
-const machine = new Machine({
+const {
+    display,
+    screenCanvas,
+    video,
+    audioHandler,
+    machine,
+    processor,
+    loop,
+    keyboard,
+    drives,
+    media,
+    autoBoot,
+    inputs,
+    printer,
+    speechOutput,
+    onAnyKeyDown,
+} = buildMachine({
+    canvas: document.getElementById("screen"),
     model,
     settings,
     parsedQuery,
-    keyLayout,
-    cpuMultiplier,
-    extraRoms,
-    bankRoms,
-    stationId,
-    userPort: accessibilitySwitches.userPort,
-    printer,
-    vdfsStore: model.takesServiceRoms ? (desktopVdfsStore(parsedQuery) ?? browserVdfsStore(parsedQuery)) : null,
-    speechOutput,
-    midiOutput,
-    video,
-    audioHandler,
-    dbgr,
-    gamepad,
     cmosStorage: () => window.localStorage,
+    recent: new RecentMedia(() => window.localStorage),
+    keyboardTarget: document,
+    imeResetField: document.getElementById("ime-reset"),
+    monitor: document.getElementById("cub-monitor"),
+    audioStatsNode: parsedQuery.audioDebug ? audioStatsEl : null,
+    bankRoms,
+    driveTracks,
+    gamepad,
+    midiOutput,
+    vdfsStore: model.takesServiceRoms ? (desktopVdfsStore(parsedQuery) ?? browserVdfsStore(parsedQuery)) : null,
+    dbgr,
+    keys: panelKeys,
+    actions: {
+        openRewind: () => rewindUI.open(),
+        openPrinter: () => frontPanel.checkPrinterWindow(),
+        openMedia: (target) => mediaWindow.openFor(target),
+    },
+    isSnapshotFile,
+    loadSnapshot: (file, buffer) => snapshots.loadStateFromFile(file, buffer),
+    confirm: (...question) => modals.confirm(...question),
     onNotice: notify,
     onLoadFailure: reportLoadFailure,
+    onAudioState: (state, reason) => audioWarning.show(state, reason),
+    onMicrophoneStatus: (status) => {
+        document.getElementById("micPermissionStatus").textContent = status;
+    },
+    onMissingVideoNula: answerMissingVideoNula({ inSession: () => !!loop.lockstep, settings }),
+    onNulaOverComposite: answerNulaOverComposite({ switchToRgb: () => settings.set({ displayMode: "rgb" }) }),
 });
-const processor = machine.processor;
+const speak = (enabled) => {
+    speechOutput.enabled = enabled;
+    if (enabled && typeof speechSynthesis === "undefined")
+        toast("This browser has no speech synthesis, so speech output has nothing to speak with.", { title: "Speech" });
+};
+speak(settings.speechOutput);
+settings.on("speechOutput", speak);
 midiOutput.setInterfaceEnabled(processor.hasMidiInterface);
 const notifyVdfs = (message, options = {}) => toast(message, { title: "VDFS", ...options });
 if (processor.vdfs) {
@@ -280,49 +242,15 @@ if (processor.vdfs) {
 }
 panelArrangement.followMachine(() => machineMoment(processor));
 
-const loop = new EmulationLoop({
-    processor,
-    display,
-    audioHandler,
-    dbgr,
-    gamepad,
-    clocksPerSecond,
-    cpuSpeed,
-    fastTape: !!parsedQuery.fasttape,
-    audioStatsNode,
-    onNotice: notify,
-});
 loop.addEventListener(PauseEvent.type, () => noteFeature("pause", loop.isPaused() ? "enter" : "leave"));
 loop.addEventListener(TurboEvent.type, () => noteFeature("turbo", loop.fastAsPossible ? "enter" : "leave"));
 loop.addEventListener(LoopErrorEvent.type, ({ error }) => noteError("loop", error));
 loop.addEventListener(TickEvent.type, () =>
-    midiOutput.beginBatch(processor.scheduler.epoch, performance.now(), cpuSpeed, loop.isSpeedy()),
+    midiOutput.beginBatch(processor.scheduler.epoch, performance.now(), model.cyclesPerSecond, loop.isSpeedy()),
 );
 dbgr.attachLoop(loop);
 
 new RunControls({ loop });
-
-const onAnyKeyDown = () => {
-    audioHandler.tryResume();
-    inputs.ensureMicrophoneRunning();
-};
-const { keyboard } = new KeyboardSetup({
-    actions: {
-        toggleFast: () => loop.toggleFastAsPossible(),
-        openRewind: () => rewindUI.open(),
-        openPrinter: () => frontPanel.checkPrinterWindow(),
-        openMedia: (target) => mediaWindow.openFor(target),
-        paste: (text) => keyboard.sendRawKeyboard(autoBoot.stringToMachineKeys(text), true),
-        onAnyKeyDown,
-    },
-    accessibilitySwitches,
-    processor,
-    loop,
-    dbgr,
-    keys: panelKeys,
-    keyLayout,
-    target: document,
-});
 
 const modals = new Modals({ loop });
 if (!isDesktopApp() && canChooseFolder() && model.takesServiceRoms)
@@ -336,27 +264,8 @@ if (!isDesktopApp() && canChooseFolder() && model.takesServiceRoms)
     });
 openHelpOnTheTabForNow(() => loop.isPaused() || loop.mode === RunMode.debugging);
 
-const drives = new Drives({
-    fdc: processor.fdc,
-    hasDiscDrives: model.hasDiscDrives,
-    driveTracks,
-    confirm: modals.confirm.bind(modals),
-});
-const media = new MediaLoader({
-    processor,
-    model,
-    drives,
-    isSnapshotFile,
-    loadSnapshot: (file, buffer) => snapshots.loadStateFromFile(file, buffer),
-    recent: new RecentMedia(),
-});
 followMedia(media, urlState);
 addBrowserDiscs(media);
-const autoBoot = new Autoboot({
-    model,
-    processor,
-    sendKeys: (keysToSend, check) => keyboard.sendRawKeyboard(keysToSend, check),
-});
 addArchiveSources(media);
 const googleDriveSource = new GoogleDriveSource({ media });
 const machineSwitch = new MachineSwitch({ model, processor, fitted: takenFromHost, urlState, modals });
@@ -369,30 +278,6 @@ const snapshots = new SnapshotUI({
     modals,
     loop,
 });
-
-const inputs = new AnalogueInputs({
-    processor,
-    screenCanvas,
-    monitor: document.getElementById("cub-monitor"),
-    getGamepads: machine.spec.getGamepads,
-    settings,
-    audioHandler,
-    takeScreenClick: (x, y) => dbgr.showScreenByteAt(x, y),
-    takeScreenMenu: (e, x, y) => dbgr.offerScreenByteAt(e, x, y),
-    onNotice: notify,
-    onMicrophoneStatus: (status) => {
-        document.getElementById("micPermissionStatus").textContent = status;
-    },
-});
-if (settings.microphoneChannel !== undefined) {
-    // We need to use setTimeout to make sure this runs after the page has loaded
-    // This is needed because some browsers require user interaction for audio context
-    setTimeout(async () => {
-        await inputs.setupMicrophone();
-    }, 1000);
-}
-// Apply ADC source settings from URL parameters
-inputs.updateAdcSources(settings.mouseJoystickEnabled, settings.microphoneChannel);
 
 const frontPanel = new FrontPanel({ processor, model, printer, loop });
 

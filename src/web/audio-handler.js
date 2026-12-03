@@ -54,6 +54,7 @@ export class AudioHandler {
         this.onAudioState = onAudioState;
         this.onNotice = onNotice;
         this.noAudio = false;
+        this.disposed = false;
         /** Why there is no sound, set before `ready` resolves, or null; a context that is only suspended is not one. */
         this.failure = null;
         this.stats = {};
@@ -138,6 +139,7 @@ export class AudioHandler {
                 this._music5000workletnode.connect(context.destination);
             })
             .catch((error) => {
+                if (this.disposed) return;
                 console.error("Unable to initialise Music 5000 audio", error);
                 this.onNotice({
                     message: `The Music 5000 will be silent: its audio could not be started (${error?.message ?? error}). Reloading the page may help.`,
@@ -151,6 +153,7 @@ export class AudioHandler {
     // Lazily load smoothie and set up the audio stats chart.
     async _initStats(statsNode) {
         const { SmoothieChart, TimeSeries } = await import("smoothie");
+        if (this.disposed) return;
         this._TimeSeries = TimeSeries;
         this.chart = new SmoothieChart({
             tooltip: true,
@@ -241,6 +244,7 @@ export class AudioHandler {
     }
 
     _audioUnavailable(error) {
+        if (this.disposed) return;
         console.error("Unable to initialise audio", error);
         this.noAudio = true;
         const reason = error?.message ?? error;
@@ -328,5 +332,16 @@ export class AudioHandler {
         this.flushChipEvents();
         this._setEnabled(true);
         if (this.masterGain) this.masterGain.gain.value = 1;
+    }
+
+    /** Closes the audio contexts and stops the stats chart. */
+    dispose() {
+        this.disposed = true;
+        this.chart?.stop();
+        for (const context of [this.audioContext, this.audioContextM5000]) {
+            if (!context) continue;
+            context.onstatechange = null;
+            context.close().catch((error) => console.error("Error closing audio context:", error));
+        }
     }
 }

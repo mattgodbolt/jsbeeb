@@ -18,3 +18,6 @@ export class NoticeEvent extends Event {
         this.quietKey = quietKey;
     }
 }
+
+/** What an error says, for a notice: its message, or whatever was thrown, as text. */
+export const errorText = (error) => error?.message ?? `${error}`;

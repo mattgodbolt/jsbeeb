@@ -1,7 +1,7 @@
 import * as disc from "../fdc.js";
 import { DiscLayout } from "../disc.js";
 import { loadTapeFromData } from "../tapes.js";
-import { errorText, reportIgnoredFiles } from "./reporting.js";
+import { errorText } from "../notice.js";
 import { MediaResolver, Schemas, openIfZip, routeOf, splitImage } from "../media-resolver.js";
 import { MediaSlots } from "./media-slots.js";
 import { failingFor, LoadFailures } from "../loader.js";
@@ -49,8 +49,11 @@ export class MediaLoader extends EventTarget {
      * @param {Function} deps.isSnapshotFile says whether a dropped file is a save state
      * @param {Function} deps.loadSnapshot restores a dropped save state
      * @param {import("./media-catalogue.js").RecentMedia} deps.recent keeps what was loaded recently
+     * @param {(notice: { message: string, title: string }) => void} deps.onNotice
+     * @param {(description: string, error: unknown) => void} deps.onLoadFailure told of each load into a slot that
+     *   fails
      */
-    constructor({ processor, model, drives, isSnapshotFile, loadSnapshot, recent }) {
+    constructor({ processor, model, drives, isSnapshotFile, loadSnapshot, recent, onNotice, onLoadFailure }) {
         super();
         this.processor = processor;
         this.model = model;
@@ -60,7 +63,8 @@ export class MediaLoader extends EventTarget {
         this.browserSource = null;
         this.isSnapshotFile = isSnapshotFile;
         this.loadSnapshot = loadSnapshot;
-        this.slots = new MediaSlots({ loader: this, drives, processor, recent });
+        this.onNotice = onNotice;
+        this.slots = new MediaSlots({ loader: this, drives, processor, recent, onLoadFailure });
         this.listers = new Map();
         this.describers = new Map();
         /** Files opened this session, by key: the only media the URL cannot name. */
@@ -160,7 +164,7 @@ export class MediaLoader extends EventTarget {
         }
         // What a zip holds decides whether it is a tape or a disc, so it is opened first.
         const { name, data, ignored } = await openIfZip(file.name, new Uint8Array(arrayBuffer));
-        reportIgnoredFiles(name, ignored);
+        this.noteIgnoredFiles(name, ignored);
         if (isTapeName(name)) {
             const ref = await this.loadTapeFile(name, data, entry);
             return { kind: "tape", name, ref, words: `Loaded ${name} as the tape.` };
@@ -219,7 +223,7 @@ export class MediaLoader extends EventTarget {
         // * popping up a message that notes the disc has changed, and offers a way to make a local image
         // * Dialog box (ugh) saying "is this ok?"
         const { name, data, ignored } = await this.resolver.resolve("disc", discImage);
-        reportIgnoredFiles(name, ignored);
+        this.noteIgnoredFiles(name, ignored);
         const loaded = await failingFor(LoadFailures.badImage, () => disc.discFor(name, data, undefined, layout));
         if (route === "session") loaded.setOriginalImage(data);
         return loaded;
@@ -228,7 +232,15 @@ export class MediaLoader extends EventTarget {
     async loadTapeImage(tapeImage) {
         if (!tapeImage) return null;
         const { name, data, ignored } = await this.resolver.resolve("tape", tapeImage);
-        reportIgnoredFiles(name, ignored);
+        this.noteIgnoredFiles(name, ignored);
         return failingFor(LoadFailures.badImage, () => loadTapeFromData(name, data, this.model));
+    }
+
+    noteIgnoredFiles(name, ignored) {
+        if (!ignored.length) return;
+        this.onNotice({
+            message: `Loaded ${name}. The archive also holds ${ignored.join(", ")}, and only one file is loaded from it.`,
+            title: "Archive",
+        });
     }
 }

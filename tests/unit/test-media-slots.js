@@ -6,7 +6,7 @@ import { Drives } from "../../src/web/drives.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { discFor } from "../../src/fdc.js";
 import { SlotMedia, slotsOnFakes } from "../helpers/media-slots.js";
-import { deferred, ssdImage, teardownDom, toasts } from "./helpers.js";
+import { deferred, ssdImage, teardownDom } from "./helpers.js";
 
 const { elite, chuckie, opened } = SlotMedia;
 
@@ -15,10 +15,11 @@ describe("MediaSlots", () => {
     let tapeInterface;
     let loader;
     let slots;
+    let loadFailures;
     let changes;
 
     beforeEach(() => {
-        ({ fdc, tapeInterface, loader, slots } = slotsOnFakes());
+        ({ fdc, tapeInterface, loader, slots, loadFailures } = slotsOnFakes());
         changes = [];
         slots.addEventListener(SlotChangedEvent.type, ({ slot }) => changes.push(slot.name));
     });
@@ -57,7 +58,6 @@ describe("MediaSlots", () => {
         });
 
         it("shows the load in flight, and a failure with what failed", async () => {
-            vi.spyOn(console, "error").mockImplementation(() => {});
             const pending = deferred();
             loader.loadDiscImage.mockReturnValue(pending.promise);
             const loading = slots.load(slots.drive(0), elite);
@@ -66,7 +66,7 @@ describe("MediaSlots", () => {
             expect(await loading).toBe("failed");
             expect(slots.drive(0).busy).toBeNull();
             expect(slots.drive(0).failed).toEqual({ descriptor: elite, error: new Error("HTTP 404") });
-            expect(toasts()).toEqual([expect.stringContaining("Could not load Elite from STH archive: HTTP 404")]);
+            expect(loadFailures).toEqual([["Elite from STH archive", new Error("HTTP 404")]]);
         });
 
         it("ends up with the last load asked for, whichever finishes first", async () => {
@@ -90,7 +90,25 @@ describe("MediaSlots", () => {
             first.reject(new Error("late"));
             expect(await firstLoad).toBe("overtaken");
             expect(slots.drive(0).failed).toBeNull();
-            expect(toasts()).toEqual([]);
+            expect(loadFailures).toEqual([]);
+        });
+
+        it.each([
+            ["a load in flight that arrives", (pending) => pending.resolve(ssd("late.ssd"))],
+            ["a load in flight that fails", (pending) => pending.reject(new Error("late"))],
+            ["a load asked for after", () => slots.load(slots.drive(0), elite)],
+            ["media put in after", () => slots.put(slots.drive(0), ssd("dropped.ssd"), "session:dropped.ssd")],
+        ])("puts nothing in, reports nothing and fetches nothing more once disposed: %s", async (_, after) => {
+            const pending = deferred();
+            loader.loadDiscImage.mockReturnValueOnce(pending.promise).mockResolvedValue(ssd("elite.ssd"));
+            const inFlight = slots.load(slots.drive(0), elite);
+            slots.dispose();
+            await after(pending);
+            pending.resolve(null);
+            await inFlight;
+            expect(fdc.drives[0].disc).toBeUndefined();
+            expect(loadFailures).toEqual([]);
+            expect(loader.loadDiscImage).toHaveBeenCalledTimes(1);
         });
 
         it("settles a slot whose load resolved to nothing, without a failure", async () => {
@@ -98,7 +116,7 @@ describe("MediaSlots", () => {
             expect(await slots.load(slots.drive(0), elite)).toBe("nothing");
             expect(slots.drive(0).busy).toBeNull();
             expect(slots.drive(0).failed).toBeNull();
-            expect(toasts()).toEqual([]);
+            expect(loadFailures).toEqual([]);
         });
 
         it("takes the media a fetch of its own makes, and the reference it says it has", async () => {
@@ -116,7 +134,6 @@ describe("MediaSlots", () => {
         });
 
         it("notes what went in each slot as loaded recently, but not a load that failed", async () => {
-            vi.spyOn(console, "error").mockImplementation(() => {});
             loader.loadTapeImage.mockResolvedValue({ name: "chuckie.uef" });
             await slots.load(slots.deck, chuckie);
             slots.put(slots.drive(1), ssd("mine.ssd"), opened.ref, { inUrl: false });
@@ -128,13 +145,12 @@ describe("MediaSlots", () => {
         });
 
         it("fails a disc load, in words, on a machine without disc drives", async () => {
-            vi.spyOn(console, "error").mockImplementation(() => {});
             const drives = new Drives({
                 fdc,
                 hasDiscDrives: false,
                 driveTracks: [DriveTracks.auto, DriveTracks.auto],
             });
-            const none = new MediaSlots({ loader, drives, processor: { fdc, tapeInterface } });
+            const none = new MediaSlots({ loader, drives, processor: { fdc, tapeInterface }, onLoadFailure: () => {} });
             loader.loadDiscImage.mockResolvedValue(ssd("elite.ssd"));
             expect(await none.load(none.drive(0), elite)).toBe("failed");
             expect(none.drive(0).failed.error.message).toBe("This machine has no disc drives");

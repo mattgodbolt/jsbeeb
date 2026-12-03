@@ -8,15 +8,17 @@ import { DiscLayout } from "../../src/disc.js";
 import { discFor } from "../../src/fdc.js";
 import { toHfe } from "../../src/disc-hfe.js";
 import { createZipBlob } from "../../src/archive.js";
-import { ssdImage, teardownDom, toasts } from "./helpers.js";
+import { ssdImage, teardownDom } from "./helpers.js";
 
 const fileFor = (name, bytes) => new File([bytes], name);
 
 describe("MediaLoader", () => {
     let deps;
+    let notices;
     let sources;
 
     beforeEach(() => {
+        notices = [];
         deps = {
             processor: {
                 fdc: null,
@@ -28,7 +30,8 @@ describe("MediaLoader", () => {
             drives: { layoutForDrive: () => DiscLayout.auto, putDiscIn: vi.fn(), eject: vi.fn() },
             isSnapshotFile: (name) => name.endsWith(".snp"),
             loadSnapshot: vi.fn(),
-            recent: new RecentMedia(),
+            recent: new RecentMedia(() => window.localStorage),
+            onNotice: ({ message }) => notices.push(message),
         };
         sources = { sth: vi.fn(), tapeSth: vi.fn(), hfe: vi.fn(), drive: vi.fn(), browser: vi.fn() };
     });
@@ -63,10 +66,13 @@ describe("MediaLoader", () => {
             expect(loaded.name).toBe("ELITE.ssd");
         });
 
-        it("reports what an archive held besides the file it loaded", async () => {
-            sources.sth.mockResolvedValue({ name: "side1.ssd", data: ssdImage(), ignored: ["side2.ssd"] });
-            await make().loadDiscImage("sth:Game.zip");
-            expect(toasts()).toEqual([expect.stringContaining("side2.ssd")]);
+        it("reports what an archive held besides the file it loaded, and nothing when it held only that", async () => {
+            sources.sth.mockResolvedValueOnce({ name: "side1.ssd", data: ssdImage(), ignored: ["side2.ssd"] });
+            sources.sth.mockResolvedValueOnce({ name: "only.ssd", data: ssdImage(), ignored: [] });
+            const media = make();
+            await media.loadDiscImage("sth:Game.zip");
+            await media.loadDiscImage("sth:Only.zip");
+            expect(notices).toEqual([expect.stringContaining("Loaded side1.ssd. The archive also holds side2.ssd")]);
         });
 
         it("fetches an hfe: reference from the archive", async () => {

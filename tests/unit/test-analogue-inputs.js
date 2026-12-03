@@ -170,10 +170,14 @@ describe("AnalogueInputs", () => {
             deps.processor.amxMouse = amxMouse;
             monitor = document.getElementById("cub-monitor");
             monitor.requestPointerLock = vi.fn(async () => lockTo(monitor));
+            document.exitPointerLock = vi.fn();
             vi.spyOn(deps.screenCanvas, "getBoundingClientRect").mockReturnValue({ width: ScreenWidth });
         });
 
-        afterEach(() => lockTo(null));
+        afterEach(() => {
+            lockTo(null);
+            delete document.exitPointerLock;
+        });
 
         it("locks the pointer with the first click, which presses nothing, and presses buttons after", () => {
             make();
@@ -255,6 +259,30 @@ describe("AnalogueInputs", () => {
             expect(amxMouse.setButtons).toHaveBeenCalledWith(AmxButtons.middle);
         });
 
+        it("takes nothing from the mouse or the pointer lock once disposed", () => {
+            make().dispose();
+            lockTo(monitor);
+            document.dispatchEvent(new Event("pointerlockchange"));
+            lockTo(null);
+            document.dispatchEvent(new Event("pointerlockchange"));
+            send("mousedown", { buttons: 1 });
+            send("mousemove", { movementX: 100 });
+            expect(monitor.requestPointerLock).not.toHaveBeenCalled();
+            expect(amxMouse.setButtons).not.toHaveBeenCalled();
+            expect(amxMouse.move).not.toHaveBeenCalled();
+            expect(deps.audioHandler.tryResume).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ["lets go of a pointer lock it holds", () => monitor, [[]]],
+            ["leaves another element's pointer lock alone", () => document.body, []],
+        ])("%s when disposed", (_, holder, exits) => {
+            const inputs = make();
+            lockTo(holder());
+            inputs.dispose();
+            expect(document.exitPointerLock.mock.calls).toEqual(exits);
+        });
+
         it("takes nothing from the mouse where the machine has none", () => {
             delete deps.processor.amxMouse;
             make();
@@ -306,6 +334,20 @@ describe("AnalogueInputs", () => {
             expect(stopTrack).not.toHaveBeenCalled();
             inputs.updateAdcSources(false, undefined);
             expect(stopTrack).toHaveBeenCalledTimes(1);
+        });
+
+        it("stops its stream when disposed, and no longer resumes on a click", async () => {
+            deps.settings.microphoneChannel = 2;
+            const inputs = make();
+            inputs.updateAdcSources(false, 2);
+            await inputs.setupMicrophone();
+            const resumeOnClick = vi.spyOn(inputs, "ensureMicrophoneRunning");
+
+            inputs.dispose();
+            document.body.click();
+
+            expect(stopTrack).toHaveBeenCalledTimes(1);
+            expect(resumeOnClick).not.toHaveBeenCalled();
         });
 
         it("shares an in-flight permission request when the microphone moves channels", async () => {

@@ -97,6 +97,55 @@ describe("Display", () => {
         expect(fakeCanvas.paint).toHaveBeenCalledTimes(1);
     });
 
+    it("releases the canvas when disposed, and presents nothing after, however late the paint", () => {
+        const dispose = vi.fn();
+        const display = make({
+            makeCanvas: (canvasEl, filterClass) => (fakeCanvas = fakeCanvasFor(canvasEl, filterClass, { dispose })),
+        });
+        display.onPaint(paintedFrom(), 0, 0, FbWidth, 8);
+
+        display.dispose();
+        animationFrames.run();
+        display.onPaint(paintedFrom(), 0, 0, FbWidth, 8);
+        animationFrames.run();
+        display.present();
+
+        expect(dispose).toHaveBeenCalledTimes(1);
+        expect(fakeCanvas.paint).not.toHaveBeenCalled();
+    });
+
+    it("puts back the canvas it was given when disposed, where WebGL failed and a 2D copy took its place", () => {
+        // An element that has handed out a WebGL context, here one that fails to set up, never hands out a 2D one.
+        const spent = new WeakSet();
+        vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (type) {
+            if (type !== "2d") {
+                spent.add(this);
+                return {};
+            }
+            return spent.has(this)
+                ? null
+                : { fillRect() {}, createImageData: () => ({ data: new Uint8ClampedArray(4) }) };
+        });
+        vi.spyOn(console, "log").mockImplementation(() => {});
+        const holder = document.body.appendChild(document.createElement("div"));
+        holder.append(screenCanvas);
+        const display = new Display({
+            screenCanvas,
+            model: { isMaster: false, isAtom: false },
+            mode: "rgb",
+            fakeVideo: true,
+            onNotice: () => {},
+        });
+        const copy = display.screenCanvas;
+        expect(copy).not.toBe(screenCanvas);
+        expect(holder.firstChild).toBe(copy);
+
+        display.dispose();
+
+        expect(holder.firstChild).toBe(screenCanvas);
+        expect(holder.childNodes).toHaveLength(1);
+    });
+
     it("applies a persistence to the canvas only while the filter that declares it is in use", () => {
         const display = make({ mode: "pal" });
         fakeCanvas.setPersistence.mockClear();
