@@ -25,7 +25,8 @@ const LightsBarViewports = [
     { width: 390, height: 900, lines: 3 },
     { width: 1100, height: 650, lines: 2 },
 ];
-// Chrome floors an odd half-leading, so text in one font can sit half a pixel off a line it shares with another.
+// Chrome floors an odd half-leading, so text in one font can sit half a pixel off a line it shares with another,
+// which rounding the centres can make a whole one.
 const LineCentreSlackPx = 1;
 const Oswrch = 0xffee;
 const BasicOswrchCall = 0x8e33;
@@ -822,7 +823,7 @@ test("the disc controller panel's log keeps the newest line in view as lines com
             await frame();
             await frame();
         };
-        await lines(20);
+        await lines(35);
         const followed = {
             lines: log.childElementCount,
             first: log.firstElementChild.textContent,
@@ -834,7 +835,7 @@ test("the disc controller panel's log keeps the newest line in view as lines com
         return { followed, scrolledUp: { top: log.scrollTop, atBottom: atBottom() } };
     });
     expect(views).toEqual({
-        followed: { lines: 10000, first: "warning: write to unwired register: &0003=&02", atBottom: true },
+        followed: { lines: 10000, first: "warning: write to unwired register: &0003=&11", atBottom: true },
         scrolledUp: { top: 0, atBottom: false },
     });
 });
