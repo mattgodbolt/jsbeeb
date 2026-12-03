@@ -370,7 +370,6 @@ export class AtomPPIA extends WithKeyMatrix(PPIA) {
             portbpins: this.portbpins,
             portcpins: this.portcpins,
             creg: this.creg,
-            keys: this.keys.map((row) => Array.from(row)),
             lastSpeakerBit: this.lastSpeakerBit,
         };
     }
@@ -382,14 +381,6 @@ export class AtomPPIA extends WithKeyMatrix(PPIA) {
         this.portbpins = state.portbpins;
         this.portcpins = state.portcpins;
         this.creg = state.creg;
-        if (state.keys) {
-            for (let i = 0; i < state.keys.length; i++) {
-                this.keys[i].set(state.keys[i]);
-            }
-        }
         this.lastSpeakerBit = state.lastSpeakerBit;
-        // Which held key was forcing shift is not saved, so the matrix's shift is taken as the shift key's.
-        const [shiftCol, shiftRow] = ATOM.SHIFT;
-        this.shift.restore({ physicalShiftDown: !!this.keys[shiftCol][shiftRow], shiftOverrideActive: false });
     }
 }
