@@ -25,6 +25,8 @@ const LightsBarViewports = [
     { width: 390, height: 900, lines: 3 },
     { width: 1100, height: 650, lines: 2 },
 ];
+// Chrome floors an odd half-leading, so text in one font can sit half a pixel off a line it shares with another.
+const LineCentreSlackPx = 1;
 const Oswrch = 0xffee;
 const BasicOswrchCall = 0x8e33;
 const Unnamed = 0x3000;
@@ -157,7 +159,9 @@ test("every label and lamp in the lights bar sits on one of its shared lines, an
             items.every(({ fillsItsGroup }) => fillsItsGroup),
             `items not filling their group ${where}`,
         ).toBe(true);
-        expect(new Set(items.flatMap(({ centres }) => centres)).size, `lines ${where}`).toBe(lines);
+        const centres = [...new Set(items.flatMap((item) => item.centres))].sort((a, b) => a - b);
+        const lineCount = centres.filter((centre, i) => i === 0 || centre - centres[i - 1] > LineCentreSlackPx).length;
+        expect(lineCount, `lines ${where}`).toBe(lines);
     }
 });
 
@@ -812,13 +816,13 @@ test("the disc controller panel's log keeps the newest line in view as lines com
         const lines = async (frames) => {
             for (let value = 0; value < frames; ++value) {
                 await new Promise((resolve) => setTimeout(resolve));
-                for (let line = 0; line < 70; ++line) window.processor.fdc.write(3, value & 0xff);
+                for (let line = 0; line < 560; ++line) window.processor.fdc.write(3, value & 0xff);
                 await frame();
             }
             await frame();
             await frame();
         };
-        await lines(160);
+        await lines(20);
         const followed = {
             lines: log.childElementCount,
             first: log.firstElementChild.textContent,
@@ -830,7 +834,7 @@ test("the disc controller panel's log keeps the newest line in view as lines com
         return { followed, scrolledUp: { top: log.scrollTop, atBottom: atBottom() } };
     });
     expect(views).toEqual({
-        followed: { lines: 10000, first: "warning: write to unwired register: &0003=&11", atBottom: true },
+        followed: { lines: 10000, first: "warning: write to unwired register: &0003=&02", atBottom: true },
         scrolledUp: { top: 0, atBottom: false },
     });
 });
