@@ -25,7 +25,7 @@ const LightsBarViewports = [
     { width: 390, height: 900, lines: 3 },
     { width: 1100, height: 650, lines: 2 },
 ];
-// Chrome floors an odd half-leading, so text in one font can sit half a pixel off a line it shares with another,
+// Chrome floors half an odd leading, so text in one font can sit half a pixel off a line it shares with another,
 // which rounding the centres can make a whole one.
 const LineCentreSlackPx = 1;
 const Oswrch = 0xffee;
@@ -160,7 +160,7 @@ test("every label and lamp in the lights bar sits on one of its shared lines, an
             items.every(({ fillsItsGroup }) => fillsItsGroup),
             `items not filling their group ${where}`,
         ).toBe(true);
-        const centres = [...new Set(items.flatMap((item) => item.centres))].sort((a, b) => a - b);
+        const centres = items.flatMap((item) => item.centres).sort((a, b) => a - b);
         const lineCount = centres.filter((centre, i) => i === 0 || centre - centres[i - 1] > LineCentreSlackPx).length;
         expect(lineCount, `lines ${where}`).toBe(lines);
     }
