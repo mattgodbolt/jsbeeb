@@ -82,7 +82,7 @@ await beeb.keyboard.type("RUN\r");
   - [x] Our own events are exported classes (#1953)
   - [x] One function builds the running machine, with `dispose()` (#1948)
 - [ ] Audit of the API boundary between the machine's web layer, the site and embedders (#1956). `buildMachine`
-      traded the site's element ids for a long list of interdependent options with few defaults (`parsedQuery`,
+      traded main.js's set-up against the page's elements for a long list of interdependent options with few defaults (`parsedQuery`,
       `cmosStorage`, `recent` and many callbacks among them); the audit proposes how to pare that down to what an
       embedder must decide, with defaults for the rest
 - [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, nothing Node-only in the browser path,
