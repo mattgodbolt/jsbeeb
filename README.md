@@ -180,6 +180,12 @@ same for that row.
 - **Files from this computer:** drop one on the page, or open one from the window's footer. A disc goes into the
   aimed drive and a tape into the deck. The footer also makes a blank disc in this browser or on Google Drive, and
   connects Google Drive. Save states load from the **State** menu; see [Save State and Rewind](#save-state-and-rewind).
+- **Ordinary files dropped on the page** (a BBC file, or a folder or zip of them) go onto a DFS disc in the aimed
+  drive: added to the disc already there, or onto a new disc in its place, as you choose; jsbeeb asks before
+  replacing a file. Each file's name and load and execution addresses come from a `.inf` file dropped with it, or
+  RPCEmu's `,llllllll-eeeeeeee` and `,ffb` name suffixes; failing those, a file shaped like tokenised BASIC gets
+  BASIC's addresses, and anything else gets 0. Only side 0 of a double sided disc is added to. A disc or tape
+  image, or a zip, dropped with other files is refused, since it could only be a mistake.
 - **Each drive** has an eject latch, a 40/80 track switch (which pins the drive, so `drive0Tracks=` follows it in the
   URL), a **Save** menu to download the disc or copy it to Google Drive, **Surface** to open the disc visualiser, and
   **Report** to open it listing what is odd about the disc (bad CRCs, sectors claiming other tracks, unusual tracks),
@@ -614,8 +620,10 @@ For timing correctness, we have:
 
 Tests are run via npm scripts: `npm test` runs the whole suite. The vitest suites are `npm run test:unit`,
 `npm run test:integration` and `npm run test:shader`; CPU tests are `npm run test:cpu`, and the browser tests are
-`npm run test:e2e` (the shader and browser tests need Chrome installed). Please note it can take a while to run the
-whole test suite.
+`npm run test:e2e` (the shader and browser tests need Chrome installed). `E2E_PROJECT=chromium npm test` runs the
+browser tests in the Chromium that `npx playwright install chromium` fetches instead, which is what a Mac reached
+over SSH by an account with no desktop session needs: Chrome there crashes as each test closes. Please note it can
+take a while to run the whole test suite.
 
 The pre-commit hook runs the unit tests related to the staged files, with the suite's usual one worker per two hardware
 threads. vitest's own `VITEST_MAX_WORKERS`, a positive whole number, replaces that count in every vitest run it is set

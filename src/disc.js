@@ -3,6 +3,13 @@
 
 import { crc32 } from "./archive.js";
 import { IbmDiscFormat } from "./disc-format.js";
+import {
+    DfsEntryCountOffset,
+    DfsEntrySize,
+    DfsMaxFiles,
+    DfsSectorCountOffset,
+    readDfsCatalogue,
+} from "./dfs-catalogue.js";
 import { hexbyte } from "./hex.js";
 
 export const PulsesPerWord = 32;
@@ -619,13 +626,6 @@ function tracksWithData(data, numSides) {
     return Math.floor(lastUsed / (SsdTrackSize * numSides)) + 1;
 }
 
-// The DFS catalogue is the first two sectors of a side. Sector 1 holds how many files there are and
-// how many sectors the disc has.
-const DfsEntryCountOffset = 0x105;
-const DfsSectorCountOffset = 0x106;
-const DfsEntrySize = 8;
-const DfsMaxEntries = 31;
-
 /**
  * Whether an SSD or DSD image was written by a 40 track drive. Only its catalogue can say: images
  * are routinely padded out or cut short, so their size means nothing.
@@ -638,7 +638,7 @@ export function sniffDfsLayout(data, isDsd) {
     const contiguous = (reason) => ({ is40Track: false, reason });
     if (data.length < 2 * SsdSectorSize) return contiguous("it is smaller than a catalogue");
     const entryBytes = data[DfsEntryCountOffset];
-    if (entryBytes % DfsEntrySize !== 0 || entryBytes > DfsMaxEntries * DfsEntrySize)
+    if (entryBytes % DfsEntrySize !== 0 || entryBytes > DfsMaxFiles * DfsEntrySize)
         return contiguous(`its catalogue claims ${entryBytes} bytes of file entries`);
     const sectors = ((data[DfsSectorCountOffset] & 3) << 8) | data[DfsSectorCountOffset + 1];
     const reason = `its catalogue claims ${sectors} sectors`;
@@ -648,14 +648,6 @@ export function sniffDfsLayout(data, isDsd) {
     if (tracks > IbmDiscFormat.tracksPerDisc / 2) return contiguous(`it holds data as far as track ${tracks - 1}`);
     return { is40Track: true, reason };
 }
-
-// The title is split across the two catalogue sectors, and the cycle number follows its second half.
-const DfsTitleFirstHalf = 8;
-const DfsTitleSecondHalf = 4;
-const DfsCycleOffset = 4;
-const DfsEntryCountInSector1 = DfsEntryCountOffset - SsdSectorSize;
-
-const isPrintableAscii = (byte) => byte >= 0x20 && byte < 0x7f;
 
 /**
  * What the DFS catalogue on one side of a loaded disc says it is called, and how many times it
@@ -675,11 +667,8 @@ export function dfsCatalogue(disc, isSideUpper = false) {
     const sector0 = sectors.get(0);
     const sector1 = sectors.get(1);
     if (!sector0 || !sector1) return null;
-    const entryBytes = sector1[DfsEntryCountInSector1];
-    if (entryBytes % DfsEntrySize !== 0 || entryBytes > DfsMaxEntries * DfsEntrySize) return null;
-    const titleBytes = [...sector0.subarray(0, DfsTitleFirstHalf), ...sector1.subarray(0, DfsTitleSecondHalf)];
-    const title = String.fromCharCode(...titleBytes.filter(isPrintableAscii)).trimEnd();
-    return { title, cycle: hexbyte(sector1[DfsCycleOffset]) };
+    const catalogue = readDfsCatalogue(new Uint8Array([...sector0, ...sector1]));
+    return catalogue && { title: catalogue.title, cycle: hexbyte(catalogue.cycle) };
 }
 
 // One track could match by luck; a disc's worth of them could not.
@@ -713,6 +702,40 @@ export function sniffSurfaceLayout(disc, isSideUpper) {
 }
 
 /**
+ * Writes logical track `track` of an SSD onto `disc` as Acorn's *FORM lays it out, at the place on the surface a
+ * drive stepping `trackStep` tracks at a time finds it.
+ *
+ * @param {function(Number): Uint8Array} sectorData each sector's 256 bytes, by its number
+ */
+function buildSsdTrack(disc, isSideUpper, track, trackStep, sectorData) {
+    const firstSector = (SsdSectorsPerTrack - ((SsdTrackSkew * track) % SsdSectorsPerTrack)) % SsdSectorsPerTrack;
+    // A track rebuilt where an HFE put it can be any length; this layout is for a standard one.
+    disc.getTrack(isSideUpper, track * trackStep).length = IbmDiscFormat.bytesPerTrack;
+    const trackBuilder = disc.buildTrack(isSideUpper, track * trackStep);
+    // Sync pattern at start of track, as the index pulse starts, aka GAP 5.
+    trackBuilder.appendRepeatFmByte(0xff, IbmDiscFormat.stdGap1FFs).appendRepeatFmByte(0x00, IbmDiscFormat.stdSync00s);
+    for (let slot = 0; slot < SsdSectorsPerTrack; ++slot) {
+        const sector = (firstSector + slot) % SsdSectorsPerTrack;
+        trackBuilder.appendFmSector({
+            idMark: IbmDiscFormat.idMarkDataPattern,
+            dataMark: IbmDiscFormat.dataMarkDataPattern,
+            track,
+            head: 0,
+            sector,
+            lengthCode: SectorLengthCode,
+            data: sectorData(sector),
+        });
+        if (slot !== SsdSectorsPerTrack - 1) {
+            // Sync pattern between sectors, aka GAP 3.
+            trackBuilder
+                .appendRepeatFmByte(0xff, IbmDiscFormat.std10SectorGap3FFs)
+                .appendRepeatFmByte(0x00, IbmDiscFormat.stdSync00s);
+        }
+    }
+    trackBuilder.fillFmByte(0xff);
+}
+
+/**
  * Load a disc image in SSD (Single Sided Disc) or DSD (Double Sided Disc) format
  * @param {Disc} disc - The disc object to load into
  * @param {Uint8Array} data - The disc image data
@@ -743,36 +766,12 @@ export function loadSsd(disc, data, isDsd, onChange) {
     );
 
     for (let track = 0; track < numTracks; ++track) {
-        const firstSector = (SsdSectorsPerTrack - ((SsdTrackSkew * track) % SsdSectorsPerTrack)) % SsdSectorsPerTrack;
         for (let side = 0; side < numSides; ++side) {
             const trackOffset = (track * numSides + side) * SsdTrackSize;
-            const trackBuilder = disc.buildTrack(side === 1, track * trackStep);
-            // Sync pattern at start of track, as the index pulse starts, aka GAP 5.
-            trackBuilder
-                .appendRepeatFmByte(0xff, IbmDiscFormat.stdGap1FFs)
-                .appendRepeatFmByte(0x00, IbmDiscFormat.stdSync00s);
-
-            for (let slot = 0; slot < SsdSectorsPerTrack; ++slot) {
-                const sector = (firstSector + slot) % SsdSectorsPerTrack;
+            buildSsdTrack(disc, side === 1, track, trackStep, (sector) => {
                 const offset = trackOffset + sector * SsdSectorSize;
-                trackBuilder.appendFmSector({
-                    idMark: IbmDiscFormat.idMarkDataPattern,
-                    dataMark: IbmDiscFormat.dataMarkDataPattern,
-                    track,
-                    head: 0,
-                    sector,
-                    lengthCode: SectorLengthCode,
-                    data: offset < data.length ? data.subarray(offset, offset + SsdSectorSize) : blankSector,
-                });
-
-                if (slot !== SsdSectorsPerTrack - 1) {
-                    // Sync pattern between sectors, aka GAP 3.
-                    trackBuilder
-                        .appendRepeatFmByte(0xff, IbmDiscFormat.std10SectorGap3FFs)
-                        .appendRepeatFmByte(0x00, IbmDiscFormat.stdSync00s);
-                }
-            }
-            trackBuilder.fillFmByte(0xff);
+                return offset < data.length ? data.subarray(offset, offset + SsdSectorSize) : blankSector;
+            });
         }
     }
 
@@ -930,6 +929,50 @@ export function toSsdOrDsd(disc, { force = false } = {}) {
         numTracks = Math.max(numTracks, sector.trackNumber + 1);
     }
     return result.slice(0, numTracks * numSides * SsdTrackSize);
+}
+
+/**
+ * One side of a disc as a DFS sees it: its sectors in order, logical track by logical track.
+ *
+ * @param {Disc} disc
+ * @param {boolean} isSideUpper
+ * @returns {Uint8Array}
+ * @throws if the disc holds anything an SSD or DSD cannot, as toSsdOrDsd does
+ */
+export function sectorSide(disc, isSideUpper) {
+    const image = toSsdOrDsd(disc);
+    const numSides = disc.isDoubleSided ? 2 : 1;
+    const tracks = disc.is40Track ? SsdTracksPerDisc / 2 : SsdTracksPerDisc;
+    const side = new Uint8Array(tracks * SsdTrackSize);
+    for (let track = 0; track < tracks; ++track) {
+        const offset = (track * numSides + (isSideUpper ? 1 : 0)) * SsdTrackSize;
+        side.set(image.subarray(offset, offset + SsdTrackSize), track * SsdTrackSize);
+    }
+    return side;
+}
+
+/**
+ * Writes `side` back over what sectorSide gave, rebuilding only the tracks that differ, and tells the disc's
+ * listeners of each, as a drive's write would.
+ *
+ * @param {Disc} disc
+ * @param {boolean} isSideUpper
+ * @param {Uint8Array} side
+ */
+export function writeSectorSide(disc, isSideUpper, side) {
+    const before = sectorSide(disc, isSideUpper);
+    if (side.length !== before.length)
+        throw new Error(`A side of this disc is ${before.length} bytes, not ${side.length}`);
+    const trackStep = disc.is40Track ? 2 : 1;
+    for (let track = 0; track < side.length / SsdTrackSize; ++track) {
+        const start = track * SsdTrackSize;
+        const wanted = side.subarray(start, start + SsdTrackSize);
+        if (wanted.every((byte, i) => byte === before[start + i])) continue;
+        buildSsdTrack(disc, isSideUpper, track, trackStep, (sector) =>
+            wanted.subarray(sector * SsdSectorSize, (sector + 1) * SsdSectorSize),
+        );
+        disc.trackRewritten(isSideUpper, track * trackStep);
+    }
 }
 
 export class Disc {
@@ -1137,10 +1180,16 @@ export class Disc {
         const trackObj = this.getTrack(isSideUpper, trackNum);
         trackObj.pulses2Us.fill(0);
         trackObj.length = IbmDiscFormat.bytesPerTrack;
+        this.trackRewritten(isSideUpper, trackNum);
+    }
+
+    /** Marks a track changed other than through writePulses, and tells the listeners, as flushWrites does. */
+    trackRewritten(isSideUpper, trackNum) {
         const dirtyKey = trackNum | (isSideUpper ? 0x100 : 0);
         this._snapshotDirtyTracks.add(dirtyKey);
         this._everDirtyTracks.add(dirtyKey);
         this.setTrackUsed(isSideUpper, trackNum);
+        const trackObj = this.getTrack(isSideUpper, trackNum);
         for (const listener of this._trackWriteListeners) listener(isSideUpper, trackNum, trackObj);
     }
 

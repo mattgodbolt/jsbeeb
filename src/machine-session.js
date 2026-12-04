@@ -21,7 +21,7 @@ import { findModel } from "./models.js";
 import { PagedView, requireBank } from "./paging.js";
 import { hexbyte, hexword } from "./hex.js";
 import { copySnapshot } from "./6502.js";
-import { LandedEvent, ReplayHistory, finished, snapshotCycle } from "./replay.js";
+import { LandedEvent, ReplayHistory, finished, resetFromHost, snapshotCycle } from "./replay.js";
 import { recentInstructions } from "./instruction-trace.js";
 import { RewindBuffer } from "./rewind.js";
 import { cycleCount } from "./lockstep.js";
@@ -270,8 +270,7 @@ export class MachineSession {
      * @param {boolean} [hard=true] - true for power-on reset, false for soft reset
      */
     reset(hard = true) {
-        if (!hard) this._machine.processor.inputLog?.record({ kind: "reset" });
-        this._machine.processor.reset(hard);
+        resetFromHost(this._machine.processor, hard);
         if (hard) this._restartHistory();
         this._pendingOutput = [];
     }

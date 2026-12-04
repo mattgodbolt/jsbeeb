@@ -24,6 +24,9 @@ export function parseInf(text) {
     return { load: hexOrZero(load), exec: hexOrZero(exec), locked };
 }
 
+/** @returns {string} the name a `.inf` line gives its file, as `$.NAME` or `NAME`, or "" if it gives none */
+export const infName = (text) => text.trim().split(/\s+/)[0];
+
 export function formatInf(name, { load, exec, locked, length }) {
     return `$.${name}  ${hexUpper(load, 8)} ${hexUpper(exec, 8)} ${hexUpper(length, 8)}${locked ? " L" : ""}\n`;
 }

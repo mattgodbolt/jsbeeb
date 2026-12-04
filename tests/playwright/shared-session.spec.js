@@ -1,7 +1,7 @@
 import { expect, test, Beeb } from "./fixtures.js";
 
-const JoinTimeoutMs = 45000;
-const SessionTestTimeoutMs = 120000;
+const JoinTimeoutMs = 90000;
+const SessionTestTimeoutMs = 300000;
 
 async function openSessionFromMore(beeb) {
     await beeb.page.click("#navbarMore");

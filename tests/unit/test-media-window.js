@@ -97,6 +97,8 @@ describe("MediaWindow", () => {
             loadDiscImage: vi.fn(),
             loadTapeImage: vi.fn(),
             openFile: vi.fn(),
+            isSnapshotFile: () => false,
+            loadDiscFile: vi.fn(),
         });
         media.slots = new MediaSlots({
             loader: media,
@@ -126,6 +128,7 @@ describe("MediaWindow", () => {
             },
             machineSwitch: new MachineSwitch({ model, processor, urlState, modals: { confirm } }),
             urlState,
+            modals: { choose: vi.fn(), confirm },
         };
     });
 
@@ -1188,13 +1191,13 @@ describe("MediaWindow", () => {
         });
 
         it.each([
-            ["picked in the footer", pickFile],
-            ["dropped on the page", dropFile],
-        ])("reports a file %s that could not be opened, and stays open", async (_, open) => {
+            ["picked in the footer, whatever its name", pickFile, "mine.txt"],
+            ["dropped on the page", dropFile, "mine.ssd"],
+        ])("reports a file %s that could not be opened, and stays open", async (_, open, name) => {
             quietErrors();
             deps.media.openFile.mockRejectedValue(new Error("not a disc"));
             await openWith([]);
-            open("mine.txt");
+            open(name);
             await vi.waitFor(() => expect(toasts()).toEqual([expect.stringContaining("not a disc")]));
             expect(panel().hidden).toBe(false);
         });
@@ -1328,7 +1331,7 @@ describe("MediaWindow", () => {
             dragEvent("dragover", claimant);
             expect(text(zone())).toBe("Drop a label file labels name addresses");
             dragEvent("dragover");
-            expect(text(zone())).toContain("Drop a disc, tape or save state");
+            expect(text(zone())).toContain("Drop a disc, tape, save state or files");
             dragEvent("drop", claimant);
             await new Promise((resolve) => setTimeout(resolve, 0));
             expect(zone().hidden).toBe(true);
@@ -1369,6 +1372,37 @@ describe("MediaWindow", () => {
             await vi.waitFor(() => expect(toasts()).toHaveLength(1));
             expect(deps.autoboot).toHaveBeenCalledTimes(ticked ? 1 : 0);
             expect(deps.processor.reset).toHaveBeenCalledTimes(ticked ? 1 : 0);
+        });
+
+        it.each([0, 1])(
+            "puts an ordinary file on a new disc in drive %s, says so, and never boots it",
+            async (drive) => {
+                const window = await openWith([]);
+                setTick(true);
+                aim(String(drive));
+                dropFile("LOADER");
+                await vi.waitFor(() =>
+                    expect(toasts()).toEqual([expect.stringContaining(`on a new disc, LOADER.ssd, in drive ${drive}`)]),
+                );
+                expect(deps.media.loadDiscFile).toHaveBeenCalledWith(
+                    "LOADER.ssd",
+                    expect.any(Uint8Array),
+                    drive,
+                    "drop",
+                );
+                expect(deps.media.openFile).not.toHaveBeenCalled();
+                expect(deps.autoboot).not.toHaveBeenCalled();
+                expect(deps.processor.reset).not.toHaveBeenCalled();
+                expect(window.isOpen).toBe(false);
+            },
+        );
+
+        it("opens whatever is dropped as before on a machine without DFS drives", async () => {
+            deps.model = { isAtom: true, hasDiscDrives: true };
+            make();
+            dropFile("game.40t");
+            await vi.waitFor(() => expect(deps.media.openFile).toHaveBeenCalledWith(expect.anything(), 0, "drop"));
+            expect(deps.media.loadDiscFile).not.toHaveBeenCalled();
         });
 
         it("does not boot a tape or a restored state, whatever the tick says", async () => {

@@ -124,7 +124,6 @@ export class KeyboardSetup {
             const text = evt.clipboardData?.getData("text/plain");
             if (text) actions.paste(text);
         });
-        // The document's keys are let go when the window loses focus, by the page (page-actions.js).
         if (target instanceof Element)
             listen("focusout", (evt) => {
                 if (!this.resettingInputMethod && !target.contains(evt.relatedTarget)) keyboard.clearKeys();
