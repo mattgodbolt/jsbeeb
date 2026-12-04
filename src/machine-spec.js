@@ -1,6 +1,7 @@
 import { Cmos } from "./cmos.js";
 import { FakeDdNoise } from "./ddnoise.js";
 import { MasterAnfsRom } from "./econet.js";
+import { KeyLayout } from "./keymap.js";
 import { splitImage } from "./media-resolver.js";
 import { FakeMusic5000 } from "./music5000.js";
 import { Pcd8572 } from "./pcd8572.js";
@@ -15,8 +16,10 @@ const NullUserPort = {
     },
 };
 
+export const MidiInterrupt = Object.freeze({ none: "none", irq: "irq", nmi: "nmi" });
+
 const SpecDefaults = {
-    keyLayout: "physical",
+    keyLayout: KeyLayout.physical,
     cpuMultiplier: 1,
     tubeCpuMultiplier: 1,
     videoCyclesBatch: 0,
@@ -27,7 +30,7 @@ const SpecDefaults = {
     vdfsStore: null,
     hasMidiInterface: false,
     midiAddress: 0xfc00,
-    midiInterrupt: "none",
+    midiInterrupt: MidiInterrupt.none,
     midiOutput: null,
     bankRoms: [],
     extraRoms: [],

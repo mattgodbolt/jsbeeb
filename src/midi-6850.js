@@ -1,4 +1,5 @@
 import { IrqSource } from "./6502.js";
+import { MidiInterrupt } from "./machine-spec.js";
 
 const TransmitDataRegisterEmpty = 0x02;
 const MidiFrameBits = 10;
@@ -9,6 +10,7 @@ export class Midi6850 {
         this.cpu = cpu;
         this.scheduler = scheduler;
         this.midiOutput = midiOutput;
+        if (!Object.values(MidiInterrupt).includes(interrupt)) throw new Error(`Unknown MIDI interrupt: ${interrupt}`);
         this.interrupt = interrupt;
         this.nmiSource = nmiSource;
         this.transmitCompleteTask = scheduler.newTask(() => {
@@ -60,9 +62,9 @@ export class Midi6850 {
 
     updateInterrupt() {
         const asserted = this.transmitIrq();
-        if (this.interrupt === "irq" && asserted) this.cpu.interrupt |= IrqSource.midi;
+        if (this.interrupt === MidiInterrupt.irq && asserted) this.cpu.interrupt |= IrqSource.midi;
         else this.cpu.interrupt &= ~IrqSource.midi;
-        this.cpu.setNmi(this.nmiSource, this.interrupt === "nmi" && asserted);
+        this.cpu.setNmi(this.nmiSource, this.interrupt === MidiInterrupt.nmi && asserted);
     }
 
     snapshotState() {

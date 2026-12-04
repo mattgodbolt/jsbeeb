@@ -24,7 +24,7 @@ import { addBrowserDiscs } from "./web/local-disc.js";
 import { addArchiveSources } from "./web/archive-sources.js";
 import { GoogleDriveSource } from "./web/google-drive-source.js";
 import { isSnapshotFile, SnapshotUI } from "./web/snapshot-ui.js";
-import { persistenceSettings } from "./web/canvas.js";
+import { DisplayMode, persistenceSettings } from "./web/canvas.js";
 import { Layout } from "./web/layout.js";
 import { LoopErrorEvent, PauseEvent, RunMode, TickEvent, TurboEvent } from "./web/emulation-loop.js";
 import { buildMachine } from "./web/build-machine.js";
@@ -216,7 +216,7 @@ const {
         document.getElementById("micPermissionStatus").textContent = status;
     },
     onMissingVideoNula: answerMissingVideoNula({ inSession: () => !!loop.lockstep, settings }),
-    onNulaOverComposite: answerNulaOverComposite({ switchToRgb: () => settings.set({ displayMode: "rgb" }) }),
+    onNulaOverComposite: answerNulaOverComposite({ switchToRgb: () => settings.set({ displayMode: DisplayMode.rgb }) }),
 });
 const speak = (enabled) => {
     speechOutput.enabled = enabled;

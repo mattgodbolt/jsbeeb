@@ -8,6 +8,7 @@ import {
     getKeyMap,
     hostKeyCodes,
     keyCodes,
+    KeyLayout,
     ShiftOverride,
     stringToBBCKeys,
     userKeymap,
@@ -154,11 +155,15 @@ describe("Building a key map", function () {
         ["BBC", getKeyMap],
         ["Master Compact", (layout) => getKeyMap(layout, compactKeyForCharacter)],
         ["Atom", getKeyMapAtom],
-    ])("binds no host key to two machine keys in any layout of the %s", function (_machine, build) {
-        const log = vi.spyOn(console, "log").mockImplementation(() => {});
-        for (const layout of ["physical", "gaming", "natural"]) build(layout);
-        expect(log).not.toHaveBeenCalled();
-    });
+    ])(
+        "binds no host key to two machine keys in any layout of the %s, and knows no other layout",
+        function (_machine, build) {
+            const log = vi.spyOn(console, "log").mockImplementation(() => {});
+            for (const layout of Object.values(KeyLayout)) build(layout);
+            expect(log).not.toHaveBeenCalled();
+            expect(() => build("dvorak")).toThrow("Unknown key layout: dvorak");
+        },
+    );
 });
 
 describe("How the BBC alone types a character", function () {

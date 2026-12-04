@@ -1,4 +1,4 @@
-import { isUserRemapped, keyCodes } from "../keymap.js";
+import { isUserRemapped, keyCodes, KeyLayout } from "../keymap.js";
 import { Typist } from "../typist.js";
 import { NoticeEvent } from "../notice.js";
 
@@ -28,7 +28,7 @@ const isComposing = (evt) => evt.key === "Process" || evt.keyCode === InputMetho
  * @property {Function} inputEnabledFunction - A function to check if input is enabled
  * @property {Function} runningFunction - Whether the machine is running, and so takes keys
  * @property {Function} [resetInputMethodFunction] - Drops a dead key the host's input method is holding
- * @property {string} [keyLayout="physical"] - The keyboard layout
+ * @property {string} [keyLayout=KeyLayout.physical] - The keyboard layout, a KeyLayout
  */
 
 /**
@@ -47,7 +47,7 @@ export class Keyboard extends EventTarget {
             shortcutsBlockedFunction,
             runningFunction,
             resetInputMethodFunction = () => {},
-            keyLayout = "physical",
+            keyLayout = KeyLayout.physical,
         } = config;
 
         // Core components
@@ -120,7 +120,7 @@ export class Keyboard extends EventTarget {
         if (isUserRemapped(evt.code)) return evt.code;
         // Even in the natural layout, a keypad key is the Master's keypad, not the character it types.
         if (evt.code?.startsWith("Numpad")) return KeypadNavigationKeys.has(evt.key) ? evt.key : evt.code;
-        if (this.keyLayout !== "natural") return evt.code;
+        if (this.keyLayout !== KeyLayout.natural) return evt.code;
         return evt.key?.length === 1 ? evt.key : evt.code;
     }
 
