@@ -97,6 +97,17 @@ export class LoopErrorEvent extends Event {
     }
 }
 
+/** The loop's `mode` was set, to the RunMode `mode`; once for each go, stop or step, even to the mode it had. */
+export class RunModeEvent extends Event {
+    static type = "run-mode";
+
+    constructor(mode) {
+        super(RunModeEvent.type);
+        /** @type {string} a RunMode */
+        this.mode = mode;
+    }
+}
+
 /** The machine's state is being replaced, so neither a debugger run to a stop nor what was captured before applies. */
 export class ReplacingStateEvent extends Event {
     static type = "replacing-state";
@@ -142,7 +153,6 @@ export class EmulationLoop extends EventTarget {
         processor,
         display,
         audioHandler,
-        dbgr,
         gamepad,
         clocksPerSecond,
         cpuSpeed,
@@ -155,7 +165,6 @@ export class EmulationLoop extends EventTarget {
         this.processor = processor;
         this.display = display;
         this.audioHandler = audioHandler;
-        this.dbgr = dbgr;
         this.gamepad = gamepad;
         this.clocksPerSecond = clocksPerSecond;
         this.maxCyclesPerTick = clocksPerSecond / 10;
@@ -199,7 +208,6 @@ export class EmulationLoop extends EventTarget {
     }
 
     replacingState() {
-        this.dbgr.replacingState();
         this.dispatchEvent(new ReplacingStateEvent());
     }
 
@@ -214,14 +222,15 @@ export class EmulationLoop extends EventTarget {
 
     stop(debug) {
         this.setMode(debug ? RunMode.debugging : RunMode.paused);
-        if (debug) this.dbgr.debug(this.processor.pc);
     }
 
     setMode(mode) {
         const wasPaused = this.isPaused();
         this.mode = mode;
         if (this.isPaused() !== wasPaused) this.dispatchEvent(new PauseEvent());
-        if (mode !== RunMode.debugging) this.dbgr.hide();
+        // Debugging is announced once the machine has stopped, and anything else before it starts or stops.
+        const debugging = mode === RunMode.debugging;
+        if (!debugging) this.dispatchEvent(new RunModeEvent(mode));
         if (!this.wanted()) {
             if (this.running) this.halt();
         } else if (this.holds.size === 0) {
@@ -231,6 +240,7 @@ export class EmulationLoop extends EventTarget {
                 `Emulator held by ${[...this.holds].map((hold) => hold.reason).join(", ")}; it runs when they let go`,
             );
         }
+        if (debugging) this.dispatchEvent(new RunModeEvent(mode));
     }
 
     // A step is taken inside a pause, not out of it.

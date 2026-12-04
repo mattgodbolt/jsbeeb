@@ -101,6 +101,9 @@ export function romsForFittings({
     return { fittedRoms, extraRoms: remaining };
 }
 
+/** The CPU's debugger hook for a machine with no debugger attached to it. */
+export const NoDebugger = Object.freeze({ setCpu() {} });
+
 /** Peripherals that go nowhere, for a machine run headless; `econet` is fitted if given. `model` picks the CMOS RAM,
  * so a Compact needs it for its EEPROM, and applies its CMOS override; the chip keeps its settings in
  * `cmosPersistence` if given. */
@@ -112,7 +115,7 @@ export function nullIo({
     cmosPersistence,
 } = {}) {
     return {
-        dbgr: { setCpu() {} },
+        dbgr: NoDebugger,
         video,
         soundChip,
         ddNoise: new FakeDdNoise(),

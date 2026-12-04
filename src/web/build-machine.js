@@ -37,7 +37,7 @@ const ReportingCallbacks = [
  * @property {import("./keyboard.js").Keyboard} keyboard
  * @property {Drives} drives
  * @property {MediaLoader} media with its `slots`
- * @property {AnalogueInputs} inputs
+ * @property {AnalogueInputs} inputs which offers each click on the screen as a ScreenClickEvent
  * @property {Printer} printer
  * @property {SpeechOutput} speechOutput
  * @property {MachineOperations} operations what is done to the machine as a whole: starting and booting it, resets,
@@ -75,9 +75,9 @@ const ReportingCallbacks = [
  * @param {import("./gamepads.js").GamePad} options.gamepad
  * @param {import("./midi-output.js").MidiOutput} options.midiOutput
  * @param {object | null} [options.vdfsStore] the folder VDFS serves, if any
- * @param {import("./debug.js").Debugger} options.dbgr
  * @param {import("./panel-keys.js").PanelKeys} options.keys the panels' keys, which a pause's keys join
- * @param {object} options.actions the shortcuts' actions the page owns: openRewind(), openPrinter(), openMedia(target)
+ * @param {object} options.actions the shortcuts' actions the page owns: toggleDebugger(), toggleDebugPanels(),
+ *   openRewind(), openPrinter(), openMedia(target)
  * @param {(filename: string, buffer: ArrayBuffer) => boolean} options.isSnapshotFile
  * @param {(file: File, buffer: ArrayBuffer) => Promise<boolean>} options.loadSnapshot
  * @param {(message: string, yes: string, no: string) => Promise<boolean>} options.confirm asks the user a question
@@ -127,7 +127,6 @@ function assemble({
     gamepad,
     midiOutput,
     vdfsStore = null,
-    dbgr,
     keys,
     actions,
     isSnapshotFile,
@@ -205,7 +204,6 @@ function assemble({
         midiOutput,
         video,
         audioHandler,
-        dbgr,
         gamepad,
         cmosStorage,
         onNotice,
@@ -216,7 +214,6 @@ function assemble({
         processor,
         display,
         audioHandler,
-        dbgr,
         gamepad,
         clocksPerSecond: (cpuMultiplier * cpuSpeed) | 0,
         cpuSpeed,
@@ -240,7 +237,6 @@ function assemble({
         accessibilitySwitches,
         processor,
         loop,
-        dbgr,
         keys,
         keyLayout,
         target: keyboardTarget,
@@ -294,8 +290,6 @@ function assemble({
         getGamepads: machine.spec.getGamepads,
         settings,
         audioHandler,
-        takeScreenClick: (x, y) => dbgr.showScreenByteAt(x, y),
-        takeScreenMenu: (e, x, y) => dbgr.offerScreenByteAt(e, x, y),
         onNotice,
         onMicrophoneStatus,
     });

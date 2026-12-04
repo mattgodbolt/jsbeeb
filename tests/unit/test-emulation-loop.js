@@ -10,6 +10,7 @@ import {
     ReplacingStateEvent,
     RewindCaptureEvent,
     RunMode,
+    RunModeEvent,
     RunningEvent,
     TickEvent,
     TurboEvent,
@@ -52,7 +53,6 @@ describe("EmulationLoop", () => {
                 flushChipEvents: vi.fn(),
                 takeEventCounts: () => ({ leadMinMs: 1, stall: 0, skip: 0 }),
             },
-            dbgr: { debug: vi.fn(), hide: vi.fn(), replacingState: vi.fn() },
             gamepad: { update: vi.fn() },
             clocksPerSecond: ClocksPerSecond,
             cpuSpeed: ClocksPerSecond,
@@ -71,6 +71,13 @@ describe("EmulationLoop", () => {
     const make = () => new EmulationLoop(deps);
     const lockstepStub = () => ({ execute: vi.fn(() => true) });
     const cyclesExecuted = () => deps.processor.execute.mock.calls.map(([cycles]) => cycles);
+
+    /** Each RunModeEvent from here on, as the mode and whether the loop was running when it was raised. */
+    const modesSeen = (loop) => {
+        const seen = [];
+        loop.addEventListener(RunModeEvent.type, ({ mode }) => seen.push([mode, loop.isRunning()]));
+        return seen;
+    };
 
     const started = () => {
         const loop = make();
@@ -91,7 +98,6 @@ describe("EmulationLoop", () => {
         expect(onRunning.runningWas).toEqual([true, false]);
         expect(deps.processor.stop).toHaveBeenCalled();
         expect(deps.audioHandler.mute).toHaveBeenCalled();
-        expect(deps.dbgr.debug).not.toHaveBeenCalled();
     });
 
     it("turns the wall clock into cycles", () => {
@@ -244,19 +250,11 @@ describe("EmulationLoop", () => {
         expect(turbos).toEqual([true, false]);
     });
 
-    it("stops into the debugger when the processor stops itself", () => {
-        const loop = started();
-        deps.processor.execute.mockReturnValue(false);
-        vi.advanceTimersByTime(TickMs);
-        expect(loop.isRunning()).toBe(false);
-        expect(deps.dbgr.debug).toHaveBeenCalledWith(0x1234);
-        expect(deps.audioHandler.mute).toHaveBeenCalled();
-    });
-
     it("raises an error the processor throws, stops into the debugger and throws it on", () => {
         const loop = started();
         const onRunning = vi.fn();
         loop.addEventListener(RunningEvent.type, onRunning);
+        const modes = modesSeen(loop);
         const errors = [];
         loop.addEventListener(LoopErrorEvent.type, ({ error }) => errors.push(error.message));
         deps.processor.execute.mockImplementation(() => {
@@ -267,7 +265,7 @@ describe("EmulationLoop", () => {
         expect(onRunning).toHaveBeenCalledTimes(1);
         expect(deps.processor.stop).toHaveBeenCalled();
         expect(deps.audioHandler.mute).toHaveBeenCalled();
-        expect(deps.dbgr.debug).toHaveBeenCalledWith(0x1234);
+        expect(modes).toEqual([[RunMode.debugging, false]]);
         expect(errors).toEqual(["bad opcode"]);
         expect(loop.mode).toBe(RunMode.debugging);
         loop.hold("the test")();
@@ -315,11 +313,12 @@ describe("EmulationLoop", () => {
             const loop = started();
             loop.stop(false);
             loop.step();
+            const modes = modesSeen(loop);
             deps.processor.execute.mockReturnValue(false);
             frame();
             frame();
             expect(loop.mode).toBe(RunMode.debugging);
-            expect(deps.dbgr.debug).toHaveBeenCalledWith(0x1234);
+            expect(modes).toEqual([[RunMode.debugging, false]]);
         });
 
         it("finishes a step a hold interrupted once the hold lets go", () => {
@@ -373,14 +372,26 @@ describe("EmulationLoop", () => {
             expect(pauses).toEqual([true]);
         });
 
-        it("shows the debugger only while debugging", () => {
-            const loop = started();
-            loop.stop(true);
-            expect(deps.dbgr.debug).toHaveBeenCalledWith(0x1234);
-            deps.dbgr.hide.mockClear();
-            loop.stop(false);
-            expect(deps.dbgr.hide).toHaveBeenCalled();
-        });
+        it.each([
+            ["go", (loop) => loop.go(), [[RunMode.running, true]]],
+            ["a pause", (loop) => loop.stop(false), [[RunMode.paused, true]]],
+            ["a step", (loop) => loop.step(), [[RunMode.stepping, true]]],
+            ["the debugger", (loop) => loop.stop(true), [[RunMode.debugging, false]]],
+            [
+                "the processor stopping itself",
+                () => (deps.processor.execute.mockReturnValue(false), frame()),
+                [[RunMode.debugging, false]],
+            ],
+            ["a hold", (loop) => loop.hold("the test")(), []],
+        ])(
+            "reports the mode %s sets once, the debugger's only once the machine has stopped",
+            (_name, act, expected) => {
+                const loop = started();
+                const modes = modesSeen(loop);
+                act(loop);
+                expect(modes).toEqual(expected);
+            },
+        );
     });
 
     it("emulates ahead at once when the audio queue deepens", () => {
@@ -455,12 +466,11 @@ describe("EmulationLoop", () => {
         expect(deps.audioHandler.unmute).toHaveBeenCalledTimes(1);
     });
 
-    it("tells the debugger and its listeners when the machine's state is replaced", () => {
+    it("tells its listeners when the machine's state is replaced", () => {
         const loop = make();
         const replacing = vi.fn();
         loop.addEventListener(ReplacingStateEvent.type, replacing);
         loop.replacingState();
-        expect(deps.dbgr.replacingState).toHaveBeenCalled();
         expect(replacing).toHaveBeenCalled();
     });
 
@@ -472,14 +482,6 @@ describe("EmulationLoop", () => {
             expect(deps.audioHandler.mute).toHaveBeenCalled();
             resume();
             expect(loop.isRunning()).toBe(true);
-        });
-
-        it("leaves the debugger's run to a stop to carry on after it", () => {
-            const loop = started();
-            deps.dbgr.hide.mockClear();
-            loop.hold("the test")();
-            expect(deps.dbgr.hide).not.toHaveBeenCalled();
-            expect(deps.dbgr.replacingState).not.toHaveBeenCalled();
         });
 
         it("counts letting go twice as once", () => {
