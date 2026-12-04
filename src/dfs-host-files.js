@@ -21,8 +21,10 @@ const TypeSuffix = /,([0-9a-f]{3})$/i;
  */
 
 const leafOf = (path) => path.split("/").pop();
-// Folders a host keeps for itself, and the files it leaves in them: macOS's .DS_Store and __MACOSX, for two.
-const isHostClutter = (path) => path.split("/").some((part) => part.startsWith(".") || part === "__MACOSX");
+// What a host leaves in folders for itself: macOS's dot files and __MACOSX, Windows' desktop.ini and Thumbs.db.
+const HostClutter = new Set(["__macosx", "desktop.ini", "thumbs.db"]);
+const isHostClutter = (path) =>
+    path.split("/").some((part) => part.startsWith(".") || HostClutter.has(part.toLowerCase()));
 
 /** Whether `data` is a BASIC program as SAVE writes it: lines that each start with &0D, ending &0D &FF. */
 export function looksLikeBasic(data) {

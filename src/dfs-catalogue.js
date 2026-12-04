@@ -125,8 +125,8 @@ export function readDfsCatalogue(side) {
     return {
         title,
         cycle: side[DfsCycleOffset],
-        bootOption: (sectorByte >> DfsBootOptionShift) & 3,
-        sectors: ((sectorByte & 3) << 8) | side[DfsSectorCountOffset + 1],
+        bootOption: (sectorByte >> DfsBootOptionShift) & TwoBits,
+        sectors: ((sectorByte & TwoBits) << 8) | side[DfsSectorCountOffset + 1],
         files,
     };
 }
@@ -245,7 +245,7 @@ export function addDfsFiles(side, files) {
     entries.sort((a, b) => b.startSector - a.startSector);
     writeCatalogue(result, { cycle: nextCycle(catalogue.cycle), files: entries });
     if (unformatted) {
-        result[DfsSectorCountOffset] = (result[DfsSectorCountOffset] & ~3) | ((sectors >> 8) & 3);
+        result[DfsSectorCountOffset] = (result[DfsSectorCountOffset] & ~TwoBits) | ((sectors >> 8) & TwoBits);
         result[DfsSectorCountOffset + 1] = sectors & 0xff;
     }
     return result;
@@ -263,7 +263,7 @@ export function blankDfsSide(title, sectors) {
         const at = i < TitleFirstPart ? i : DfsSectorSize + i - TitleFirstPart;
         side[at] = padded.charCodeAt(i) & 0xff;
     }
-    side[DfsSectorCountOffset] = (sectors >> 8) & 3;
+    side[DfsSectorCountOffset] = (sectors >> 8) & TwoBits;
     side[DfsSectorCountOffset + 1] = sectors & 0xff;
     return side;
 }

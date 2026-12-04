@@ -1374,18 +1374,28 @@ describe("MediaWindow", () => {
             expect(deps.processor.reset).toHaveBeenCalledTimes(ticked ? 1 : 0);
         });
 
-        it("puts an ordinary file on a new disc in the aimed drive, says so, and does not boot it", async () => {
-            const window = await openWith([]);
-            aim("1");
-            dropFile("LOADER");
-            await vi.waitFor(() =>
-                expect(toasts()).toEqual([expect.stringContaining("on a new disc, LOADER.ssd, in drive 1")]),
-            );
-            expect(deps.media.loadDiscFile).toHaveBeenCalledWith("LOADER.ssd", expect.any(Uint8Array), 1, "drop");
-            expect(deps.media.openFile).not.toHaveBeenCalled();
-            expect(deps.processor.reset).not.toHaveBeenCalled();
-            expect(window.isOpen).toBe(false);
-        });
+        it.each([0, 1])(
+            "puts an ordinary file on a new disc in drive %s, says so, and never boots it",
+            async (drive) => {
+                const window = await openWith([]);
+                setTick(true);
+                aim(String(drive));
+                dropFile("LOADER");
+                await vi.waitFor(() =>
+                    expect(toasts()).toEqual([expect.stringContaining(`on a new disc, LOADER.ssd, in drive ${drive}`)]),
+                );
+                expect(deps.media.loadDiscFile).toHaveBeenCalledWith(
+                    "LOADER.ssd",
+                    expect.any(Uint8Array),
+                    drive,
+                    "drop",
+                );
+                expect(deps.media.openFile).not.toHaveBeenCalled();
+                expect(deps.autoboot).not.toHaveBeenCalled();
+                expect(deps.processor.reset).not.toHaveBeenCalled();
+                expect(window.isOpen).toBe(false);
+            },
+        );
 
         it("says why ordinary files cannot go on a disc on a machine without DFS drives", async () => {
             quietErrors();

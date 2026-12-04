@@ -52,9 +52,13 @@ export class DfsDrop {
         const { files, problems } = dfsFilesFromHost(hostFiles);
         if (problems.length) throw new Error(`Nothing was written. ${problems.join(" ")}`);
         if (!files.length) throw new Error("There were no files in what was dropped.");
+        // What would stop the files going on any disc (two of a name, too many, too big) is refused before anything
+        // is asked, so that the offer of a new disc is never one that cannot work.
+        const newDisc = this.newDisc(driveIndex, files);
         const drive = this.drives.fdc.drives[driveIndex];
         if (drive.spinning) throw new Error(`Drive ${driveIndex} is busy; drop the files again once it has stopped.`);
-        const here = drive.disc ? this.addable(drive.disc, files) : null;
+        const asked = drive.disc;
+        const here = asked ? this.addable(asked, files) : null;
         const names = listed(files.map(dfsFullName));
         if (here?.catalogue) {
             const title = here.catalogue.title ? `"${here.catalogue.title}"` : "the disc";
@@ -66,15 +70,17 @@ export class DfsDrop {
             if (answer === DfsDropAnswer.add) return this.addTo(driveIndex, drive, here, files);
             if (answer !== DfsDropAnswer.newDisc) return null;
         } else if (here) {
-            const newDisc = await this.confirm(
-                `${names} cannot be added to the disc in drive ${driveIndex}: ${here.reason} ` +
+            const replace = await this.confirm(
+                `${names} cannot be added to the disc in drive ${driveIndex}. ${here.reason} ` +
                     "Put them on a new disc in its place?",
                 "New disc",
                 "Cancel",
             );
-            if (!newDisc) return null;
+            if (!replace) return null;
         }
-        return this.putOnNewDisc(driveIndex, files);
+        this.checkUnchanged(driveIndex, drive, asked);
+        this.media.loadDiscFile(newDisc.name, newDisc.image, driveIndex, "drop");
+        return `Put ${described(files)} on a new disc, ${newDisc.name}, in drive ${driveIndex}.`;
     }
 
     /**
@@ -84,12 +90,12 @@ export class DfsDrop {
      * @returns {{disc?: object, catalogue?: object, reason?: string}} the disc and its catalogue, or why not
      */
     addable(disc, files) {
-        if (disc.writeProtected) return { reason: "it is write protected." };
+        if (disc.writeProtected) return { reason: "It is write protected." };
         let side;
         try {
             side = sectorSide(disc, false);
         } catch {
-            return { reason: "it has sectors a DFS disc could not, copy protection perhaps." };
+            return { reason: "It has sectors a DFS disc could not: it may be ADFS, or copy protected." };
         }
         try {
             addDfsFiles(side, files);
@@ -99,26 +105,28 @@ export class DfsDrop {
         return { disc, catalogue: readDfsCatalogue(side) };
     }
 
+    /** The machine may have run while a dialog faded, so the drive is looked at again rather than trusted. */
+    checkUnchanged(driveIndex, drive, asked) {
+        if (this.media.slots.drive(driveIndex).media !== asked || drive.spinning)
+            throw new Error(`Drive ${driveIndex} was used while the question was up; nothing was written.`);
+    }
+
     async addTo(driveIndex, drive, { disc, catalogue }, files) {
         const clashes = dfsClashes(catalogue, files).map(dfsFullName);
         if (clashes.length && !(await this.confirm(`Replace ${listed(clashes)} on the disc?`, "Replace", "Cancel")))
             return null;
-        // The machine may have run while a dialog faded, so the disc is read again rather than trusted.
-        const slot = this.media.slots.drive(driveIndex);
-        if (slot.media !== disc || drive.spinning)
-            throw new Error(`Drive ${driveIndex} was used while the question was up; nothing was written.`);
+        this.checkUnchanged(driveIndex, drive, disc);
         const written = addDfsFiles(sectorSide(disc, false), files);
+        const slot = this.media.slots.drive(driveIndex);
         this.media.slots.rewrite(slot, () => writeSectorSide(disc, false, written));
         return `Added ${described(files)} to the disc in drive ${driveIndex}.`;
     }
 
-    putOnNewDisc(driveIndex, files) {
+    /** @returns {{name: string, image: Uint8Array}} a new disc holding `files`, sized for the drive */
+    newDisc(driveIndex, files) {
         const sectors =
             this.drives.driveTracks[driveIndex] === DriveTracks.forty ? FortyTrackSectors : EightyTrackSectors;
         const title = files[0].name;
-        const image = addDfsFiles(blankDfsSide(title, sectors), files);
-        const name = `${title.replaceAll("/", ".")}.ssd`;
-        this.media.loadDiscFile(name, image, driveIndex, "drop");
-        return `Put ${described(files)} on a new disc, ${name}, in drive ${driveIndex}.`;
+        return { name: `${title.replaceAll("/", ".")}.ssd`, image: addDfsFiles(blankDfsSide(title, sectors), files) };
     }
 }

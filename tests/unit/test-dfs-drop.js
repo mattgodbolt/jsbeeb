@@ -98,10 +98,10 @@ describe("files dropped on a drive", () => {
     const notDfs = () => discFor("other.ssd", new Uint8Array(512).fill(3, 0x105, 0x106));
 
     it.each([
-        ["it is write protected.", spoilt((disc) => (disc.isWriteable = false))],
+        ["It is write protected.", spoilt((disc) => (disc.isWriteable = false))],
         ["It has no DFS catalogue.", notDfs],
         [
-            "it has sectors a DFS disc could not, copy protection perhaps.",
+            "It has sectors a DFS disc could not: it may be ADFS, or copy protected.",
             spoilt((disc) => disc.getTrack(false, 3).pulses2Us.fill(0, 600, 700)),
         ],
         ["$.!BOOT is locked on the disc, so it cannot be replaced.", elite, "!BOOT"],
@@ -113,22 +113,41 @@ describe("files dropped on a drive", () => {
             await drop.put([hostFile(name, length)], 0);
             expect(choose).not.toHaveBeenCalled();
             expect(confirm).toHaveBeenCalledTimes(1);
-            expect(confirm.mock.calls[0][0]).toContain(`cannot be added to the disc in drive 0: ${reason}`);
+            expect(confirm.mock.calls[0][0]).toContain(`cannot be added to the disc in drive 0. ${reason}`);
             expect(media.slots.rewrite).not.toHaveBeenCalled();
             expect(media.loadDiscFile).toHaveBeenCalledTimes(1);
         },
     );
 
-    it("writes nothing to a disc the drive turned while the question was up", async () => {
-        const disc = elite();
-        const before = sectorSide(disc, false);
-        const state = setUp({ disc });
-        state.choose.mockImplementation(async () => {
-            state.drive.spinning = true;
-            return DfsDropAnswer.add;
-        });
-        await expect(state.drop.put([hostFile("NEW")], 0)).rejects.toThrow("nothing was written");
-        expect(sectorSide(disc, false)).toEqual(before);
+    it.each([
+        ["the drive turned", (drive) => (drive.spinning = true)],
+        ["the disc was changed", (drive) => (drive.disc = elite())],
+    ])("writes nothing, on either answer, when %s while the question was up", async (_, meanwhile) => {
+        for (const answer of [DfsDropAnswer.add, DfsDropAnswer.newDisc]) {
+            const disc = elite();
+            const before = sectorSide(disc, false);
+            const state = setUp({ disc });
+            state.choose.mockImplementation(async () => {
+                meanwhile(state.drive);
+                return answer;
+            });
+            await expect(state.drop.put([hostFile("NEW")], 0)).rejects.toThrow("nothing was written");
+            expect(sectorSide(disc, false)).toEqual(before);
+            expect(state.media.slots.rewrite).not.toHaveBeenCalled();
+            expect(state.media.loadDiscFile).not.toHaveBeenCalled();
+        }
+    });
+
+    it.each([
+        ["two files of one name", [hostFile("a/X"), hostFile("b/X")], "$.X is there twice among the files."],
+        ["more files than any disc holds", Array.from({ length: 32 }, (_, i) => hostFile(`F${i}`)), "holds 31 files"],
+        ["a file bigger than any disc", [hostFile("HUGE", 800 * 256)], "There is no room for $.HUGE"],
+    ])("refuses %s without offering a new disc that could not take them", async (_, files, message) => {
+        const { drop, choose, confirm, media } = setUp({ disc: elite() });
+        await expect(drop.put(files, 0)).rejects.toThrow(message);
+        expect(choose).not.toHaveBeenCalled();
+        expect(confirm).not.toHaveBeenCalled();
+        expect(media.loadDiscFile).not.toHaveBeenCalled();
     });
 
     it.each([

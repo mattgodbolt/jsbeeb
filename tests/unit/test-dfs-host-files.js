@@ -65,7 +65,14 @@ describe("host files as DFS files", () => {
 
     it("leaves out what the host keeps for itself", () => {
         expect(
-            described(host(".DS_Store"), host("__MACOSX/._ELITE"), host("game/.hidden"), host("ELITE")).files,
+            described(
+                host(".DS_Store"),
+                host("__MACOSX/._ELITE"),
+                host("game/desktop.ini"),
+                host("Thumbs.db"),
+                host("game/.hidden"),
+                host("ELITE"),
+            ).files,
         ).toMatchObject([{ name: "ELITE" }]);
     });
 
