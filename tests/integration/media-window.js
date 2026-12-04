@@ -8,7 +8,7 @@ import { SnapshotUI } from "../../src/web/snapshot-ui.js";
 import { MachineOperations } from "../../src/web/machine-operations.js";
 import { snapshotFromJSON, snapshotToJSON } from "../../src/snapshot.js";
 import { MediaWindow } from "../../src/web/media-window.js";
-import { SlotChangedEvent } from "../../src/web/media-slots.js";
+import { SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
 import { PanelArrangement } from "../../src/web/floating-panel.js";
 import { MachineSwitch } from "../../src/web/machine-switch.js";
 import { Drives } from "../../src/web/drives.js";
@@ -62,20 +62,18 @@ describe("the media window against a real machine", () => {
             fdc: machine.processor.fdc,
             hasDiscDrives: machine.model.hasDiscDrives,
             driveTracks,
-            confirm: async () => false,
             onNotice: notify,
         });
         const media = new MediaLoader({
             processor: machine.processor,
             model: machine.model,
             drives,
-            isSnapshotFile: () => false,
-            loadSnapshot: () => {},
-            recent: new RecentMedia(() => window.localStorage),
             onNotice: notify,
             onLoadFailure: reportLoadFailure,
         });
         followMedia(media, urlState);
+        const recent = new RecentMedia(() => window.localStorage);
+        media.slots.addEventListener(SlotInstalledEvent.type, recent.noteInstall);
         const mediaWindow = new MediaWindow({
             media,
             drives,
@@ -94,6 +92,9 @@ describe("the media window against a real machine", () => {
             }),
             urlState,
             modals,
+            recent,
+            isSnapshotFile: () => false,
+            loadSnapshot: async () => false,
         });
         disposers.push(() => mediaWindow.dispose());
         return { machine, urlState, drives, media, mediaWindow };

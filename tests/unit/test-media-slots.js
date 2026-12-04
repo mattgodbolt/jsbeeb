@@ -16,10 +16,11 @@ describe("MediaSlots", () => {
     let loader;
     let slots;
     let loadFailures;
+    let recent;
     let changes;
 
     beforeEach(() => {
-        ({ fdc, tapeInterface, loader, slots, loadFailures } = slotsOnFakes());
+        ({ fdc, tapeInterface, loader, slots, loadFailures, recent } = slotsOnFakes());
         changes = [];
         slots.addEventListener(SlotChangedEvent.type, ({ slot }) => changes.push(slot.name));
     });
@@ -139,9 +140,9 @@ describe("MediaSlots", () => {
             slots.put(slots.drive(1), ssd("mine.ssd"), opened.ref, { inUrl: false });
             loader.loadDiscImage.mockRejectedValue(new Error("Not found"));
             await slots.load(slots.drive(0), elite);
-            expect(slots.recent.rank(opened)).toBe(0);
-            expect(slots.recent.rank(chuckie)).toBe(1);
-            expect(slots.recent.rank(elite)).toBe(-1);
+            expect(recent.rank(opened)).toBe(0);
+            expect(recent.rank(chuckie)).toBe(1);
+            expect(recent.rank(elite)).toBe(-1);
         });
 
         it("fails a disc load, in words, on a machine without disc drives", async () => {
@@ -166,7 +167,7 @@ describe("MediaSlots", () => {
             loader.loadDiscImage.mockResolvedValue(ssd("elite.ssd"));
             await putIn();
             expect(fdc.drives[0].disc).toBeTruthy();
-            expect(slots.recent.rank(elite)).toBe(-1);
+            expect(recent.rank(elite)).toBe(-1);
         });
 
         const dropped = ssd("dropped.ssd");
@@ -227,7 +228,7 @@ describe("MediaSlots", () => {
             loader.loadDiscImage.mockResolvedValue(ssd("elite.ssd"));
             await slots.load(slots.drive(0), elite);
             slots.eject(slots.drive(0));
-            expect(slots.recent.entries).toEqual([{ ref: elite.ref, kind: "disc" }]);
+            expect(recent.entries).toEqual([{ ref: elite.ref, kind: "disc" }]);
         });
 
         it("ejects the tape likewise", async () => {

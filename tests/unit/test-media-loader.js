@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BuiltInImages, FilesChangedEvent, MediaLoader } from "../../src/web/media-loader.js";
 import { addArchiveSources } from "../../src/web/archive-sources.js";
-import { MachineRequirements, RecentMedia } from "../../src/web/media-catalogue.js";
+import { MachineRequirements } from "../../src/web/media-catalogue.js";
 import { DiscLayout } from "../../src/disc.js";
 import { discFor } from "../../src/fdc.js";
 import { toHfe } from "../../src/disc-hfe.js";
@@ -28,9 +28,6 @@ describe("MediaLoader", () => {
             },
             model: { isAtom: false },
             drives: { layoutForDrive: () => DiscLayout.auto, putDiscIn: vi.fn(), eject: vi.fn() },
-            isSnapshotFile: (name) => name.endsWith(".snp"),
-            loadSnapshot: vi.fn(),
-            recent: new RecentMedia(() => window.localStorage),
             onNotice: ({ message }) => notices.push(message),
         };
         sources = { sth: vi.fn(), tapeSth: vi.fn(), hfe: vi.fn(), drive: vi.fn(), browser: vi.fn() };
@@ -108,21 +105,6 @@ describe("MediaLoader", () => {
                 "b64data:" + btoa(String.fromCharCode(...image.subarray(0, 0x200))),
             );
             expect(loaded.name).toBe("disk.ssd");
-        });
-    });
-
-    describe("opening a file", () => {
-        it("hands a save state to the snapshot loader, and says so only if it was restored", async () => {
-            deps.loadSnapshot.mockResolvedValue(true);
-            const media = make();
-            expect(await media.openFile(fileFor("state.snp", new Uint8Array([1])))).toEqual({
-                kind: "snapshot",
-                name: "state.snp",
-                words: "Restored the state saved in state.snp.",
-            });
-            expect(deps.drives.putDiscIn).not.toHaveBeenCalled();
-            deps.loadSnapshot.mockResolvedValue(false);
-            expect(await media.openFile(fileFor("bad.snp", new Uint8Array([1])))).toBeNull();
         });
     });
 

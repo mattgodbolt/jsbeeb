@@ -30,6 +30,7 @@ import { LoopErrorEvent, PauseEvent, RunMode, TickEvent, TurboEvent } from "./we
 import { buildMachine } from "./web/build-machine.js";
 import { InitialisedEvent } from "./web/machine-operations.js";
 import { ScreenClickEvent } from "./web/analogue-inputs.js";
+import { SlotInstalledEvent } from "./web/media-slots.js";
 import { Boot } from "./web/autoboot.js";
 import { RunControls } from "./web/run-controls.js";
 import { exposeConsoleSurface } from "./web/console-surface.js";
@@ -191,7 +192,6 @@ const {
     settings,
     parsedQuery,
     cmosStorage: () => window.localStorage,
-    recent: new RecentMedia(() => window.localStorage),
     keyboardTarget: document,
     imeResetField: document.getElementById("ime-reset"),
     monitor: document.getElementById("cub-monitor"),
@@ -202,9 +202,6 @@ const {
     midiOutput,
     vdfsStore: model.takesServiceRoms ? (desktopVdfsStore(parsedQuery) ?? browserVdfsStore(parsedQuery)) : null,
     shortcuts: pageShortcuts(() => ({ dbgr, loop, frontPanel, rewindUI, mediaWindow })),
-    isSnapshotFile,
-    loadSnapshot: (file, buffer) => snapshots.loadStateFromFile(file, buffer),
-    confirm: (...question) => modals.confirm(...question),
     onNotice: notify,
     onLoadFailure: reportLoadFailure,
     onAudioState: (state, reason) => audioWarning.show(state, reason),
@@ -215,6 +212,8 @@ const {
     onNulaOverComposite: answerNulaOverComposite({ switchToRgb: () => settings.set({ displayMode: DisplayMode.rgb }) }),
 });
 panelKeys.answerWhileStopped(document, loop);
+const recentMedia = new RecentMedia(() => window.localStorage);
+media.slots.addEventListener(SlotInstalledEvent.type, recentMedia.noteInstall);
 operations.addEventListener(InitialisedEvent.type, () => dbgr.setCpu(processor));
 inputs.addEventListener(ScreenClickEvent.type, (click) => {
     const { x, y, mouseEvent } = click;
@@ -308,6 +307,9 @@ const mediaWindow = new MediaWindow({
     arrangement: panelArrangement,
     urlState,
     modals,
+    recent: recentMedia,
+    isSnapshotFile,
+    loadSnapshot: (file, buffer) => snapshots.loadStateFromFile(file, buffer),
 });
 
 const layout = new Layout({

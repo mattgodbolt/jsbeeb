@@ -299,6 +299,11 @@ export class RecentMedia {
         writeStored(this.storage, RecentKey, kept, "the recently loaded media");
     }
 
+    /** For a SlotInstalledEvent: notes what went in, when it counts as loaded recently. */
+    noteInstall = ({ slot, recent }) => {
+        if (recent) this.note(slot.ref, slot.kind);
+    };
+
     /** Where a descriptor stands in the list, newest at 0, or -1 when it was not loaded recently. */
     rank(descriptor) {
         return this.entries.findIndex((entry) => sameEntry(entry, descriptor));
