@@ -24,7 +24,7 @@ const listed = (names) =>
 const described = (files) => listed(files.map((file) => `${dfsFullName(file)} (${file.how})`));
 
 /**
- * Ordinary files dropped on a drive go onto a DFS disc: the one in the drive, or a new one in its place, as the
+ * Ordinary files given to a drive, dropped or picked, go onto a DFS disc: the one in the drive, or a new one in its place, as the
  * user says.
  */
 export class DfsDrop {
@@ -52,12 +52,12 @@ export class DfsDrop {
     async put(hostFiles, driveIndex, entry) {
         const { files, problems } = dfsFilesFromHost(hostFiles);
         if (problems.length) throw new Error(`Nothing was written. ${problems.join(" ")}`);
-        if (!files.length) throw new Error("There were no files in what was dropped.");
+        if (!files.length) throw new Error("There were no files to put on a disc.");
         // What would stop the files going on any disc (two of a name, too many, too big) is refused before anything
         // is asked, so that the offer of a new disc is never one that cannot work.
         const newDisc = this.newDisc(driveIndex, files);
         const drive = this.drives.fdc.drives[driveIndex];
-        if (drive.spinning) throw new Error(`Drive ${driveIndex} is busy; drop the files again once it has stopped.`);
+        if (drive.spinning) throw new Error(`Drive ${driveIndex} is busy; try again once it has stopped.`);
         const asked = drive.disc;
         const here = asked ? this.addable(asked, files) : null;
         const names = listed(files.map(dfsFullName));

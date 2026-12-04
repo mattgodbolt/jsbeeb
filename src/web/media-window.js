@@ -198,6 +198,8 @@ export class MediaWindow {
             this.list.connect.hidden = true;
         }
         this.list.autoboot.closest("label").hidden = !this.bootable;
+        // Only a machine that puts files on a DFS disc has a use for more than one.
+        this.list.open.multiple = this.takesFiles;
         this.showDeck(!this.model.hasDiscDrives);
         this.showDrive(false);
         this.showList(true);
@@ -326,7 +328,7 @@ export class MediaWindow {
             toast(words, { title });
             this.close();
         } catch (error) {
-            console.error(`Taking files given by ${entry} failed:`, error);
+            console.error(`Opening files (${entry}) failed:`, error);
             toast(errorText(error), { title });
         }
     }
@@ -646,9 +648,10 @@ export class MediaWindow {
         this.deck.window.classList.toggle("target", forTape);
         const into = forTape ? "the deck" : `drive ${target}`;
         this.list.openText.textContent = `Open a file into ${into}…`;
+        const files = this.takesFiles ? ", and other files onto a DFS disc there" : "";
         this.list.openLabel.title = forTape
-            ? `Open a tape image from this computer${this.model.hasDiscDrives ? "; a disc image goes into drive 0" : ""}`
-            : `Open a disc image from this computer into drive ${target}; a tape image goes into the deck`;
+            ? `Open a tape image from this computer${this.model.hasDiscDrives ? `; a disc image goes into drive 0${files}` : ""}`
+            : `Open a disc image from this computer into drive ${target}${files}; a tape image goes into the deck`;
         this.list.search.placeholder = forTape
             ? "Search for a tape for the deck"
             : `Search for a disc for drive ${target}`;

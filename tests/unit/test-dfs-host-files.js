@@ -81,7 +81,7 @@ describe("host files as DFS files", () => {
             files: [],
             problems: [
                 "a long name.txt: DFS names are at most 7 characters, and no shorter form of it fits either.",
-                "ORPHAN.inf: the file it describes is not among those dropped.",
+                "ORPHAN.inf: the file it describes is not among those given.",
             ],
         });
     });

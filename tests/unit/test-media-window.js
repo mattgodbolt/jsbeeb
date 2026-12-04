@@ -1407,16 +1407,26 @@ describe("MediaWindow", () => {
                 ]),
             );
             expect(deps.media.loadDiscFile).toHaveBeenCalledWith("LOADER.ssd", expect.any(Uint8Array), 0, "file");
+            expect(byId("media-open").multiple).toBe(true);
+            expect(byId("media-open-label").title).toBe(
+                "Open a disc image from this computer into drive 0, and other files onto a DFS disc there; " +
+                    "a tape image goes into the deck",
+            );
             expect(deps.media.openFile).not.toHaveBeenCalled();
             expect(byId("media-open").value).toBe("");
             expect(window.isOpen).toBe(false);
         });
 
-        it("opens whatever is dropped as before on a machine without DFS drives", async () => {
+        it.each([
+            ["dropped", dropFile, "drop"],
+            ["picked", pickFile, "file"],
+        ])("opens one file %s as before on a machine without DFS drives", async (_, give, entry) => {
             deps.model = { isAtom: true, hasDiscDrives: true };
             make();
-            dropFile("game.40t");
-            await vi.waitFor(() => expect(deps.media.openFile).toHaveBeenCalledWith(expect.anything(), 0, "drop"));
+            expect(byId("media-open").multiple).toBe(false);
+            expect(byId("media-open-label").title).not.toContain("DFS");
+            give("game.40t");
+            await vi.waitFor(() => expect(deps.media.openFile).toHaveBeenCalledWith(expect.anything(), 0, entry));
             expect(deps.media.loadDiscFile).not.toHaveBeenCalled();
         });
 

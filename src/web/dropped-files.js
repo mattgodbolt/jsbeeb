@@ -61,7 +61,7 @@ export async function routeDrop(dropped, isSnapshotName) {
     }
     const image = dropped.find(({ path }) => isDiscOrTapeName(path) || isZipName(path));
     if (image)
-        throw new Error(`${image.path} is an image or archive; drop one of those on its own, not with other files.`);
+        throw new Error(`${image.path} is an image or archive; give one of those on its own, not with other files.`);
     return {
         hostFiles: await Promise.all(dropped.map(async ({ path, file }) => ({ path, data: await bytesOf(file) }))),
     };
