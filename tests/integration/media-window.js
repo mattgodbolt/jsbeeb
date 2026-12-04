@@ -43,7 +43,11 @@ describe("the media window against a real machine", () => {
         vi.stubGlobal("XMLHttpRequest", FileBackedXhr);
     });
 
-    afterEach(teardownDom);
+    const disposers = [];
+    afterEach(async () => {
+        for (const dispose of disposers.splice(0)) dispose();
+        await teardownDom();
+    });
 
     const setUp = async ({
         search = "",
@@ -72,7 +76,7 @@ describe("the media window against a real machine", () => {
             onLoadFailure: reportLoadFailure,
         });
         followMedia(media, urlState);
-        const window = new MediaWindow({
+        const mediaWindow = new MediaWindow({
             media,
             drives,
             processor: machine.processor,
@@ -91,7 +95,8 @@ describe("the media window against a real machine", () => {
             urlState,
             modals,
         });
-        return { machine, urlState, drives, media, window };
+        disposers.push(() => mediaWindow.dispose());
+        return { machine, urlState, drives, media, mediaWindow };
     };
     const withOperations = ({ machine, urlState, media }, modals) => {
         const { processor, model } = machine;
@@ -126,13 +131,13 @@ describe("the media window against a real machine", () => {
     };
 
     it("loads the built-in Elite into drive 0 from the list, names it in the URL and catalogues it", async () => {
-        const { machine, urlState, media, window } = await setUp();
+        const { machine, urlState, media, mediaWindow } = await setUp();
         const mediaEvents = [];
         media.slots.addEventListener(SlotChangedEvent.type, ({ slot }) => {
             if (!slot.busy) mediaEvents.push(slot.urlParams());
         });
 
-        window.open();
+        mediaWindow.open();
         const search = document.getElementById("media-search");
         search.value = "elite";
         search.dispatchEvent(new Event("input"));
@@ -144,7 +149,7 @@ describe("the media window against a real machine", () => {
         await vi.waitFor(() => expect(machine.processor.fdc.drives[0].disc?.name).toBe("elite.ssd"));
         expect(urlState.params.disc1).toBe("elite.ssd");
         expect(mediaEvents).toEqual([{ disc: undefined, disc1: "elite.ssd" }]);
-        expect(window.isOpen).toBe(false);
+        expect(mediaWindow.isOpen).toBe(false);
         expect(document.querySelector('.bay[data-drive="0"] .bay-dfs').textContent).toBe("Elite (05)");
 
         await machine.runUntilInput();
@@ -169,13 +174,13 @@ describe("the media window against a real machine", () => {
     });
 
     it("keeps the disc dropped in while a slower load was still on its way", async () => {
-        const { machine, urlState, media, window } = await setUp();
+        const { machine, urlState, media, mediaWindow } = await setUp();
         let finishSlow;
         media.addSource("sth", () => new Promise((resolve) => (finishSlow = resolve)));
         media.addLister("sth", async () => [
             { ref: "sth:Slow/Slow.zip", kind: "disc", title: "Slow", publisher: "", detail: "", source: "sth" },
         ]);
-        window.open();
+        mediaWindow.open();
         await search("slow");
         document.querySelector("#media-list .media-row-main").click();
         await vi.waitFor(() => expect(document.querySelector('.bay[data-drive="0"]').dataset.state).toBe("busy"));
@@ -196,10 +201,10 @@ describe("the media window against a real machine", () => {
 
     it("restores a saved state's disc, URL and pitch, and leaves everything alone when it cannot", async () => {
         const parts = await setUp();
-        const { machine, urlState, drives, media, window } = parts;
+        const { machine, urlState, drives, media, mediaWindow } = parts;
         const modals = { showError: vi.fn() };
         const { operations, ui } = withOperations(parts, modals);
-        window.open();
+        mediaWindow.open();
         await search("elite");
         document.querySelector("#media-list .media-row-main").click();
         await vi.waitFor(() => expect(machine.processor.fdc.drives[0].disc?.name).toBe("elite.ssd"));
@@ -207,7 +212,7 @@ describe("the media window against a real machine", () => {
         const snapshot = operations.snapshot();
 
         media.slots.eject(media.slots.drive(0));
-        window.open();
+        mediaWindow.open();
         await search("welcome");
         document.querySelector("#media-list .media-row-main").click();
         await vi.waitFor(() => expect(machine.processor.fdc.drives[0].disc?.name).toBe("Welcome.ssd"));
@@ -232,12 +237,12 @@ describe("the media window against a real machine", () => {
     });
 
     it("keeps the URL and the machine agreeing through a startup load, the switch, an eject and a boot", async () => {
-        const { machine, urlState, drives, media, window } = await setUp({
+        const { machine, urlState, drives, media, mediaWindow } = await setUp({
             search: "?disc=elite.ssd&drive0Tracks=40",
             driveTracks: [DriveTracks.forty, DriveTracks.auto],
         });
         await media.slots.load(media.slots.drive(0), describeRef("elite.ssd", "disc"));
-        window.open();
+        mediaWindow.open();
         const bay = (driveIndex) => document.querySelector(`.bay[data-drive="${driveIndex}"]`);
         expect(text(bay(0).querySelector(".bay-sub"))).toBe("40 track · 1 side · built in");
         expect(bay(0).querySelector('input[value="40"]').checked).toBe(true);
@@ -257,7 +262,7 @@ describe("the media window against a real machine", () => {
         expect(urlState.params.disc2).toBe("Welcome.ssd");
 
         const reset = vi.spyOn(machine.processor, "reset");
-        window.open();
+        mediaWindow.open();
         const box = await search("elite");
         box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
         await vi.waitFor(() => expect(machine.processor.fdc.drives[0].disc?.name).toBe("elite.ssd"));
@@ -265,7 +270,7 @@ describe("the media window against a real machine", () => {
         expect(urlState.params.disc1).toBe("elite.ssd");
         expect(reset).toHaveBeenCalledWith(true);
 
-        window.open();
+        mediaWindow.open();
         await search("");
         await expectRowDetail("Elite", /in drive 0/);
         await expectRowDetail("Welcome", /in drive 1/);
