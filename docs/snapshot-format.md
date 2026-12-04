@@ -47,6 +47,8 @@ On restore, discs are reloaded from these source references before the FDC state
 
 For locally-loaded files (via file input), the original disc image bytes are embedded in `discNImageData` so the disc can be reconstructed on restore without requiring the user to reload the file manually.
 
+The headless `MachineSession` writes and reads the same file with `saveSnapshot()` and `loadSnapshot()`. It names a disc it loaded by reference (`loadDiscImage`, `bootDisc`) by that reference, and embeds one it read from a path (`loadDisc`) as the page embeds a local file. It reloads references through its own `MediaResolver`, so one the page alone can follow (`local:`, `gd:`) does not load in Node.
+
 When `discNCrc32` is present, it is compared against the CRC32 of the reloaded disc image. The restore fails with an error if the reloaded image does not match, or if the state carries a CRC but no source and the disc already in the drive does not match; the dirty track overlays below would otherwise be laid over the wrong disc.
 
 ### Version history

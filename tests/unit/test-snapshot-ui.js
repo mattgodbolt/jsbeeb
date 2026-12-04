@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { SnapshotUI, isSnapshotFile, snapshotMedia } from "../../src/web/snapshot-ui.js";
+import { SnapshotUI, isSnapshotFile } from "../../src/web/snapshot-ui.js";
+import { snapshotMedia } from "../../src/snapshot.js";
 import { Modals } from "../../src/web/modals.js";
 import { DiscLayout } from "../../src/disc.js";
 import { MediaSlots } from "../../src/web/media-slots.js";
@@ -21,55 +22,6 @@ import {
     teardownDom,
     toasts,
 } from "./helpers.js";
-
-describe("snapshot media manifest", () => {
-    const urlDisc = { originalImageCrc32: 0x1234, is40Track: false, originalImageData: null };
-    const localDisc = {
-        originalImageCrc32: 0x5678,
-        is40Track: true,
-        originalImageData: new Uint8Array([1, 2]),
-        name: "mine.ssd",
-    };
-    const slotsHolding = (drive0, drive1) => ({
-        driveSlots: [
-            { index: 0, media: drive0?.disc ?? null, ref: drive0?.ref },
-            { index: 1, media: drive1?.disc ?? null, ref: drive1?.ref },
-        ],
-    });
-
-    it("is nothing when no drive holds anything worth recording", () => {
-        expect(snapshotMedia(slotsHolding())).toBeUndefined();
-    });
-
-    it("names a disc by its reference and carries its CRC and layout", () => {
-        const manifest = snapshotMedia(slotsHolding({ disc: urlDisc, ref: "sth:ELITE.zip" }));
-        expect(manifest).toEqual({
-            disc1: "sth:ELITE.zip",
-            disc1Crc32: 0x1234,
-            disc1Layout: DiscLayout.contiguous,
-        });
-    });
-
-    it("embeds the bytes of a local disc, with its name and 40 track layout, whatever it is called", () => {
-        const manifest = snapshotMedia(slotsHolding({ disc: localDisc, ref: "session:mine.ssd" }));
-        expect(manifest.disc1).toBeUndefined();
-        expect(manifest.disc1ImageData).toBe(localDisc.originalImageData);
-        expect(manifest.disc1Name).toBe("mine.ssd");
-        expect(manifest.disc1Layout).toBe(DiscLayout.expanded40);
-    });
-
-    it("records drive 1 under its own keys", () => {
-        const manifest = snapshotMedia(slotsHolding(null, { disc: urlDisc, ref: "b.ssd" }));
-        expect(manifest.disc2).toBe("b.ssd");
-        expect(manifest.disc2Crc32).toBe(0x1234);
-    });
-
-    it("names the page's own boot disc, which the URL does not, by the reference its slot knows", () => {
-        const manifest = snapshotMedia(slotsHolding({ disc: { ...urlDisc, name: "elite.ssd" }, ref: "elite.ssd" }));
-        expect(manifest.disc1).toBe("elite.ssd");
-        expect(manifest.disc1Crc32).toBe(0x1234);
-    });
-});
 
 describe("isSnapshotFile", () => {
     it.each([
@@ -338,7 +290,7 @@ describe("SnapshotUI", () => {
         it("round-trips the media of a default-boot session", async () => {
             const bootDisc = ssd("elite.ssd");
             slots.put(slots.drive(0), bootDisc, "elite.ssd", { inUrl: false });
-            const manifest = snapshotMedia(slots);
+            const manifest = snapshotMedia(slots.driveSlots);
             slots.eject(slots.drive(0));
             deps.media.loadDiscImage.mockResolvedValue(bootDisc);
             await reload(manifest);

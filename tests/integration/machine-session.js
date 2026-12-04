@@ -6,6 +6,8 @@ import { BBC, keyCodes } from "../../src/keymap.js";
 import { ATOM } from "../../src/keymap-atom.js";
 import { PageHistory } from "../../src/replay.js";
 import { RepoRoot } from "./helpers.js";
+import { snapshotFromJSON, snapshotToJSON } from "../../src/snapshot.js";
+import { DiscLayout } from "../../src/disc.js";
 import { BootTimeout, CyclesPerSecond, bootedSession } from "../helpers/machine-session.js";
 
 const CyclesPerInterlacedFrame = 40000;
@@ -925,6 +927,57 @@ describe("MachineSession snapshots", () => {
     );
 });
 
+describe("MachineSession save files", () => {
+    const WelcomePath = path.join(RepoRoot, "public/discs/Welcome.ssd");
+    let session;
+
+    beforeEach(async () => {
+        session = await bootedSession();
+    }, BootTimeout);
+
+    afterEach(() => session.destroy());
+
+    async function enter(line) {
+        await session.type(line);
+        return (await session.runUntilPrompt(30)).screenText;
+    }
+
+    it.each([
+        ["by its reference", () => session.loadDiscImage("Welcome.ssd"), { disc1: "Welcome.ssd" }],
+        ["from a file, carrying it", () => session.loadDisc(WelcomePath), { disc1Name: WelcomePath }],
+    ])("brings back the machine and what it wrote to a disc loaded %s", async (_, load, names) => {
+        await load();
+        await enter("*SAVE MARK 1900 1910");
+        await enter("A%=4321");
+        const saved = snapshotFromJSON(snapshotToJSON(session.saveSnapshot()));
+        expect(saved.media).toMatchObject({ ...names, disc1Layout: DiscLayout.contiguous });
+        expect(Object.keys(saved.state.fdc.drives[0].disc.dirtyTracks)).not.toHaveLength(0);
+
+        await session.loadDiscImage("elite.ssd");
+        await enter("A%=1");
+        await session.type('PRINT "UNREAD"');
+        await session.loadSnapshot(saved);
+
+        expect(session.drainOutput().elements).toEqual([]);
+        const again = snapshotFromJSON(snapshotToJSON(session.saveSnapshot()));
+        expect(again.media).toEqual(saved.media);
+        expect(again.state).toEqual(saved.state);
+        expect(await enter("*CAT")).toContain("MARK");
+        expect(await enter("PRINT A%")).toContain("4321");
+    });
+
+    it("refuses a file from another model, leaving the drives alone", async () => {
+        await session.loadDiscImage("Welcome.ssd");
+        const saved = session.saveSnapshot();
+        const master = new MachineSession("Master");
+        await master.initialise();
+
+        await expect(master.loadSnapshot(saved)).rejects.toThrow("Model mismatch");
+        expect(master.saveSnapshot().media).toBeUndefined();
+        master.destroy();
+    });
+});
+
 describe("MachineSession disc images", () => {
     let session;
 
@@ -1172,6 +1225,7 @@ describe("MachineSession history", () => {
             /past a disc change in drive 0/,
         ],
         ["a restore", () => session.restore(session.snapshot()), /nothing to step back to/],
+        ["loading a save file", () => session.loadSnapshot(session.saveSnapshot()), /nothing to step back to/],
         ["a BASIC program", () => session.loadBasic('PRINT "HI"'), /past a BASIC program going into memory/],
         ["a disc", () => session.loadDiscImage("elite.ssd", 1), /past a disc change in drive 1/],
         ["a hard reset", () => session.reset(true), /nothing to step back to/],

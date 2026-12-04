@@ -27,6 +27,7 @@ import { RewindBuffer } from "./rewind.js";
 import { cycleCount } from "./lockstep.js";
 import { FramesPerSecond } from "./emulation-tick.js";
 import { FsStore } from "./vdfs-fs-store.js";
+import { assertSnapshotFits, createSnapshot, reloadSnapshotDiscs, restoreSnapshot, snapshotMedia } from "./snapshot.js";
 
 // BBC framebuffer is 1024×625 pixels
 const FB_WIDTH = 1024;
@@ -135,9 +136,10 @@ export class MachineSession {
             bankRoms: opts.bankRoms?.filter(({ rom }) => rom),
         });
 
-        // Accumulated VDU text output, drained by callers
-        this._pendingOutput = [];
-        this._capture = new VduTextCapture((element) => this._pendingOutput.push(element), { isAtom: this._isAtom });
+        this._startCapture();
+
+        /** The reference each drive's disc was loaded by, for saveSnapshot to name it by. */
+        this._discRefs = [undefined, undefined];
 
         /** The hit that stopped the machine for each of this session's breakpoints, or null. */
         this._breakpointHits = new Map();
@@ -391,6 +393,49 @@ export class MachineSession {
         this._restartHistory();
         this._pendingOutput = state.pendingOutput.map((element) => ({ ...element }));
         this._capture.restore(state.capture);
+    }
+
+    /**
+     * The machine's state in the web page's save file format (docs/snapshot-format.md), as the object createSnapshot
+     * gives; snapshotToJSON makes the file's text of it. A disc loaded by reference (loadDiscImage, bootDisc) is
+     * named by that reference, and one read from a path (loadDisc, `discImage`) is carried whole, as the page carries
+     * a disc from the user's own computer. Captured text and pending output are the session's, not the file's.
+     * @returns {object}
+     */
+    saveSnapshot() {
+        const { processor, model } = this._machine;
+        const drives = processor.fdc.drives.map((drive, index) => ({
+            index,
+            media: drive.disc,
+            ref: this._discRefs[index],
+        }));
+        return createSnapshot(processor, model, snapshotMedia(drives));
+    }
+
+    /**
+     * Put back a state in the save file format, from saveSnapshot() or the web page (snapshotFromJSON reads the
+     * file's text), as the page does: the discs it names are loaded through mediaResolver() first, and the state's
+     * written tracks go back over them. Throws, changing nothing, for a snapshot from another model or co-processor
+     * fitting, and throws for a disc that cannot be loaded or has changed since. The history restarts and
+     * breakpoints are left alone, as restore() does; pending output is dropped and text capture starts afresh.
+     * @param {object} snapshot
+     */
+    async loadSnapshot(snapshot) {
+        const { processor, model } = this._machine;
+        assertSnapshotFits(processor, model, snapshot);
+        await reloadSnapshotDiscs(model, snapshot.media, {
+            load: async (ref, layout) => (await this._resolveDisc(ref, layout)).disc,
+            current: (driveIndex) => processor.fdc.drives[driveIndex].disc,
+            insert: (driveIndex, disc, ref) => this._putDisc(driveIndex, disc, ref),
+        });
+        restoreSnapshot(processor, model, snapshot);
+        this._restartHistory();
+        this._startCapture();
+    }
+
+    _startCapture() {
+        this._pendingOutput = [];
+        this._capture = new VduTextCapture((element) => this._pendingOutput.push(element), { isAtom: this._isAtom });
     }
 
     /**
@@ -797,8 +842,9 @@ export class MachineSession {
      */
     loadDisc(imagePath) {
         const data = new Uint8Array(readFileSync(imagePath));
-        this._machine.processor.fdc.loadDisc(0, fdc.discFor(imagePath, data));
-        this._machine.processor.inputLog?.refuse("a disc change in drive 0");
+        const disc = fdc.discFor(imagePath, data);
+        disc.setOriginalImage(data);
+        this._putDisc(0, disc, undefined);
     }
 
     /**
@@ -821,10 +867,20 @@ export class MachineSession {
      * Returns the name of the image loaded and any others the archive held.
      */
     async loadDiscImage(ref, drive = 0) {
-        const { name, data, ignored } = await this.mediaResolver().resolve("disc", ref);
-        this._machine.processor.fdc.loadDisc(drive, fdc.discFor(name, data));
-        this._machine.processor.inputLog?.refuse(`a disc change in drive ${drive}`);
+        const { disc, name, ignored } = await this._resolveDisc(ref);
+        this._putDisc(drive, disc, ref);
         return { name, ignored };
+    }
+
+    async _resolveDisc(ref, layout) {
+        const { name, data, ignored } = await this.mediaResolver().resolve("disc", ref);
+        return { disc: fdc.discFor(name, data, undefined, layout), name, ignored };
+    }
+
+    _putDisc(drive, disc, ref) {
+        this._machine.processor.fdc.loadDisc(drive, disc);
+        this._discRefs[drive] = ref;
+        this._machine.processor.inputLog?.refuse(`a disc change in drive ${drive}`);
     }
 
     mediaResolver() {
