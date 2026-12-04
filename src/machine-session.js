@@ -422,9 +422,9 @@ export class MachineSession {
      * file's text), as the page does: the discs it names are loaded through mediaResolver() first, and the state's
      * written tracks go back over them. A reference only the page can follow (`local:`, `gd:`, `session:`) is
      * satisfied by a matching disc already in the drive, and one no save file carries (`file:`, or a path out of the
-     * built-in folder) is refused, so a file cannot read this computer's files into a drive. Throws, changing nothing, for a snapshot from another model
-     * or co-processor fitting; throws for a disc that cannot be put back as saved, leaving any drive reloaded before it
-     * changed. The history restarts and breakpoints are left alone, as restore() does. Pending output is dropped and
+     * built-in folder) is refused, so a file cannot read this computer's files into a drive. Throws, changing
+     * nothing, for a snapshot from another model or co-processor fitting; throws for a disc that cannot be put back
+     * as saved, leaving any drive reloaded before it changed. The history restarts and breakpoints are left alone, as restore() does. Pending output is dropped and
      * text capture starts afresh, as if in MODE 7 at the top left, until the program next changes mode.
      * @param {object} snapshot
      */
