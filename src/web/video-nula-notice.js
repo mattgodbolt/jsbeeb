@@ -6,16 +6,15 @@ export const VideoNulaFeature = "videonula";
 const AfterSession = "One can be fitted once the shared session is over.";
 
 /**
- * Tells the user the program wrote to a VideoNuLA the machine has not got, and offers to fit one, which restarts the
- * emulator. In a shared session fitting one would end the session, so it only says so.
- * @param {{inSession: boolean, fit: function(): void}} options
+ * Tells the user what `notice` says, that the program wrote to a VideoNuLA the machine has not got, and offers to fit
+ * one, which restarts the emulator. In a shared session fitting one would end the session, so it only says so.
+ * @param {{notice: {message: string, title: string, quietKey: string}, inSession: boolean, fit: function(): void}} options
  */
-export function offerVideoNula({ inSession, fit }) {
+export function offerVideoNula({ notice: { message, title, quietKey }, inSession, fit }) {
     noteFeature(VideoNulaFeature, "missing");
-    const missing = "This program tried to use a VideoNuLA, which isn't fitted.";
-    toast(inSession ? `${missing} ${AfterSession}` : missing, {
-        title: "VideoNuLA",
-        quietKey: "quietVideoNulaMissing",
+    toast(inSession ? `${message} ${AfterSession}` : message, {
+        title,
+        quietKey,
         action: inSession ? null : { label: "Fit one and restart", run: fit },
     });
 }
@@ -27,9 +26,10 @@ export function offerVideoNula({ inSession, fit }) {
  */
 export const answerMissingVideoNula =
     ({ inSession, settings, restart = () => window.location.reload() }) =>
-    () =>
+    (notice) =>
         setTimeout(() =>
             offerVideoNula({
+                notice,
                 inSession: inSession(),
                 fit: () => {
                     if (inSession()) {
@@ -43,24 +43,14 @@ export const answerMissingVideoNula =
         );
 
 /**
- * The page's answer to the TV view showing NuLA colours that the machine's composite encoder cannot make: a notice,
- * once a page load and once the emulator has let go, that the picture is a guess, offering to `switchToRgb`.
+ * The page's answer to the TV view showing NuLA colours that the machine's composite encoder cannot make: the notice,
+ * once a page load and once the emulator has let go, offering to `switchToRgb`.
  */
 export function answerNulaOverComposite({ switchToRgb }) {
     let told = false;
-    return () => {
+    return ({ message, title, quietKey }) => {
         if (told) return;
         told = true;
-        setTimeout(() =>
-            toast(
-                "This program sets VideoNuLA colours that only RGB really shows. The TV picture is our best guess at " +
-                    "what the BBC Micro's composite output makes of them.",
-                {
-                    title: "VideoNuLA",
-                    quietKey: "quietVideoNulaComposite",
-                    action: { label: "Switch to RGB", run: switchToRgb },
-                },
-            ),
-        );
+        setTimeout(() => toast(message, { title, quietKey, action: { label: "Switch to RGB", run: switchToRgb } }));
     };
 }

@@ -1,42 +1,39 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AnalogueInputs, ScreenClickEvent } from "../../src/web/analogue-inputs.js";
+import { AnalogueInputs, MicrophoneState, ScreenClickEvent } from "../../src/web/analogue-inputs.js";
 import { Adc } from "../../src/adc.js";
 import { AmxButtons } from "../../src/amx-mouse.js";
 import { Scheduler } from "../../src/scheduler.js";
-import { Settings } from "../../src/web/settings.js";
-import { domFromIndexHtml, fakeUrlState, teardownDom } from "./helpers.js";
+import { domFromIndexHtml, teardownDom } from "./helpers.js";
 
 describe("AnalogueInputs", () => {
     let deps;
     let channels;
     let notices;
-    let statuses;
+    let microphone;
 
     beforeEach(() => {
         vi.useFakeTimers();
         domFromIndexHtml("cub-monitor");
         notices = [];
-        statuses = [];
+        microphone = [];
         const adconverter = new Adc({}, new Scheduler());
         channels = adconverter.channelSources;
         deps = {
             processor: {
                 model: { hasAdc: true },
                 adconverter,
-                sysvia: {},
+                sysvia: { setJoystickButton: vi.fn() },
                 touchScreen: { onMouse: vi.fn() },
             },
             screenCanvas: document.getElementById("screen"),
             monitor: document.getElementById("cub-monitor"),
             getGamepads: () => [],
-            settings: new Settings({ urlState: fakeUrlState() }),
             audioHandler: { tryResume: vi.fn() },
             onNotice: ({ message }) => notices.push(message),
-            onMicrophoneStatus: (status) => statuses.push(status),
+            onMicrophone: (state, reason) => microphone.push(reason === undefined ? state : [state, reason]),
         };
-        vi.spyOn(deps.settings.urlState, "updateUrl");
     });
 
     afterEach(teardownDom);
@@ -87,16 +84,15 @@ describe("AnalogueInputs", () => {
             expect(disposeMicrophone).toHaveBeenCalledTimes(1);
         });
 
-        it("refuses a channel that does not exist, says so, and clears the setting", () => {
-            deps.settings.microphoneChannel = 5;
-            deps.settings.urlState.params.microphoneChannel = 5;
+        it("refuses a channel that does not exist, says so, and never asks for the microphone", async () => {
             const inputs = make();
+            const initialise = vi.spyOn(inputs.microphoneInput, "initialise");
             inputs.updateAdcSources(false, 5);
+            await inputs.setupMicrophone();
             for (let ch = 0; ch < 4; ch++) expect(channels[ch]).toBe(inputs.gamepadSource);
             expect(notices).toEqual([expect.stringContaining("no analogue channel 5")]);
-            expect(deps.settings.microphoneChannel).toBeUndefined();
-            expect(deps.settings.urlState.params.microphoneChannel).toBeUndefined();
-            expect(deps.settings.urlState.updateUrl).toHaveBeenCalled();
+            expect(microphone).toEqual([MicrophoneState.noChannel]);
+            expect(initialise).not.toHaveBeenCalled();
         });
     });
 
@@ -121,7 +117,7 @@ describe("AnalogueInputs", () => {
             mouse("mousedown");
             expect(down).not.toHaveBeenCalled();
 
-            deps.settings.mouseJoystickEnabled = true;
+            inputs.updateAdcSources(true, undefined);
             vi.spyOn(inputs.mouseJoystickSource, "isEnabled").mockReturnValue(true);
             mouse("mousedown");
             expect(down).toHaveBeenCalledWith(0);
@@ -328,7 +324,6 @@ describe("AnalogueInputs", () => {
         });
 
         it("keeps its stream when it moves to another channel, and stops it when turned off", async () => {
-            deps.settings.microphoneChannel = 2;
             const inputs = make();
             inputs.updateAdcSources(false, 2);
             await inputs.setupMicrophone();
@@ -342,7 +337,6 @@ describe("AnalogueInputs", () => {
         });
 
         it("stops its stream when disposed, and no longer resumes on a click", async () => {
-            deps.settings.microphoneChannel = 2;
             const inputs = make();
             inputs.updateAdcSources(false, 2);
             await inputs.setupMicrophone();
@@ -368,13 +362,11 @@ describe("AnalogueInputs", () => {
                     }),
             );
 
-            deps.settings.microphoneChannel = 2;
             const inputs = make();
             inputs.updateAdcSources(false, 2);
 
             const firstSetup = inputs.setupMicrophone();
 
-            deps.settings.microphoneChannel = 3;
             inputs.updateAdcSources(false, 3);
 
             const secondSetup = inputs.setupMicrophone();
@@ -394,7 +386,7 @@ describe("AnalogueInputs", () => {
             const grants = [];
             const denials = [];
             const stops = [];
-            const status = () => statuses.at(-1);
+            const state = () => microphone.at(-1);
 
             beforeEach(() => {
                 grants.length = denials.length = stops.length = 0;
@@ -410,7 +402,6 @@ describe("AnalogueInputs", () => {
             });
 
             const turnOn = (inputs, channel) => {
-                deps.settings.microphoneChannel = channel;
                 inputs.updateAdcSources(false, channel);
                 return channel === undefined ? Promise.resolve() : inputs.setupMicrophone();
             };
@@ -427,7 +418,7 @@ describe("AnalogueInputs", () => {
 
                 expect(stops[0]).toHaveBeenCalledTimes(stopCount);
                 expect(notices).toEqual([]);
-                expect(status()).not.toMatch(/Error/);
+                expect(microphone).not.toContainEqual(expect.arrayContaining([MicrophoneState.failed]));
             });
 
             it("starts afresh when turned back on before the first prompt is answered", async () => {
@@ -441,8 +432,8 @@ describe("AnalogueInputs", () => {
                 expect(stops).toHaveLength(2);
                 expect(stops[0]).toHaveBeenCalledOnce();
                 expect(stops[1]).not.toHaveBeenCalled();
-                expect(deps.settings.microphoneChannel).toBe(3);
-                expect(status()).toBe("Microphone connected successfully");
+                expect(channels[3]).toBe(inputs.microphoneInput);
+                expect(state()).toBe(MicrophoneState.connected);
                 expect(notices).toEqual([]);
             });
         });
@@ -458,44 +449,44 @@ describe("AnalogueInputs", () => {
     });
 
     describe("a machine with no ADC", () => {
-        it("takes neither the mouse joystick nor the microphone, and keeps both settings", async () => {
+        it("takes neither the mouse joystick nor the microphone, and says nothing that would turn either off", async () => {
             deps.processor.model.hasAdc = false;
-            deps.settings.microphoneChannel = 2;
             const inputs = make();
             const initialise = vi.spyOn(inputs.microphoneInput, "initialise");
             inputs.updateAdcSources(true, 2);
             await inputs.setupMicrophone();
             expect(initialise).not.toHaveBeenCalled();
             expect(inputs.mouseJoystickSource.isEnabled()).toBe(false);
-            expect(deps.settings.microphoneChannel).toBe(2);
+            expect({ microphone, notices }).toEqual({ microphone: [], notices: [] });
         });
     });
 
     describe("a microphone that cannot start", () => {
-        it("says why, in a notice and in its status, where the browser has no Web Audio", async () => {
+        it("says why, in a notice and as its failure, where the browser has no Web Audio", async () => {
             vi.spyOn(console, "error").mockImplementation(() => {});
             vi.spyOn(console, "log").mockImplementation(() => {});
             vi.stubGlobal("AudioContext", undefined);
             vi.stubGlobal("webkitAudioContext", undefined);
-            deps.settings.microphoneChannel = 2;
-            await make().setupMicrophone();
+            const inputs = make();
+            inputs.updateAdcSources(false, 2);
+            await inputs.setupMicrophone();
             expect(notices).toEqual([
                 expect.stringMatching(/^WebAudio is not available.*The microphone channel has been turned off\.$/),
             ]);
-            expect(statuses.at(-1)).toMatch(/^Error: WebAudio is not available/);
+            expect(microphone.at(-1)).toEqual([
+                MicrophoneState.failed,
+                expect.stringMatching(/^WebAudio is not available/),
+            ]);
         });
 
-        it("reports, clears the setting and takes it out of the URL", async () => {
-            deps.settings.microphoneChannel = 2;
-            deps.settings.urlState.params.microphoneChannel = 2;
+        it("reports the failure and gives its channel back to the gamepad", async () => {
             const inputs = make();
+            inputs.updateAdcSources(false, 2);
             vi.spyOn(inputs.microphoneInput, "initialise").mockResolvedValue(false);
             vi.spyOn(inputs.microphoneInput, "getErrorMessage").mockReturnValue("denied");
             await inputs.setupMicrophone();
-            expect(statuses.at(-1)).toBe("Error: denied");
-            expect(deps.settings.microphoneChannel).toBeUndefined();
-            expect(deps.settings.urlState.params.microphoneChannel).toBeUndefined();
-            expect(deps.settings.urlState.updateUrl).toHaveBeenCalled();
+            expect(microphone).toEqual([MicrophoneState.requesting, [MicrophoneState.failed, "denied"]]);
+            expect(channels[2]).toBe(inputs.gamepadSource);
         });
     });
 });
