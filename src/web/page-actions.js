@@ -12,9 +12,8 @@ const UnloadWarning =
  * can ask for, and the version stamp.
  */
 export class PageActions {
-    constructor({ loop, processor, rewindUI, modals, parsedQuery, version }) {
+    constructor({ loop, processor, operations, modals, parsedQuery, version }) {
         this.processor = processor;
-        this.rewindUI = rewindUI;
         this.modals = modals;
         this.pageListeners = new AbortController();
         const { signal } = this.pageListeners;
@@ -34,11 +33,11 @@ export class PageActions {
 
         document.getElementById("hard-reset").addEventListener("click", (event) => {
             event.preventDefault();
-            this.hardReset();
+            operations.reset(true);
         });
         document.getElementById("soft-reset").addEventListener("click", (event) => {
             event.preventDefault();
-            this.softReset();
+            operations.reset(false);
         });
         if (!processor.econet) document.getElementById("fsmenuitem").style.display = "none";
         document.getElementById("download-filestore-link").addEventListener("click", () => this.downloadFilestore());
@@ -64,16 +63,6 @@ export class PageActions {
     /** Stops listening to the window and document; the elements go with the page. */
     dispose() {
         this.pageListeners.abort();
-    }
-
-    hardReset() {
-        this.rewindUI.reset();
-        this.processor.reset(true);
-    }
-
-    softReset() {
-        this.processor.inputLog?.record({ kind: "reset" });
-        this.processor.reset(false);
     }
 
     async uploadFilestore(file) {

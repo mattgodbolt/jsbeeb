@@ -172,6 +172,15 @@ class SampleReplay {
 }
 
 /**
+ * Resets `cpu` as the host asks. A soft reset (BREAK) goes in the input log for a replay to repeat; a hard one (power
+ * on) leaves nothing before it to replay from, so whoever keeps the history forgets it afterwards.
+ */
+export function resetFromHost(cpu, hard) {
+    if (!hard) cpu.inputLog?.record({ kind: "reset" });
+    cpu.reset(hard);
+}
+
+/**
  * What the host gave the machine and what the machine read from the host, from where a replay can start. Inputs
  * are recorded with the cycle they went in at, between executes, as `{ at, input }` in the shape `applyInput`
  * takes; samples with the cycle they were read at, only as they change; and refusals, `{ at, refusal }`, where

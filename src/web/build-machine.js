@@ -7,6 +7,7 @@ import { Drives } from "./drives.js";
 import { EmulationLoop } from "./emulation-loop.js";
 import { KeyboardSetup } from "./keyboard-setup.js";
 import { Machine } from "./machine.js";
+import { MachineOperations } from "./machine-operations.js";
 import { MediaLoader } from "./media-loader.js";
 import { SpeechOutput } from "./speech-output.js";
 import { DefaultStationId } from "../econet.js";
@@ -41,6 +42,7 @@ const ReportingCallbacks = [
  * @property {AnalogueInputs} inputs
  * @property {Printer} printer
  * @property {SpeechOutput} speechOutput
+ * @property {MachineOperations} operations
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
  *   machine's own does, to wake the sound and the microphone
  * @property {() => void} dispose stops the machine for good and lets go of what its parts hold on the page (see
@@ -302,6 +304,8 @@ function assemble({
     if (settings.microphoneChannel !== undefined) later(MicrophoneSetupDelayMs, () => inputs.setupMicrophone());
     inputs.updateAdcSources(settings.mouseJoystickEnabled, settings.microphoneChannel);
 
+    const operations = new MachineOperations({ processor });
+
     return {
         display,
         screenCanvas,
@@ -317,6 +321,7 @@ function assemble({
         inputs,
         printer,
         speechOutput,
+        operations,
         onAnyKeyDown,
     };
 }

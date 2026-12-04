@@ -11,6 +11,7 @@ import {
 } from "./emulation-loop.js";
 import { noteFeature } from "./analytics.js";
 import { FloatingPanel, PanelCloseEvent } from "./floating-panel.js";
+import { ResetEvent } from "./machine-operations.js";
 import { EndEdge } from "./panel-layout.js";
 import { keyLine } from "./panel-keys.js";
 import { Shortcuts, shortcutLabel } from "./shortcuts.js";
@@ -71,8 +72,9 @@ export class RewindUI {
      * @param {import("../replay.js").ReplayHistory} options.history - what the debugger steps back through, told of
      * every snapshot kept and when they are all forgotten, and telling of a step back that leaves the newer ones
      * a future the machine no longer has; the panel previews and goes back through it too
+     * @param {import("./machine-operations.js").MachineOperations} options.operations
      */
-    constructor({ loop, history, arrangement }) {
+    constructor({ loop, history, arrangement, operations }) {
         this.rewindBuffer = new RewindBuffer(PageHistory.seconds);
         // The last few frames, newest last; the rewind history is copied from them.
         this.frames = new RewindBuffer(PageHistory.recent);
@@ -86,6 +88,9 @@ export class RewindUI {
         loop.addEventListener(ReplacingStateEvent.type, () => {
             if (this.isOpen) this._closePanel();
             this.forgetAll();
+        });
+        operations.addEventListener(ResetEvent.type, ({ hard }) => {
+            if (hard) this.reset();
         });
         history.addEventListener(LandedEvent.type, ({ forgotten }) => {
             // A step back from the debugger moves the machine from under an open panel, and may forget its seconds.
