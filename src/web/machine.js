@@ -37,7 +37,6 @@ export function buildEmulationConfig({
         midiAddress: settings.midiAddress,
         midiInterrupt: settings.midiInterrupt,
         midiOutput,
-        fittedRoms: settings.fittedRoms,
         bankRoms,
         extraRoms,
         userPort,
