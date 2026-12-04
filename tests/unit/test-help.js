@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fillHelp, openHelpOnTheTabForNow } from "../../src/web/help.js";
 import { Shortcuts } from "../../src/web/shortcuts.js";
@@ -30,6 +30,8 @@ describe("Help", () => {
     });
 
     it("opens on the debugging tab while stopped, and otherwise on the tab last chosen, by click or arrow key", () => {
+        // Bootstrap ends each pane's fade on a timer, which teardownDom can flush only if it is fake.
+        vi.useFakeTimers();
         domFromIndexHtml("help");
         let stopped = false;
         openHelpOnTheTabForNow(() => stopped);
