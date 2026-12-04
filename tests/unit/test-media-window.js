@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MediaWindow, bootDecision, shortName } from "../../src/web/media-window.js";
+import { isSnapshotFile } from "../../src/web/snapshot-ui.js";
 import { PanelArrangement } from "../../src/web/floating-panel.js";
 import { MachineRequirements, RecentMedia, describeRef, describeSessionFile } from "../../src/web/media-catalogue.js";
 import { MachineSwitch } from "../../src/web/machine-switch.js";
@@ -97,7 +98,7 @@ describe("MediaWindow", () => {
             loadDiscImage: vi.fn(),
             loadTapeImage: vi.fn(),
             openFile: vi.fn(),
-            isSnapshotFile: () => false,
+            isSnapshotFile,
             loadDiscFile: vi.fn(),
         });
         media.slots = new MediaSlots({
@@ -180,9 +181,9 @@ describe("MediaWindow", () => {
         box.dispatchEvent(new Event("input"));
     };
     const fileNamed = (name) => new File([new Uint8Array(4)], name);
-    const pickFile = (name) => {
+    const pickFile = (...names) => {
         const input = byId("media-open");
-        Object.defineProperty(input, "files", { value: [fileNamed(name)] });
+        Object.defineProperty(input, "files", { value: names.map(fileNamed) });
         input.dispatchEvent(new Event("change"));
     };
     const dragCarrying =
@@ -1191,7 +1192,7 @@ describe("MediaWindow", () => {
         });
 
         it.each([
-            ["picked in the footer, whatever its name", pickFile, "mine.txt"],
+            ["picked in the footer", pickFile, "mine.ssd"],
             ["dropped on the page", dropFile, "mine.ssd"],
         ])("reports a file %s that could not be opened, and stays open", async (_, open, name) => {
             quietErrors();
@@ -1397,11 +1398,35 @@ describe("MediaWindow", () => {
             },
         );
 
-        it("opens whatever is dropped as before on a machine without DFS drives", async () => {
+        it("puts ordinary files picked in the footer on a disc as a drop does", async () => {
+            const window = await openWith([]);
+            pickFile("LOADER", "DATA");
+            await vi.waitFor(() =>
+                expect(toasts()).toEqual([
+                    expect.stringContaining("Put $.LOADER (no .inf, so load and exec are 0), $.DATA"),
+                ]),
+            );
+            expect(deps.media.loadDiscFile).toHaveBeenCalledWith("LOADER.ssd", expect.any(Uint8Array), 0, "file");
+            expect(byId("media-open").multiple).toBe(true);
+            expect(byId("media-open-label").title).toBe(
+                "Open a disc image from this computer into drive 0, and other files onto a DFS disc there; " +
+                    "a tape image goes into the deck",
+            );
+            expect(deps.media.openFile).not.toHaveBeenCalled();
+            expect(byId("media-open").value).toBe("");
+            expect(window.isOpen).toBe(false);
+        });
+
+        it.each([
+            ["dropped", dropFile, "drop"],
+            ["picked", pickFile, "file"],
+        ])("opens one file %s as before on a machine without DFS drives", async (_, give, entry) => {
             deps.model = { isAtom: true, hasDiscDrives: true };
             make();
-            dropFile("game.40t");
-            await vi.waitFor(() => expect(deps.media.openFile).toHaveBeenCalledWith(expect.anything(), 0, "drop"));
+            expect(byId("media-open").multiple).toBe(false);
+            expect(byId("media-open-label").title).not.toContain("DFS");
+            give("game.40t");
+            await vi.waitFor(() => expect(deps.media.openFile).toHaveBeenCalledWith(expect.anything(), 0, entry));
             expect(deps.media.loadDiscFile).not.toHaveBeenCalled();
         });
 

@@ -6,12 +6,14 @@
  */
 
 import { readFileSync } from "fs";
+import { basename } from "path";
+import { fileURLToPath } from "url";
 import { TestMachine } from "./test-machine.js";
 import { VduTextCapture } from "./vdu-capture.js";
 import { InstrumentedSoundChip, FakeSoundChip } from "./soundchip.js";
 import * as fdc from "./fdc.js";
 import { loadTapeFromData } from "./tapes.js";
-import { MediaResolver } from "./media-resolver.js";
+import { MediaResolver, routeOf, splitImage } from "./media-resolver.js";
 import { StairwayToHell } from "./sth.js";
 import { BitshiftersArchive } from "./bitshifters.js";
 import { BbcDiscArchive } from "./bbcdiscs.js";
@@ -27,6 +29,7 @@ import { RewindBuffer } from "./rewind.js";
 import { cycleCount } from "./lockstep.js";
 import { FramesPerSecond } from "./emulation-tick.js";
 import { FsStore } from "./vdfs-fs-store.js";
+import { assertSnapshotFits, createSnapshot, reloadSnapshotDiscs, restoreSnapshot, snapshotMedia } from "./snapshot.js";
 
 // BBC framebuffer is 1024×625 pixels
 const FB_WIDTH = 1024;
@@ -50,6 +53,8 @@ const StillTyping = "Text from type() is still being typed, which a replay canno
 const BackstopSecondsPerFrame = 0.1;
 
 const BootDrive = 0;
+// The browser's storage, Google Drive and the page's session files, none of which this session's resolver reaches.
+const PageOnlyRoutes = new Set(["browser", "drive", "session"]);
 // Drive 0 starts 2 frames after a soft autoboot on the DFS models, and 15 (B) to 36 (Master) after a power-on one;
 // four times the slowest leaves room for slower boot ROMs.
 export const AutobootMaxFrames = 150;
@@ -135,9 +140,10 @@ export class MachineSession {
             bankRoms: opts.bankRoms?.filter(({ rom }) => rom),
         });
 
-        // Accumulated VDU text output, drained by callers
-        this._pendingOutput = [];
-        this._capture = new VduTextCapture((element) => this._pendingOutput.push(element), { isAtom: this._isAtom });
+        this._startCapture();
+
+        /** The reference each drive's disc was loaded by, for saveSnapshot to name it by. */
+        this._discRefs = [undefined, undefined];
 
         /** The hit that stopped the machine for each of this session's breakpoints, or null. */
         this._breakpointHits = new Map();
@@ -390,6 +396,62 @@ export class MachineSession {
         this._restartHistory();
         this._pendingOutput = state.pendingOutput.map((element) => ({ ...element }));
         this._capture.restore(state.capture);
+    }
+
+    /**
+     * The machine's state in the web page's save file format (docs/snapshot-format.md), as the object createSnapshot
+     * gives; snapshotToJSON makes the file's text of it. A disc loaded by reference (loadDiscImage, bootDisc) is
+     * named by that reference, and one read from a path (loadDisc, `discImage`) or a `file:` URL is carried whole, as
+     * the page carries a disc from the user's own computer. Captured text and pending output are the session's, not
+     * the file's. Throws on the Atom, whose headless sound chip has no state for the page's to restore.
+     * @returns {object}
+     */
+    saveSnapshot() {
+        if (this._isAtom) throw new Error("saveSnapshot: the headless Atom has no sound chip state to save");
+        const { processor, model } = this._machine;
+        const drives = processor.fdc.drives.map((drive, index) => ({
+            index,
+            media: drive.disc,
+            ref: this._discRefs[index],
+        }));
+        return createSnapshot(processor, model, snapshotMedia(drives));
+    }
+
+    /**
+     * Put back a state in the save file format, from saveSnapshot() or the web page (snapshotFromJSON reads the
+     * file's text), as the page does: the discs it names are loaded through mediaResolver() first, and the state's
+     * written tracks go back over them. A reference only the page can follow (`local:`, `gd:`, `session:`) is
+     * satisfied by a matching disc already in the drive, and one no save file carries (`file:`, or a path out of the
+     * built-in folder) is refused, so a file cannot read this computer's files into a drive. Throws, changing
+     * nothing, for a snapshot from another model or co-processor fitting; throws for a disc that cannot be put back
+     * as saved, leaving any drive reloaded before it changed. The history restarts and breakpoints are left alone,
+     * as restore() does. Pending output is dropped and text capture starts afresh, as if in MODE 7 at the top left,
+     * until the program next changes mode.
+     * @param {object} snapshot
+     */
+    async loadSnapshot(snapshot) {
+        const { processor, model } = this._machine;
+        assertSnapshotFits(processor, model, snapshot);
+        await reloadSnapshotDiscs(model, snapshot.media, {
+            load: async (ref, layout) => {
+                if (PageOnlyRoutes.has(routeOf(ref))) return null;
+                const { schema, image } = splitImage(ref);
+                if (schema === "file" || image.split(/[/\\]/).includes("..")) {
+                    throw new Error(`A save file cannot name the disc "${ref}", which is not one it would carry`);
+                }
+                return (await this._resolveDisc(ref, layout)).disc;
+            },
+            current: (driveIndex) => processor.fdc.drives[driveIndex].disc,
+            insert: (driveIndex, disc, ref) => this._putDisc(driveIndex, disc, ref),
+        });
+        restoreSnapshot(processor, model, snapshot);
+        this._restartHistory();
+        this._startCapture();
+    }
+
+    _startCapture() {
+        this._pendingOutput = [];
+        this._capture = new VduTextCapture((element) => this._pendingOutput.push(element), { isAtom: this._isAtom });
     }
 
     /**
@@ -796,8 +858,9 @@ export class MachineSession {
      */
     loadDisc(imagePath) {
         const data = new Uint8Array(readFileSync(imagePath));
-        this._machine.processor.fdc.loadDisc(0, fdc.discFor(imagePath, data));
-        this._machine.processor.inputLog?.refuse("a disc change in drive 0");
+        const disc = fdc.discFor(basename(imagePath), data);
+        disc.setOriginalImage(data);
+        this._putDisc(0, disc, undefined);
     }
 
     /**
@@ -820,10 +883,29 @@ export class MachineSession {
      * Returns the name of the image loaded and any others the archive held.
      */
     async loadDiscImage(ref, drive = 0) {
-        const { name, data, ignored } = await this.mediaResolver().resolve("disc", ref);
-        this._machine.processor.fdc.loadDisc(drive, fdc.discFor(name, data));
-        this._machine.processor.inputLog?.refuse(`a disc change in drive ${drive}`);
+        const { disc, name, ignored } = await this._resolveDisc(ref);
+        this._putDisc(drive, disc, ref);
         return { name, ignored };
+    }
+
+    async _resolveDisc(ref, layout) {
+        const resolved = await this.mediaResolver().resolve("disc", ref);
+        const { data, ignored } = resolved;
+        const isHostFile = splitImage(ref).schema === "file";
+        // The resolver names a file by its URL's last segment, still percent-encoded; a zip's image keeps its own name.
+        const urlNamed = isHostFile && resolved.name === new URL(ref).pathname.split("/").pop();
+        const name = urlNamed ? basename(fileURLToPath(ref)) : resolved.name;
+        const disc = fdc.discFor(name, data, undefined, layout);
+        // A file on this computer means nothing to the page, so a save file carries its bytes, copied out of the
+        // Buffer the resolver gives, whose own toJSON would win over snapshotToJSON's encoding.
+        if (isHostFile) disc.setOriginalImage(new Uint8Array(data));
+        return { disc, name, ignored };
+    }
+
+    _putDisc(drive, disc, ref) {
+        this._machine.processor.fdc.loadDisc(drive, disc);
+        this._discRefs[drive] = ref;
+        this._machine.processor.inputLog?.refuse(`a disc change in drive ${drive}`);
     }
 
     mediaResolver() {

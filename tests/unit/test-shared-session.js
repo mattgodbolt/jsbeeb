@@ -20,7 +20,10 @@ import { AdcCentreValue } from "../../src/adc.js";
 import { StatsIntervalMs } from "../../src/web/session-log.js";
 import { ParamTypes, parseQueryString } from "../../src/url-params.js";
 import { Parameters, urlParamType } from "../../src/web/parameters.js";
-import { sentEvents, teardownDom } from "./helpers.js";
+import { sentEvents, ssdImage, teardownDom } from "./helpers.js";
+import { SlotMedia, slotsOnFakes } from "../helpers/media-slots.js";
+import { SlotChangedEvent } from "../../src/web/media-slots.js";
+import { discFor } from "../../src/fdc.js";
 import { inProcessTransport } from "../helpers/session-link.js";
 import {
     CyclesPerSecond,
@@ -197,6 +200,7 @@ function fakeContext({
     takenFromHost = StockTakenFromHost,
     codec = plainCodec,
     page: sessionPage = page,
+    slots = slotsOnFakes({ fdc: processor.fdc }).slots,
 } = {}) {
     return {
         processor,
@@ -204,6 +208,7 @@ function fakeContext({
         takenFromHost,
         loop: { setLockstep: vi.fn(), replacingState: vi.fn() },
         keyboard: { isPasting: false, setInput: vi.fn(), cancelPaste: vi.fn() },
+        slots,
         version: "1.0",
         transport: sessionTransport,
         codec,
@@ -1115,8 +1120,9 @@ describe("SessionHost", () => {
 });
 
 describe("SessionGuest", () => {
-    function snapshotMessages(cycles, commits = [], { rtcBaseMs = 0, rtcOffsetMs = 0, chunks = 1 } = {}) {
+    function snapshotMessages(cycles, commits = [], { rtcBaseMs = 0, rtcOffsetMs = 0, chunks = 1, discs = [] } = {}) {
         const processor = fakeProcessor({ cycles });
+        discs.forEach((disc, driveIndex) => processor.fdc.loadDisc(driveIndex, disc));
         processor.sysvia.cmos.timeOffset = rtcOffsetMs;
         const snapshot = new LockstepHost(
             processor,
@@ -1457,6 +1463,24 @@ describe("SessionGuest", () => {
     it("tells the loop its state is being replaced when it takes the host's machine", async () => {
         const { context } = await joinedAt(150);
         expect(context.loop.replacingState).toHaveBeenCalled();
+    });
+
+    it("lets go of its own discs for the blank ones the host's machine comes with, before its history restarts", async () => {
+        const { context, deliver } = await joining();
+        const { slots } = context;
+        slots.put(slots.drive(0), discFor("elite.ssd", ssdImage()), SlotMedia.elite.ref);
+        const changed = [];
+        slots.addEventListener(SlotChangedEvent.type, ({ slot }) => changed.push([slot.name, slot.media?.name]));
+        const eject = vi.spyOn(slots, "eject");
+        await deliver(snapshotMessages(100, [{ at: 100, upTo: 150, inputs: [] }], { discs: [{ name: "host.ssd" }] }));
+        expect(Math.max(...eject.mock.invocationCallOrder)).toBeLessThan(
+            context.loop.replacingState.mock.invocationCallOrder[0],
+        );
+        expect(slots.driveSlots.map(({ ref, media }) => [ref, media?.name])).toEqual([
+            [undefined, ""],
+            [undefined, undefined],
+        ]);
+        expect(changed).toContainEqual(["drive 0", ""]);
     });
 
     it("tells the host once a second how it kept up", async () => {
