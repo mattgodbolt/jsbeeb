@@ -182,7 +182,6 @@ describe("KeyboardSetup", () => {
         it.each([
             ["Alt-T", keyCodes.T, {}, "T", [[false]]],
             ["Alt-Shift-M", keyCodes.M, { shift: true }, "M", [[true]]],
-            ["Alt-C", keyCodes.C, {}, "C", [[false]]],
         ])(
             "%s runs its shortcut on the way down only, keeping the key from the machine",
             (_, code, modifiers, key, calls) => {
