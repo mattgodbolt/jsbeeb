@@ -203,13 +203,16 @@ describe("MachineOperations", () => {
 
         const make = () => new MachineOperations(deps);
 
-        it("initialises the audio and the processor, says so, then wires the RS-423 handler, before any load", async () => {
+        it("says the processor is initialised without waiting for the audio, then wires the RS-423 handler and loads", async () => {
             const operations = make();
             operations.addEventListener(InitialisedEvent.type, () => deps.log.push("initialised"));
+            deps.audioHandler.initialise = async () => {
+                await new Promise((resolve) => setTimeout(resolve));
+                deps.log.push("audio");
+            };
             deps.media.slots.load.mockImplementation(async () => (deps.log.push("load"), "loaded"));
             await operations.start({ discImage: "elite.ssd" });
-            expect(deps.log.slice(0, 2).sort()).toEqual(["audio", "processor"]);
-            expect(deps.log.slice(2)).toEqual(["initialised", "rs423", "load"]);
+            expect(deps.log).toEqual(["processor", "initialised", "audio", "rs423", "load"]);
         });
 
         it("loads both discs and the tape into their slots, naming in the URL what the URL named", async () => {
