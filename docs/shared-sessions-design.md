@@ -285,7 +285,8 @@ for two to six, so lag barely matters and a shared keyboard is how it is meant t
   not blocked either, and desync a session the same way if used.
 - A guest's BREAK is ignored, and when a guest leaves, its keys are let go even if someone else is holding the
   same key.
-- A guest's front panel and media window still name its own discs, though its drives hold the host's.
+- A guest's drives hold the host's discs without their names, so its front panel and media window show them
+  unnamed, and its URL names no disc.
 - A host's own `*CONFIGURE` changes made during a session are not saved, since its CMOS is the session's.
 - A hidden host runs the session slowly (about a tenth of real speed, by the reasoning in challenge 6; not
   measured). A guest's keys still go in on the cycles they were stamped with, but the host takes about ten times

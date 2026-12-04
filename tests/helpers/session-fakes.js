@@ -3,6 +3,7 @@ import { vi } from "vitest";
 import { Cmos } from "../../src/cmos.js";
 import { keyCodes } from "../../src/keymap.js";
 import { Parameters, takenFromHostValues } from "../../src/web/parameters.js";
+import { fakeFdc } from "../unit/helpers.js";
 
 export const CyclesPerSecond = 2000000;
 
@@ -46,7 +47,7 @@ export function fakeProcessor({ cycles = 1000 } = {}) {
         setReset(resetOn) {
             this.resetLine = !resetOn;
         },
-        fdc: { drives: [] },
+        fdc: fakeFdc(),
         adconverter: { setFixedValue: vi.fn() },
         // As at a breakpoint: the CPU stops here, short of its target.
         stopAt: Infinity,
@@ -60,7 +61,11 @@ export function fakeProcessor({ cycles = 1000 } = {}) {
             this.currentCycles = Math.max(this.currentCycles, this.targetCycles);
             return true;
         },
-        snapshotState: () => ({ cycles: processor.currentCycles, cmos: processor.sysvia.cmos.snapshotState() }),
+        snapshotState: () => ({
+            cycles: processor.currentCycles,
+            cmos: processor.sysvia.cmos.snapshotState(),
+            fdc: { drives: processor.fdc.drives.map(({ disc }) => ({ disc: disc && { name: disc.name } })) },
+        }),
         restoreState: vi.fn((state) => {
             processor.currentCycles = processor.targetCycles = state.cycles;
             processor.sysvia.cmos.restoreState(state.cmos);

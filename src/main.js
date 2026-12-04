@@ -438,6 +438,7 @@ const startPromise = machine.start({ media, autoBoot, ...plan.media });
             loop,
             rewind: rewindUI,
             keyboard,
+            slots: media.slots,
             version,
             transport: webRtcTransport(createRendezvousClient()),
             codec: gzipCodec,

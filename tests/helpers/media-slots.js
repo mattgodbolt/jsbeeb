@@ -15,11 +15,10 @@ export const SlotMedia = {
 };
 
 /**
- * Real media slots and drives on a fake FDC and deck, with a loader whose fetches each test decides. `loadFailures`
- * collects what the slots report failing to load, as `[description, error]`.
+ * Real media slots and drives on a fake FDC (`fdc`, if given) and deck, with a loader whose fetches each test decides.
+ * `loadFailures` collects what the slots report failing to load, as `[description, error]`.
  */
-export function slotsOnFakes() {
-    const fdc = fakeFdc();
+export function slotsOnFakes({ fdc = fakeFdc() } = {}) {
     const tapeInterface = { tape: undefined, setTape: vi.fn((tape) => (tapeInterface.tape = tape)) };
     const loader = { loadDiscImage: vi.fn(), loadTapeImage: vi.fn() };
     const loadFailures = [];
