@@ -23,6 +23,19 @@ export const AudioState = Object.freeze({
     noWorklet: "no-worklet",
 });
 
+/** What the sound is doing: a state of AudioState, and for `failed`, why. */
+export class AudioStateEvent extends Event {
+    static type = "audio-state";
+
+    constructor({ state, reason }) {
+        super(AudioStateEvent.type);
+        /** @type {string} */
+        this.state = state;
+        /** @type {string | undefined} */
+        this.reason = reason;
+    }
+}
+
 export class AudioHandler {
     /**
      * @param {object} options

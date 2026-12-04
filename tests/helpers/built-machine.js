@@ -49,10 +49,6 @@ export function built(settings = {}, options = {}) {
         driveTracks: [DriveTracks.auto, DriveTracks.auto],
         gamepad: new GamePad(model),
         midiOutput: null,
-        onNotice() {},
-        onLoadFailure() {},
-        onAudioState() {},
-        onMicrophoneStatus() {},
         ...options,
     });
 }
