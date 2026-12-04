@@ -173,7 +173,7 @@ describe("MediaSlots", () => {
         it.each([
             [
                 "puts media that is to hand straight in",
-                () => slots.put(slots.drive(0), dropped, "session:dropped.ssd"),
+                () => slots.put(slots.drive(0), dropped, "session:dropped.ssd", { inUrl: false }),
                 dropped,
             ],
             ["ejects", () => slots.eject(slots.drive(0)), undefined],

@@ -1470,7 +1470,7 @@ describe("SessionGuest", () => {
     it("lets go of its own discs for the blank ones the host's machine comes with, before its history restarts", async () => {
         const { context, deliver } = await joining();
         const { slots } = context;
-        slots.put(slots.drive(1), discFor("elite.ssd", ssdImage()), SlotMedia.elite.ref);
+        slots.put(slots.drive(0), discFor("elite.ssd", ssdImage()), SlotMedia.elite.ref);
         const changed = [];
         slots.addEventListener(SlotChangedEvent.type, ({ slot }) => changed.push([slot.name, slot.media?.name]));
         const eject = vi.spyOn(slots, "eject");
