@@ -1,3 +1,12 @@
+import { RunMode } from "./emulation-loop.js";
+import { inKeyboardSink, typingIntoField } from "./keyboard-setup.js";
+
+/** A pause's own keys, beneath any panel's. */
+export const PauseKeys = [
+    { combo: "g", key: "g", run: "go", description: "Resume" },
+    { combo: "n", key: "n", run: "step", description: "Run one frame" },
+];
+
 /**
  * The keys that windows answer while the machine is stopped. Each window declares a table of its
  * keys, in the shape of the Shortcuts table: a row with a `key` runs the action its `run` names;
@@ -22,6 +31,24 @@ export class PanelKeys {
      */
     register(owner) {
         this._owners.push(owner);
+    }
+
+    /**
+     * Answers the keys from here on, with a pause's own among them, as the characters `target`'s key presses print,
+     * while `loop` is paused or in the debugger and the key is not for a field or the page's own keyboard sinks.
+     */
+    answerWhileStopped(target, loop) {
+        this.register({
+            table: PauseKeys,
+            actions: { go: () => loop.go(), step: () => loop.step() },
+            isLive: () => loop.mode === RunMode.paused,
+            panel: null,
+        });
+        target.addEventListener("keypress", (evt) => {
+            if (inKeyboardSink() || typingIntoField()) return;
+            if (loop.mode !== RunMode.paused && loop.mode !== RunMode.debugging) return;
+            if (this.press(evt.key)) evt.preventDefault();
+        });
     }
 
     /**

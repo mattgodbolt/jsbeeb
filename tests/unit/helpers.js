@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { UrlState } from "../../src/web/url-state.js";
+import { RunMode } from "../../src/web/emulation-loop.js";
 import { panelShell } from "../../src/web/floating-panel.js";
 import { StartEdge } from "../../src/web/panel-layout.js";
 import { stitchHtml } from "../../tools/html-includes.js";
@@ -25,6 +26,21 @@ export function domFromIndexHtml(...ids) {
         if (!el) throw new Error(`index.html has no #${id}`);
         document.body.appendChild(document.importNode(el, true));
     }
+}
+
+/** A panel from index.html, shown, since an element inside a hidden one cannot take focus. */
+export function showFromIndexHtml(id) {
+    domFromIndexHtml(id);
+    document.getElementById(id).hidden = false;
+}
+
+/** An EmulationLoop's run mode and the calls that change it, and nothing else. */
+export function stubLoop() {
+    const loop = { mode: RunMode.running, isRunning: () => loop.mode === RunMode.running };
+    loop.go = vi.fn(() => (loop.mode = RunMode.running));
+    loop.stop = vi.fn((debugging) => (loop.mode = debugging ? RunMode.debugging : RunMode.paused));
+    loop.step = vi.fn(() => (loop.mode = RunMode.stepping));
+    return loop;
 }
 
 /**

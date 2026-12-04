@@ -3,8 +3,7 @@ import * as bootstrap from "bootstrap";
 import { BasicKeys } from "./basic-panel.js";
 import { MemoryKeys, ToolbarKeys } from "./debug.js";
 import { DisassemblyKeys } from "./disassembly-view.js";
-import { PauseKeys } from "./keyboard-setup.js";
-import { helpRow, helpRows } from "./panel-keys.js";
+import { helpRow, helpRows, PauseKeys } from "./panel-keys.js";
 import { RewindKeys } from "./rewind-ui.js";
 import { Shortcuts } from "./shortcuts.js";
 
