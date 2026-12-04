@@ -81,6 +81,10 @@ describe("Midi6850", () => {
         midi.write(0xfc01, 0x90);
         expect(cpu.interrupt & IrqSource.midi).toBe(0);
         expect(cpu.setNmi).toHaveBeenLastCalledWith(NmiSource.midi, false);
+
+        scheduler.polltime(640);
+        expect(cpu.interrupt & IrqSource.midi).toBe(irq);
+        expect(cpu.setNmi).toHaveBeenLastCalledWith(NmiSource.midi, nmi);
     });
 
     it("knows no other interrupt pin", () => {

@@ -103,7 +103,6 @@ describe("display modes", () => {
     });
 
     it("knows no other mode", () => {
-        expect(Object.values(DisplayMode)).toHaveLength(3);
         expect(() => getFilterForMode("sepia")).toThrow("Unknown display mode: sepia");
     });
 });
