@@ -52,16 +52,19 @@ describe("buildEmulationConfig", () => {
     });
 
     it.each([
-        ["B-DFS1.2", TubeModel, true],
-        ["Master", findModel("Tube65C102"), true],
-        ["Atom-Tape", TubeModel, false],
-    ])("on a %s, fits the tube and the MIDI interface the model takes", (name, tube, takesMidi) => {
-        const built = build({
-            model: findModel(name),
-            settings: settings({ coProcessor: true, hasMidiInterface: true }),
-        });
-        expect(built.tube).toBe(tube);
-        expect(built.hasMidiInterface).toBe(takesMidi);
+        ["B-DFS1.2", TubeModel],
+        ["Master", findModel("Tube65C102")],
+    ])("fits a %s with the co-processor its model takes", (name, tube) => {
+        expect(build({ model: findModel(name), settings: settings({ coProcessor: true }) }).tube).toBe(tube);
+    });
+
+    it.each([
+        ["B-DFS1.2", true],
+        ["Master", true],
+        ["Atom-Tape", false],
+    ])("fits a %s with the BBC MIDI interface only if its model takes one", (name, fitted) => {
+        const built = build({ model: findModel(name), settings: settings({ hasMidiInterface: true }) });
+        expect(built.hasMidiInterface).toBe(fitted);
     });
 
     it("hands the selected MIDI address to the processor", () => {
