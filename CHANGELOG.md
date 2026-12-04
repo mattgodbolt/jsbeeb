@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.28.3](https://github.com/mattgodbolt/jsbeeb/compare/v2.28.2...v2.28.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* bestCanvas keeps the caller's canvas unless it opts in to a replacement ([#1959](https://github.com/mattgodbolt/jsbeeb/issues/1959)) ([80ddaf4](https://github.com/mattgodbolt/jsbeeb/commit/80ddaf45df538e61df350bca5923f92d9977e559))
+* MachineSession.registers() reports the status register as a byte ([#1970](https://github.com/mattgodbolt/jsbeeb/issues/1970)) ([f66d8ea](https://github.com/mattgodbolt/jsbeeb/commit/f66d8eaad42901fcd2023c15af31fd8f583e3099))
+
 ## [2.28.2](https://github.com/mattgodbolt/jsbeeb/compare/v2.28.1...v2.28.2) (2026-11-29)
 
 
