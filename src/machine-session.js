@@ -270,7 +270,8 @@ export class MachineSession {
      * @param {boolean} [hard=true] - true for power-on reset, false for soft reset
      */
     reset(hard = true) {
-        resetFromHost(this._machine.processor, hard, () => this._restartHistory());
+        resetFromHost(this._machine.processor, hard);
+        if (hard) this._restartHistory();
         this._pendingOutput = [];
     }
 

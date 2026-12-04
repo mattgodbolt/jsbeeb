@@ -287,7 +287,7 @@ const frontPanel = new FrontPanel({ processor, model, printer, loop });
 // ------------------------------------------------------------------------
 
 const replayHistory = new ReplayHistory(processor);
-const rewindUI = new RewindUI({ loop, history: replayHistory, arrangement: panelArrangement, machine: operations });
+const rewindUI = new RewindUI({ loop, history: replayHistory, arrangement: panelArrangement, operations });
 rewindUI.updateButtonState();
 dbgr.attachStepBack(replayHistory);
 

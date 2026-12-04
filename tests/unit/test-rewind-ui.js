@@ -27,7 +27,7 @@ describe("RewindUI", () => {
     let loop;
     let history;
     let arrangement;
-    let machine;
+    let operations;
 
     beforeEach(async () => {
         domFromIndexHtml("rewind-open", "rewind-panel");
@@ -40,12 +40,12 @@ describe("RewindUI", () => {
         loop = Object.assign(new EventTarget(), { hold: vi.fn(() => resume), stop: vi.fn() });
         history = new ReplayHistory(cpu);
         arrangement = new PanelArrangement(() => window.localStorage);
-        machine = new EventTarget();
+        operations = new EventTarget();
     });
 
     afterEach(teardownDom);
 
-    const make = () => new RewindUI({ loop, history, arrangement, machine });
+    const make = () => new RewindUI({ loop, history, arrangement, operations });
     const panel = () => document.getElementById("rewind-panel");
     const thumbs = () => [...document.querySelectorAll(".rewind-thumb")];
     const selectedIndex = () => Number(document.querySelector(".rewind-thumb.selected").dataset.index);
@@ -373,7 +373,7 @@ describe("RewindUI", () => {
         it.each([
             ["the machine's state is replaced", () => loop.dispatchEvent(new ReplacingStateEvent())],
             ["it is reset", (ui) => ui.reset()],
-            ["the machine is hard reset", () => machine.dispatchEvent(new ResetEvent(true))],
+            ["the machine is hard reset", () => operations.dispatchEvent(new ResetEvent(true))],
         ])("gives step back every snapshot in either ring, and forgets them all when %s", (_, forget) => {
             const ui = make();
             captured(31);
@@ -384,11 +384,12 @@ describe("RewindUI", () => {
         });
 
         it("keeps them all across a soft reset", () => {
-            make();
+            const ui = make();
             captured(3);
             const kept = history.snapshots();
-            machine.dispatchEvent(new ResetEvent(false));
+            operations.dispatchEvent(new ResetEvent(false));
             expect(history.snapshots().filter((snapshot, i) => snapshot === kept[i])).toHaveLength(kept.length);
+            expect([ui.frames.length, ui.rewindBuffer.length]).toEqual([3, 3]);
         });
 
         it("forgets from both rings the snapshots a step back left in the future", () => {

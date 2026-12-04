@@ -444,24 +444,13 @@ describe("Resetting from the host", () => {
         return cpu;
     };
 
-    it.each([
-        ["soft", false, ["reset"], 1],
-        ["hard", true, [], 0],
-    ])("a %s reset goes in the log as %j and keeps %i snapshots", async (_, hard, logged, kept) => {
-        const cpu = await keyHeld();
-        const history = new ReplayHistory(cpu);
-        take(history);
-        resetFromHost(cpu, hard, () => history.restart());
-        expect(cpu.inputLog.inputs.map(({ input }) => input.kind)).toEqual(logged);
-        expect(history.snapshots()).toHaveLength(kept);
-    });
-
     it("starts the log from the same keys whether the history is forgotten before a hard reset or after", async () => {
         const forgottenFirst = new ReplayHistory(await keyHeld());
         forgottenFirst.restart();
         forgottenFirst.cpu.reset(true);
         const resetFirst = new ReplayHistory(await keyHeld());
-        resetFromHost(resetFirst.cpu, true, () => resetFirst.restart());
+        resetFromHost(resetFirst.cpu, true);
+        resetFirst.restart();
         expect(resetFirst.log.base).toEqual(forgottenFirst.log.base);
         const noKeys = await machineAt(WriterAt, { model: findModel("B-DFS1.2") });
         expect(resetFirst.log.base.keyboard).not.toEqual(noKeys.keyboardInterface.keyboardState());

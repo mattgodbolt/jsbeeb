@@ -172,13 +172,12 @@ class SampleReplay {
 }
 
 /**
- * Resets `cpu` as the host asks: a soft reset (BREAK) goes in the input log for a replay to repeat, and a hard one
- * (power on) leaves nothing before it to replay from, so `forgetHistory` is called after it.
+ * Resets `cpu` as the host asks. A soft reset (BREAK) goes in the input log for a replay to repeat; a hard one (power
+ * on) leaves nothing before it to replay from, so whoever keeps the history forgets it afterwards.
  */
-export function resetFromHost(cpu, hard, forgetHistory) {
+export function resetFromHost(cpu, hard) {
     if (!hard) cpu.inputLog?.record({ kind: "reset" });
     cpu.reset(hard);
-    if (hard) forgetHistory();
 }
 
 /**

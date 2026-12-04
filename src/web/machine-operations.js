@@ -22,7 +22,7 @@ export class MachineOperations extends EventTarget {
      * reset's ResetEvent.
      */
     reset(hard) {
-        resetFromHost(this.processor, hard, () => {});
+        resetFromHost(this.processor, hard);
         this.dispatchEvent(new ResetEvent(hard));
     }
 }
