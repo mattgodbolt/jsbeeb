@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Machine, buildEmulationConfig } from "../../src/web/machine.js";
 import { nullIo } from "../../src/machine-spec.js";
-import { findModel } from "../../src/models.js";
+import { findModel, TubeModel } from "../../src/models.js";
 import { Printer } from "../../src/printer.js";
 import { NoticeEvent } from "../../src/notice.js";
 import { ReplayHistory } from "../../src/replay.js";
@@ -14,7 +14,6 @@ import { singleStep } from "../helpers/single-step.js";
 const settings = (overrides = {}) => ({
     tubeCpuMultiplier: 1,
     coProcessor: false,
-    model: findModel("B-DFS1.2"),
     hasMusic5000: false,
     hasTeletextAdaptor: false,
     hasMidiInterface: false,
@@ -25,6 +24,7 @@ const settings = (overrides = {}) => ({
 describe("buildEmulationConfig", () => {
     const build = (overrides = {}) =>
         buildEmulationConfig({
+            model: findModel("B-DFS1.2"),
             settings: settings(),
             parsedQuery: {},
             keyLayout: "physical",
@@ -49,23 +49,22 @@ describe("buildEmulationConfig", () => {
 
     it("fits a tube only when a co-processor was asked for", () => {
         expect(build().tube).toBeNull();
-        expect(build({ settings: settings({ coProcessor: true }) }).tube).toBeTruthy();
     });
 
     it.each([
-        ["B-DFS1.2", true],
-        ["Master", true],
-        ["MasterCompact", false],
-        ["Atom-Tape", false],
-    ])("fits the co-processor and the 1MHz bus's fittings to the %s only if it takes them", (name, takes) => {
+        ["B-DFS1.2", TubeModel, true],
+        ["Master", findModel("Tube65C102"), true],
+        ["MasterCompact", null, false],
+        ["Atom-Tape", null, false],
+    ])("on a %s, fits the tube and the 1MHz bus's fittings the model takes", (name, tube, takesBus) => {
         const asked = { coProcessor: true, hasMusic5000: true, hasTeletextAdaptor: true, hasMidiInterface: true };
-        const built = build({ settings: settings({ ...asked, model: findModel(name) }) });
+        const built = build({ model: findModel(name), settings: settings(asked) });
         expect({
-            tube: !!built.tube,
+            tube: built.tube,
             hasMusic5000: built.hasMusic5000,
             hasTeletextAdaptor: built.hasTeletextAdaptor,
             hasMidiInterface: built.hasMidiInterface,
-        }).toEqual({ tube: takes, hasMusic5000: takes, hasTeletextAdaptor: takes, hasMidiInterface: takes });
+        }).toEqual({ tube, hasMusic5000: takesBus, hasTeletextAdaptor: takesBus, hasMidiInterface: takesBus });
     });
 
     it("hands the selected MIDI address to the processor", () => {

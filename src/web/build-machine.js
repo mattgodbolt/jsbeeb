@@ -180,7 +180,7 @@ function assemble({
         cpuSpeed,
         isAtom: model.isAtom,
         audioBoard: model.audioBoard,
-        hasMusic5000: fittingsFor(settings).hasMusic5000,
+        hasMusic5000: fittingsFor(model, settings).hasMusic5000,
         muted: !!parsedQuery.mute,
     });
     onDispose(() => audioHandler.dispose());

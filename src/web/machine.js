@@ -5,8 +5,8 @@ import { Econet } from "../econet.js";
 import { tubeModelFor } from "../models.js";
 import { errorText, NoticeEvent } from "../notice.js";
 
-/** The fittings the settings ask for that their model can take, as the CPU wants them handed over. */
-export function fittingsFor({ model, coProcessor, hasMusic5000, hasTeletextAdaptor, hasMidiInterface }) {
+/** The fittings the settings ask for that `model` can take, as the CPU wants them handed over. */
+export function fittingsFor(model, { coProcessor, hasMusic5000, hasTeletextAdaptor, hasMidiInterface }) {
     return {
         tube: coProcessor && model.takesCoProcessor ? tubeModelFor(model) : null,
         hasMusic5000: hasMusic5000 && model.has1MHzBus,
@@ -20,6 +20,7 @@ export function fittingsFor({ model, coProcessor, hasMusic5000, hasTeletextAdapt
  * and flag decisions are testable on their own.
  */
 export function buildEmulationConfig({
+    model,
     settings,
     parsedQuery,
     keyLayout,
@@ -36,7 +37,7 @@ export function buildEmulationConfig({
         cpuMultiplier,
         tubeCpuMultiplier: settings.tubeCpuMultiplier,
         videoCyclesBatch: parsedQuery.videoCyclesBatch,
-        ...fittingsFor(settings),
+        ...fittingsFor(model, settings),
         hasAmxMouse: settings.hasAmxMouse,
         vdfsStore,
         midiAddress: settings.midiAddress,
@@ -99,6 +100,7 @@ export class Machine {
         );
 
         this.spec = buildEmulationConfig({
+            model,
             settings,
             parsedQuery,
             keyLayout,
