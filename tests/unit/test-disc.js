@@ -743,5 +743,7 @@ describe("a side of a disc as its sectors", () => {
         const offset = (7 * numSides + (isSideUpper ? 1 : 0)) * TrackSize + SectorSize * 3 + 10;
         expect(saved.at(-1)[offset]).toBe(0x42);
         expect([...toSsdOrDsd(disc)].filter((byte, i) => byte !== image[i])).toEqual([0x42]);
+        disc.restoreState(disc.snapshotState());
+        expect(sectorSide(disc, isSideUpper)).toEqual(side);
     });
 });

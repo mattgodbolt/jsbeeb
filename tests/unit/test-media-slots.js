@@ -194,6 +194,19 @@ describe("MediaSlots", () => {
             expect(fdc.drives[0].disc).toBe(disc);
         });
 
+        it("keeps a disc changed where it is over a load into its drive still in flight", async () => {
+            const disc = ssd("mine.ssd");
+            slots.put(slots.drive(0), disc, "session:mine.ssd");
+            const pending = deferred();
+            loader.loadDiscImage.mockReturnValue(pending.promise);
+            const loading = slots.load(slots.drive(0), elite);
+            slots.rewrite(slots.drive(0), () => {});
+            expect(slots.drive(0).busy).toBeNull();
+            pending.resolve(ssd("elite.ssd"));
+            expect(await loading).toBe("overtaken");
+            expect(fdc.drives[0].disc).toBe(disc);
+        });
+
         it("ejects, clearing the drive and the reference", async () => {
             loader.loadDiscImage.mockResolvedValue(ssd("elite.ssd"));
             await slots.load(slots.drive(0), elite);

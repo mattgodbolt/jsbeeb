@@ -176,7 +176,7 @@ describe("Modals", () => {
             await expect(chosen).resolves.toBe(answer);
         });
 
-        it("hides the second answer from a question that has one", async () => {
+        it("hides the second answer from a question that has none", async () => {
             const first = modals.choose("Add them to this disc?", ["Add", "New disc"], "Cancel");
             await vi.runAllTimersAsync();
             dialog().querySelector(".ays-other").click();

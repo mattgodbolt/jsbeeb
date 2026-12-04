@@ -1397,12 +1397,11 @@ describe("MediaWindow", () => {
             },
         );
 
-        it("says why ordinary files cannot go on a disc on a machine without DFS drives", async () => {
-            quietErrors();
+        it("opens whatever is dropped as before on a machine without DFS drives", async () => {
             deps.model = { isAtom: true, hasDiscDrives: true };
             make();
-            dropFile("LOADER");
-            await vi.waitFor(() => expect(toasts()).toEqual([expect.stringContaining("no DFS drive")]));
+            dropFile("game.40t");
+            await vi.waitFor(() => expect(deps.media.openFile).toHaveBeenCalledWith(expect.anything(), 0, "drop"));
             expect(deps.media.loadDiscFile).not.toHaveBeenCalled();
         });
 

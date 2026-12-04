@@ -308,13 +308,16 @@ export class MediaWindow {
         try {
             const dropped = await reading;
             if (!dropped.length) return;
+            // Without DFS drives a drop is opened as before, whatever it is: an Atom's disc images have no one name.
+            if (!this.takesFiles) {
+                await this.openFile(dropped[0].file, "Dropped", "drop");
+                return;
+            }
             const route = await routeDrop(dropped, (name) => this.media.isSnapshotFile(name));
             if ("media" in route) {
                 await this.openFile(route.media, "Dropped", "drop");
                 return;
             }
-            if (!this.takesFiles)
-                throw new Error("Files can only go onto a DFS disc, and this machine has no DFS drive to put one in.");
             const words = await this.dfsDrop.put(route.hostFiles, this.targetDrive);
             if (words === null) return;
             toast(words, { title: "Dropped" });
