@@ -46,16 +46,20 @@ await beeb.keyboard.type("RUN\r");
 
 - `beeb`: `start`, `pause`, `reset`, `snapshot`, `restore`, `screenshot`, `focus`, `destroy`. Events: `notice`,
   `error`, `audiostate`, `lights`.
-- Facets: `keyboard`, `media`; later `memory`, `debug`, `hardware`, as asked for. `MachineSession` drives the same
-  facets.
+- Facets: `keyboard`, `media`. Owlet has asked (#1958) for `registers`, `memory`, `cycles`, `debug`, video state, a
+  frame hook and a host-driven clock (`run(cycles)` in place of real time); they are designed with tier 1 and built as
+  Owlet needs them. `MachineSession` drives the same facets, and snapshots are one format in Node and the browser.
+- Audio: an `audio` option takes an object the page owns, which several machines may share; without one the machine
+  makes its own.
 - Needs only the canvas: no stylesheet, markup or element ids. It sets the drawing size; the page may set the displayed
   size. The monitor picture, toasts and lights bar belong to the full site; the library reports through
   its events.
-- Touches no storage, URL, service worker or analytics. Listens only on the element it is given.
-- Several machines per page; `destroy()` leaves nothing behind.
+- Touches no storage, URL, service worker or analytics. Listens only on the element it is given, and on the window
+  and document for focus and visibility.
+- Several machines per page; `destroy()` leaves nothing behind but an `audio` object the page passed in.
 - Assets resolve via `import.meta.url`; `assets` overrides.
 - Ships types and a prebuilt bundle (no bundler needed). The on-screen keyboard is a separate reusable part.
-- `beeb.processor` is an escape hatch with no promise. Owlet is the first consumer.
+- `beeb.processor` is an escape hatch with no promise; Owlet stops needing it once the facets cover what it reads.
 
 ### Guarantees
 
@@ -81,12 +85,21 @@ await beeb.keyboard.type("RUN\r");
   - [x] Analytics, URL and storage left to the site (#1947)
   - [x] Our own events are exported classes (#1953)
   - [x] One function builds the running machine, with `dispose()` (#1948)
-- [ ] Audit of the API boundary between the machine's web layer, the site and embedders (#1956). `buildMachine`
-      traded main.js's set-up against the page's elements for a long list of interdependent options with few
-      defaults (`parsedQuery`, `cmosStorage`, `recent` and many callbacks among them); the audit proposes how to pare
-      that down to what an embedder must decide, with defaults for the rest
-- [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, nothing Node-only in the browser path,
-      `MachineSession` on the same facets
+- [x] Audit of the API boundary between the machine's web layer, the site and embedders (#1956, findings in its
+      comments)
+- [ ] Fittings bring their ROMs in core, so a fitting brings the same ROM in Node and the browser
+- [ ] Machine operations move from site modules into the web layer: snapshot and restore, reset, the boot sequence,
+      lights, and the focus wiring the audio latency depends on
+- [ ] `buildMachine` pared down to what an embedder must decide (`canvas`, `model`), with grouped options and defaults
+      for the rest; site-only options move to the site, and callbacks become events
+- [ ] A `jsbeeb/web` entry with no Node imports
+- [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, shared audio, one snapshot format,
+      `MachineSession` on the same facets, the rest of #1956's list for tier 1 (including per-machine keymap and
+      gamepads, archive sources by default, `screenshot`, a promise from `keyboard.type()`), and the design of
+      Owlet's facets, frame hook and host clock (#1958)
+- [ ] Owlet's facets, frame hook and host clock built, on a `MachineSession` split into a shared part and a Node shell
+- [ ] Public exports for the helpers Owlet imports from `jsbeeb/src` (BASIC, disc, models, keymap, test machine;
+      #1958), added to the kept exports
 - [ ] Types, plus a test that snapshots the public API
 - [ ] Consumer test: `npm pack` into `examples/embed-vite`, build, boot two machines, destroy one
 - [ ] Leak test: create and destroy many times
