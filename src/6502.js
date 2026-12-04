@@ -1574,9 +1574,10 @@ export class Cpu6502 extends Base6502 {
 
     /**
      * Loads the OS and then the model's sideways ROMs into the highest free banks, in order, an empty name leaving its
-     * socket empty. The fittings' ROMs follow, into the empty sockets before any lower bank; then each of the config's
-     * `bankRoms` goes into the bank it names, which must be free after those and named only once, and the config's
-     * extra ROMs into the empty sockets and highest banks left.
+     * socket empty. The fittings' ROMs follow (as `romsForFittings` picks them, an extra ROM of the same name among
+     * them), into the empty sockets before any lower bank; then each of the config's `bankRoms` goes into the bank it
+     * names, which must be free after those and named only once, and the other extra ROMs into the empty sockets and
+     * highest banks left.
      */
     async loadOs(os, ...modelRoms) {
         os = assetUrl(`roms/${os}`);

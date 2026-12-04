@@ -102,7 +102,7 @@ describe("Cpu6502 ROM loading into a named bank", () => {
             extraRoms: ["master/anfs-4.25.rom"],
             bankRoms: [{ bank: 1, rom: "ats-3.0.rom" }],
         });
-        expect([8, 3, 2, 1].map((bank) => romTitle(cpu, bank))).toEqual(["Aco", "AMP", "\0\0\0", "ATS"]);
+        expect([8, 3, 2, 1, 0].map((bank) => romTitle(cpu, bank))).toEqual(["Aco", "AMP", "\0\0\0", "ATS", "\0\0\0"]);
     });
 
     it("keeps a ROM in a sideways RAM bank writable, and one in a ROM bank not", async () => {

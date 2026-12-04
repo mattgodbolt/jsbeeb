@@ -136,6 +136,7 @@ describe("romsForFittings", () => {
         ],
         ["Master", everything, [], banked("user.rom", "local:ample.rom", anfs), [], ["ats-3.0.rom"], []],
         ["B-DFS1.2", everything, ["BASIC.ROM", "ample.rom"], [], ["ample.rom"], ["ats-3.0.rom"], ["ample.rom"]],
+        ["B-DFS1.2", everything, [], [], ["ATS-3.0.ROM"], ["ample.rom", "ats-3.0.rom"], ["ATS-3.0.ROM"]],
     ])(
         "fits a %s with %o, model ROMs %o, named banks %o and extra ROMs %o with %o, leaving %o",
         (name, fittings, modelRoms, bankRoms, extraRoms, fittedRoms, leftOver) => {
