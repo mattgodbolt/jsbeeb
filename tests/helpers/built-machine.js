@@ -82,7 +82,7 @@ export function built(settings = {}, options = {}) {
 /** As `built`, started and running. */
 export async function runningMachine(settings) {
     const parts = built(settings);
-    await parts.machine.start({ media: parts.media, autoBoot: parts.autoBoot });
+    await parts.operations.start();
     parts.loop.go();
     return parts;
 }

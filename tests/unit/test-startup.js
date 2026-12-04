@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { BuiltInImages } from "../../src/web/media-loader.js";
 import { RunMode } from "../../src/web/emulation-loop.js";
+import { Boot } from "../../src/web/autoboot.js";
 import { MachineSwitch } from "../../src/web/machine-switch.js";
 import { MediaSlots } from "../../src/web/media-slots.js";
 import { MachineRequirements } from "../../src/web/media-catalogue.js";
@@ -29,7 +30,7 @@ describe("startupPlan", () => {
                 embedBasic: undefined,
                 basicNeedsRun: false,
             },
-            autoboot: "none",
+            boot: Boot.none,
             autoType: "",
             bootMode: "none",
             mayNeedAnotherModel: false,
@@ -62,23 +63,24 @@ describe("startupPlan", () => {
     });
 
     it.each([
-        [{ autoboot: "" }, "boot", ""],
-        [{ autochain: "" }, "chain", ""],
-        [{ autorun: "" }, "run", ""],
-        [{ autotype: "PRINT 1\n" }, "type", "PRINT 1\n"],
-    ])("takes %j as the autoboot %s", (query, autoboot, autoType) => {
-        expect(startupPlan(query, beeb)).toMatchObject({ autoboot, autoType, bootMode: autoboot });
+        [{}, Boot.none, "none", ""],
+        [{ autoboot: "" }, Boot.disc, "boot", ""],
+        [{ autochain: "" }, Boot.tapeChain, "chain", ""],
+        [{ autorun: "" }, Boot.tapeRun, "run", ""],
+        [{ autotype: "PRINT 1\n" }, Boot.type, "type", "PRINT 1\n"],
+    ])("takes %j as the boot %s, noted as %s", (query, boot, bootMode, autoType) => {
+        expect(startupPlan(query, beeb)).toMatchObject({ boot, autoType, bootMode });
     });
 
     it("lets a BASIC program in the URL be the boot, running it when asked to autorun", () => {
         expect(startupPlan({ loadBasic: "a.bas", autoboot: "" }, beeb)).toMatchObject({
-            autoboot: "",
+            boot: Boot.none,
             bootMode: "basic",
             mayNeedAnotherModel: false,
             media: { loadBasic: "a.bas", basicNeedsRun: false },
         });
         expect(startupPlan({ loadBasic: "a.bas", autorun: "" }, beeb)).toMatchObject({
-            autoboot: "",
+            boot: Boot.none,
             media: { basicNeedsRun: true },
         });
     });
@@ -110,12 +112,7 @@ describe("startAsTheUrlAsks", () => {
             drive0: new MediaSlots({}).drive(0),
             renderer: "webgl",
             noteStart: (details) => log.push(["noteStart", details]),
-            autoBoot: {
-                boot: () => log.push("boot"),
-                type: (text) => log.push(["type", text]),
-                chainTape: () => log.push("chain"),
-                runTape: () => log.push("run"),
-            },
+            operations: { boot: (boot, { text }) => log.push(boot === Boot.type ? [boot, text] : boot) },
             dbgr: { setPatch: (patch) => log.push(["patch", patch]) },
             snapshots: {
                 restorePendingState: async () => {
@@ -134,7 +131,7 @@ describe("startAsTheUrlAsks", () => {
         await expect(started).resolves.toBe(true);
         expect(log).toEqual([
             ["noteStart", { boot_mode: "boot", renderer: "webgl" }],
-            "boot",
+            Boot.disc,
             ["patch", "@1"],
             "restore",
             "go",
@@ -142,9 +139,10 @@ describe("startAsTheUrlAsks", () => {
     });
 
     it.each([
-        ["autotype=RUN", "type", ["type", "RUN"]],
-        ["autochain", "chain", "chain"],
-        ["autorun", "run", "run"],
+        ["autotype=RUN", "type", [Boot.type, "RUN"]],
+        ["autochain", "chain", Boot.tapeChain],
+        ["autorun", "run", Boot.tapeRun],
+        ["", "none", Boot.none],
     ])("for %s does only %j", async (query, bootMode, action) => {
         const { started, log } = start(query);
         await started;
@@ -154,7 +152,7 @@ describe("startAsTheUrlAsks", () => {
     it("leaves the machine paused when the restored state was saved in the debugger", async () => {
         const { started, log } = start("", { restoresIntoDebugger: true });
         await expect(started).resolves.toBe(true);
-        expect(log).toEqual([["noteStart", { boot_mode: "none", renderer: "webgl" }], "restore"]);
+        expect(log).toEqual([["noteStart", { boot_mode: "none", renderer: "webgl" }], Boot.none, "restore"]);
     });
 
     it("reloads as the machine the boot disc needs, replacing the page in the history, and starts nothing here", async () => {
@@ -177,7 +175,7 @@ describe("startAsTheUrlAsks", () => {
         });
         await expect(started).resolves.toBe(true);
         expect(urlState.navigatedTo).toBeNull();
-        expect(log).toEqual([["noteStart", { boot_mode: "boot", renderer: "webgl" }], "boot", "restore", "go"]);
+        expect(log).toEqual([["noteStart", { boot_mode: "boot", renderer: "webgl" }], Boot.disc, "restore", "go"]);
     });
 });
 
