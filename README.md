@@ -179,13 +179,13 @@ same for that row.
   otherwise.
 - **Files from this computer:** drop one on the page, or open one from the window's footer. A disc goes into the
   aimed drive and a tape into the deck. The footer also makes a blank disc in this browser or on Google Drive, and
-  connects Google Drive.
+  connects Google Drive. Save states load from the **State** menu; see [Save State and Rewind](#save-state-and-rewind).
 - **Ordinary files dropped on the page** (a BBC file, or a folder or zip of them) go onto a DFS disc in the aimed
   drive: added to the disc already there, or onto a new disc in its place, as you choose; jsbeeb asks before
   replacing a file. Each file's name and load and execution addresses come from a `.inf` file dropped with it, or
   RPCEmu's `,llllllll-eeeeeeee` and `,ffb` name suffixes; failing those, a file shaped like tokenised BASIC gets
-  BASIC's addresses, and anything else gets 0. A disc image, tape or save state dropped with other files is refused,
-  since it could only be a mistake. Save states load from the **State** menu; see [Save State and Rewind](#save-state-and-rewind).
+  BASIC's addresses, and anything else gets 0. Only side 0 of a double sided disc is added to. A disc or tape
+  image, or a zip, dropped with other files is refused, since it could only be a mistake.
 - **Each drive** has an eject latch, a 40/80 track switch (which pins the drive, so `drive0Tracks=` follows it in the
   URL), a **Save** menu to download the disc or copy it to Google Drive, **Surface** to open the disc visualiser, and
   **Report** to open it listing what is odd about the disc (bad CRCs, sectors claiming other tracks, unusual tracks),

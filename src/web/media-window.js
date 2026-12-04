@@ -216,6 +216,11 @@ export class MediaWindow {
         return !findModel(d.requires.model).isAtom;
     }
 
+    /** Whether ordinary files dropped on the page can go onto a disc: a DFS one, which the Atom's are not. */
+    get takesFiles() {
+        return this.model.hasDiscDrives && !this.model.isAtom;
+    }
+
     get defaultTarget() {
         return this.model.hasDiscDrives ? 0 : "tape";
     }
@@ -226,21 +231,23 @@ export class MediaWindow {
 
     /**
      * The whole page takes a dropped file: a disc goes into the aimed drive, a tape into the
-     * deck, a save state is restored. An overlay says so while a file is over the page. An element
+     * deck, a save state is restored, and other files go onto a DFS disc in the aimed drive where
+     * the machine has one. An overlay says so while a file is over the page. An element
      * with `data-drop-into` takes its own drops, and the overlay says what it does with them.
      */
     bindDropZone() {
         const zone = document.getElementById("drop-zone");
         const what = zone.querySelector(".drop-zone-what");
         const words = zone.querySelector(".drop-zone-into");
-        const ownWhat = what.textContent;
+        const ownWhat = this.takesFiles ? "Drop a disc, tape, save state or files" : what.textContent;
         const claimant = (e) => (e.target instanceof Element ? e.target.closest("[data-drop-into]") : null);
         const describe = (e) => {
             const claimed = claimant(e);
             what.textContent = claimed?.dataset.dropWhat ?? ownWhat;
             words.textContent =
                 claimed?.dataset.dropInto ??
-                (this.model.hasDiscDrives ? `a disc goes into ${this.targetName}` : "a tape goes in the deck");
+                (this.model.hasDiscDrives ? `a disc goes into ${this.targetName}` : "a tape goes in the deck") +
+                    (this.takesFiles ? ", and files onto a DFS disc there" : "");
         };
         // dragenter and dragleave fire for every element crossed, so the depth says when the page is left.
         let depth = 0;
@@ -306,7 +313,7 @@ export class MediaWindow {
                 await this.openFile(route.media, "Dropped", "drop");
                 return;
             }
-            if (!this.model.hasDiscDrives || this.model.isAtom)
+            if (!this.takesFiles)
                 throw new Error("Files can only go onto a DFS disc, and this machine has no DFS drive to put one in.");
             const words = await this.dfsDrop.put(route.hostFiles, this.targetDrive);
             if (words === null) return;

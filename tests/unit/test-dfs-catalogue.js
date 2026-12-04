@@ -107,6 +107,7 @@ describe("DFS catalogue", () => {
         ["the same name twice", () => [blank(), [file("A", 1), file("a", 1)]]],
         ["a locked file to replace", () => [addDfsFiles(blank(), [file("A", 1, { locked: true })]), [file("A", 1)]]],
         ["no catalogue", () => [new Uint8Array(512).fill(0xe5), [file("A", 1)]]],
+        ["a Watford DFS disc's second catalogue", () => [watfordSide(), [file("A", 1)]]],
     ])("refuses %s, saying why", (_, given) => {
         const [side, files] = given();
         const before = new Uint8Array(side);
@@ -135,6 +136,12 @@ describe("DFS catalogue", () => {
         expect(dfsNameProblem(name)).toBe(problem);
     });
 });
+
+function watfordSide() {
+    const side = blank();
+    side.fill(0xaa, 2 * SectorSize, 2 * SectorSize + 8);
+    return side;
+}
 
 /** Five sectors free, in gaps of two and three. */
 function splitFreeSpace() {

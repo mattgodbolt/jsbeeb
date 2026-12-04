@@ -1,4 +1,5 @@
 import { isDiscOrTapeName, unzip } from "../archive.js";
+
 const isZipName = (name) => /\.zip$/i.test(name);
 const bytesOf = async (file) => new Uint8Array(await file.arrayBuffer());
 
@@ -49,13 +50,13 @@ export async function routeDrop(dropped, isSnapshotName) {
         if (isZipName(only.path)) {
             const data = await bytesOf(only.file);
             const entries = Object.entries(await unzip(data));
-            if (entries.some(([path]) => isMediaName(path))) return { media: only.file };
+            if (entries.some(([path]) => isDiscOrTapeName(path))) return { media: only.file };
             return {
                 hostFiles: entries.filter(([path]) => !path.endsWith("/")).map(([path, data]) => ({ path, data })),
             };
         }
     }
-    const image = dropped.find(({ path }) => isMediaName(path) || isZipName(path));
+    const image = dropped.find(({ path }) => isDiscOrTapeName(path) || isZipName(path));
     if (image)
         throw new Error(`${image.path} is an image or archive; drop one of those on its own, not with other files.`);
     return {

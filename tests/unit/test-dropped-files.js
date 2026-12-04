@@ -71,6 +71,15 @@ describe("where a drop goes", () => {
         expect([...routed.hostFiles[0].data]).toEqual([7]);
     });
 
+    it("takes a save state's name for an ordinary file anywhere but dropped on its own", async () => {
+        const zip = await zipOf("files.zip", [
+            ["ELITE", new Uint8Array([7])],
+            ["notes.json", new Uint8Array([1])],
+        ]);
+        expect(pathsOf(await route([zip]))).toEqual(["ELITE", "notes.json"]);
+        expect(pathsOf(await route([top("ELITE"), top("notes.json")]))).toEqual(["ELITE", "notes.json"]);
+    });
+
     it("puts anything else on a disc, read into bytes", async () => {
         expect(await route([top("ELITE", [9, 8])])).toEqual({
             hostFiles: [{ path: "ELITE", data: new Uint8Array([9, 8]) }],

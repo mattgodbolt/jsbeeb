@@ -17,12 +17,32 @@ const DfsBootOptionShift = 4;
 
 // The title's first 8 characters lead sector 0, its last 4 lead sector 1.
 const TitleFirstPart = 8;
+const TitleSecondPart = DfsTitleLength - TitleFirstPart;
+
+// An entry's name in sector 0: seven characters, then the directory with the locked bit.
+const EntryDirectory = 7;
+// Its details in sector 1: three 16 bit words, the top two bits of each and of the start sector packed in one byte.
+const EntryLoad = 0;
+const EntryExec = 2;
+const EntryLength = 4;
+const EntryHighBits = 6;
+const EntryStartSector = 7;
+const LoadHighShift = 2;
+const LengthHighShift = 4;
+const ExecHighShift = 6;
+const TwoBits = 3;
+const WordBits = 16;
+
+// Watford DFS's 62 file catalogue keeps its second half in sectors 2 and 3, marked by eight &AA bytes.
+const WatfordMarker = 0xaa;
+const WatfordMarkerLength = 8;
 
 const AddressBits = 18;
 const AddressMask = (1 << AddressBits) - 1;
 const LockedBit = 0x80;
 const DirectoryMask = 0x7f;
 const Space = 0x20;
+const Delete = 0x7f;
 
 // Characters DFS gives a meaning of its own in a file name, or ends one at.
 const ReservedChars = new Set([".", ":", '"', "#", "*", " "]);
@@ -67,8 +87,9 @@ const sameName = (a, b) => dfsFullName(a).toUpperCase() === dfsFullName(b).toUpp
 
 const sectorsFor = (length) => Math.ceil(length / DfsSectorSize);
 const entryAt = (index) => DfsEntrySize * (index + 1);
-const bitsAt = (value, shift) => ((value >> 16) & 3) << shift;
-const highBits = (byte, shift) => ((byte >> shift) & 3) << 16;
+const word = (bytes, at) => bytes[at] | (bytes[at + 1] << 8);
+const highBitsOf = (value, shift) => ((value >> WordBits) & TwoBits) << shift;
+const highBitsIn = (byte, shift) => ((byte >> shift) & TwoBits) << WordBits;
 const text = (bytes) => String.fromCharCode(...bytes);
 
 /**
@@ -80,21 +101,24 @@ export function readDfsCatalogue(side) {
     if (side.length < DfsCatalogueSectors * DfsSectorSize) return null;
     const entryBytes = side[DfsEntryCountOffset];
     if (entryBytes % DfsEntrySize !== 0 || entryBytes > DfsMaxFiles * DfsEntrySize) return null;
-    const titleBytes = [...side.subarray(0, TitleFirstPart), ...side.subarray(DfsSectorSize, DfsSectorSize + 4)];
-    const title = text(titleBytes.filter((byte) => byte >= Space && byte < 0x7f)).trimEnd();
+    const titleBytes = [
+        ...side.subarray(0, TitleFirstPart),
+        ...side.subarray(DfsSectorSize, DfsSectorSize + TitleSecondPart),
+    ];
+    const title = text(titleBytes.filter((byte) => byte >= Space && byte < Delete)).trimEnd();
     const files = [];
     for (let index = 0; index < entryBytes / DfsEntrySize; ++index) {
         const names = side.subarray(entryAt(index), entryAt(index) + DfsEntrySize);
         const info = side.subarray(DfsSectorSize + entryAt(index), DfsSectorSize + entryAt(index) + DfsEntrySize);
-        const mixed = info[6];
+        const high = info[EntryHighBits];
         files.push({
-            dir: String.fromCharCode(names[7] & DirectoryMask),
+            dir: String.fromCharCode(names[EntryDirectory] & DirectoryMask),
             name: text([...names.subarray(0, DfsNameLength)].map((byte) => byte & DirectoryMask)).trimEnd(),
-            locked: (names[7] & LockedBit) !== 0,
-            load: info[0] | (info[1] << 8) | highBits(mixed, 2),
-            exec: info[2] | (info[3] << 8) | highBits(mixed, 6),
-            length: info[4] | (info[5] << 8) | highBits(mixed, 4),
-            startSector: info[7] | ((mixed & 3) << 8),
+            locked: (names[EntryDirectory] & LockedBit) !== 0,
+            load: word(info, EntryLoad) | highBitsIn(high, LoadHighShift),
+            exec: word(info, EntryExec) | highBitsIn(high, ExecHighShift),
+            length: word(info, EntryLength) | highBitsIn(high, LengthHighShift),
+            startSector: info[EntryStartSector] | ((high & TwoBits) << 8),
         });
     }
     const sectorByte = side[DfsSectorCountOffset];
@@ -121,17 +145,18 @@ function writeCatalogue(side, { cycle, files }) {
         const names = entryAt(index);
         for (let i = 0; i < DfsNameLength; ++i)
             side[names + i] = i < file.name.length ? file.name.charCodeAt(i) : Space;
-        side[names + 7] = file.dir.charCodeAt(0) | (file.locked ? LockedBit : 0);
+        side[names + EntryDirectory] = file.dir.charCodeAt(0) | (file.locked ? LockedBit : 0);
         const info = DfsSectorSize + entryAt(index);
-        side[info] = file.load & 0xff;
-        side[info + 1] = (file.load >> 8) & 0xff;
-        side[info + 2] = file.exec & 0xff;
-        side[info + 3] = (file.exec >> 8) & 0xff;
-        side[info + 4] = file.length & 0xff;
-        side[info + 5] = (file.length >> 8) & 0xff;
-        side[info + 6] =
-            bitsAt(file.exec, 6) | bitsAt(file.length, 4) | bitsAt(file.load, 2) | ((file.startSector >> 8) & 3);
-        side[info + 7] = file.startSector & 0xff;
+        const putWord = (at, value) => side.set([value & 0xff, (value >> 8) & 0xff], info + at);
+        putWord(EntryLoad, file.load);
+        putWord(EntryExec, file.exec);
+        putWord(EntryLength, file.length);
+        side[info + EntryHighBits] =
+            highBitsOf(file.exec, ExecHighShift) |
+            highBitsOf(file.length, LengthHighShift) |
+            highBitsOf(file.load, LoadHighShift) |
+            ((file.startSector >> 8) & TwoBits);
+        side[info + EntryStartSector] = file.startSector & 0xff;
     });
     side[DfsCycleOffset] = cycle;
     side[DfsEntryCountOffset] = files.length * DfsEntrySize;
@@ -171,6 +196,9 @@ function findGap(entries, count, sectors) {
 export function addDfsFiles(side, files) {
     const catalogue = readDfsCatalogue(side);
     if (!catalogue) throw new Error("It has no DFS catalogue.");
+    const watford = side.subarray(DfsCatalogueSectors * DfsSectorSize).subarray(0, WatfordMarkerLength);
+    if (watford.length === WatfordMarkerLength && watford.every((byte) => byte === WatfordMarker))
+        throw new Error("It has Watford DFS's second catalogue, which only Watford DFS can add to.");
     for (const file of files) {
         const problem = dfsNameProblem(file.name) || (isDfsDirectory(file.dir) ? "" : "its directory is not valid");
         if (problem) throw new Error(`${dfsFullName(file)} cannot go on a DFS disc: ${problem}.`);

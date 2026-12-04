@@ -181,6 +181,19 @@ describe("MediaSlots", () => {
             expect(fdc.drives[0].disc).toBe(dropped);
         });
 
+        it("changes a disc where it is, refusing the input log as a disc change does and saying the slot changed", () => {
+            const disc = ssd("mine.ssd");
+            slots.put(slots.drive(0), disc, "session:mine.ssd");
+            const refuse = vi.fn();
+            slots.processor.inputLog = { refuse };
+            changes.length = 0;
+            const change = vi.fn(() => expect(refuse).toHaveBeenCalledWith("a disc change in drive 0"));
+            slots.rewrite(slots.drive(0), change);
+            expect(change).toHaveBeenCalledTimes(1);
+            expect(changes).toEqual([slots.drive(0).name]);
+            expect(fdc.drives[0].disc).toBe(disc);
+        });
+
         it("ejects, clearing the drive and the reference", async () => {
             loader.loadDiscImage.mockResolvedValue(ssd("elite.ssd"));
             await slots.load(slots.drive(0), elite);

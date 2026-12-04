@@ -89,23 +89,52 @@ describe("files dropped on a drive", () => {
         expect(code.length).toBe(confirmed ? 3 : 0x4e1d);
     });
 
-    it("offers only a new disc in place of one it cannot add to, saying why", async () => {
+    const spoilt = (spoil) => () => {
         const disc = elite();
-        disc.isWriteable = false;
-        const { drop, choose, confirm, media } = setUp({ disc });
-        await drop.put([hostFile("NEW")], 0);
-        expect(choose).not.toHaveBeenCalled();
-        expect(confirm.mock.calls[0][0]).toBe(
-            "$.NEW cannot be added to the disc in drive 0: it is write protected. Put them on a new disc in its place?",
-        );
-        expect(media.loadDiscFile).toHaveBeenCalledTimes(1);
+        spoil(disc);
+        return disc;
+    };
+    // Sector 1's file entry count is not a multiple of 8, as no DFS would write it.
+    const notDfs = () => discFor("other.ssd", new Uint8Array(512).fill(3, 0x105, 0x106));
+
+    it.each([
+        ["it is write protected.", spoilt((disc) => (disc.isWriteable = false))],
+        ["It has no DFS catalogue.", notDfs],
+        [
+            "it has sectors a DFS disc could not, copy protection perhaps.",
+            spoilt((disc) => disc.getTrack(false, 3).pulses2Us.fill(0, 600, 700)),
+        ],
+        ["$.!BOOT is locked on the disc, so it cannot be replaced.", elite, "!BOOT"],
+        ["There is no room for $.HUGE", elite, "HUGE", 100 * 1024],
+    ])(
+        "offers only a new disc in place of one the files cannot go on, before asking anything else: %s",
+        async (reason, discToSpoil, name = "NEW", length = 10) => {
+            const { drop, choose, confirm, media } = setUp({ disc: discToSpoil() });
+            await drop.put([hostFile(name, length)], 0);
+            expect(choose).not.toHaveBeenCalled();
+            expect(confirm).toHaveBeenCalledTimes(1);
+            expect(confirm.mock.calls[0][0]).toContain(`cannot be added to the disc in drive 0: ${reason}`);
+            expect(media.slots.rewrite).not.toHaveBeenCalled();
+            expect(media.loadDiscFile).toHaveBeenCalledTimes(1);
+        },
+    );
+
+    it("writes nothing to a disc the drive turned while the question was up", async () => {
+        const disc = elite();
+        const before = sectorSide(disc, false);
+        const state = setUp({ disc });
+        state.choose.mockImplementation(async () => {
+            state.drive.spinning = true;
+            return DfsDropAnswer.add;
+        });
+        await expect(state.drop.put([hostFile("NEW")], 0)).rejects.toThrow("nothing was written");
+        expect(sectorSide(disc, false)).toEqual(before);
     });
 
     it.each([
         ["a drive that is turning", { spinning: true }, [hostFile("NEW")], "Drive 0 is busy"],
         ["a file DFS cannot name", {}, [hostFile("much too long")], "Nothing was written."],
         ["no files at all", {}, [hostFile(".DS_Store")], "There were no files"],
-        ["a full disc", { disc: elite() }, [hostFile("HUGE", 200 * 1024)], "There is no room for $.HUGE"],
     ])("refuses %s, saying why", async (_, state, files, message) => {
         const { drop, media } = setUp(state);
         await expect(drop.put(files, 0)).rejects.toThrow(message);

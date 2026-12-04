@@ -2,7 +2,7 @@
 // these that has them: a `.inf` file beside it, an RPCEmu name suffix, the shape of tokenised BASIC, or nothing.
 
 import { dfsNameProblem, isDfsDirectory } from "./dfs-catalogue.js";
-import { InfSuffix, infName, parseInf } from "./vdfs-inf.js";
+import { InfSuffix, infName, parseInf, toBbcName } from "./vdfs-inf.js";
 
 const DefaultDirectory = "$";
 const BasicLoad = 0xffff1900;
@@ -43,7 +43,7 @@ const inRoot = (name) => (dfsNameProblem(name) ? null : { dir: DefaultDirectory,
  * writes it, the host's dots as DFS's slashes as VDFS reads them, and the same without the extension.
  */
 const nameFromHost = (leaf) =>
-    asDfsName(leaf) ?? inRoot(leaf.replaceAll(".", "/")) ?? inRoot(leaf.replace(/\.[^.]*$/, "").replaceAll(".", "/"));
+    asDfsName(leaf) ?? inRoot(toBbcName(leaf)) ?? inRoot(toBbcName(leaf.replace(/\.[^.]*$/, "")));
 
 function addressesFrom(leaf, data) {
     const addresses = AddressSuffix.exec(leaf);
