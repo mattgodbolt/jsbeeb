@@ -261,6 +261,7 @@ export function processDriveTrackParams(parsedQuery) {
  */
 export function guessModelFromHostname(hostname) {
     if (hostname.startsWith("bbc")) return "B-DFS1.2";
+    if (hostname.startsWith("mastercompact")) return "MasterCompact";
     if (hostname.startsWith("master")) return "Master";
     if (hostname.startsWith("atom")) return "Atom";
     return "B-DFS1.2";

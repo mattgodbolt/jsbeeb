@@ -42,6 +42,7 @@ describe("Model", () => {
             "BBC Master 128 (DFS)": "Master 128",
             "BBC Master 128 (ADFS)": "Master 128",
             "BBC Master 128 (ANFS)": "Master 128",
+            "BBC Master Compact": "Master Compact",
             "Acorn Atom (MMC)": "Atom",
             "Acorn Atom (Tape)": "Atom",
             "Acorn Atom (Tape with FP)": "Atom",
@@ -161,7 +162,13 @@ describe("findModel", () => {
     });
 
     it("knows every model the hostname can ask for", () => {
-        for (const hostname of ["bbc.xania.org", "master.example.com", "atom.example.com", "localhost"])
+        for (const hostname of [
+            "bbc.xania.org",
+            "master.example.com",
+            "mastercompact.local",
+            "atom.example.com",
+            "localhost",
+        ])
             expect(findModel(guessModelFromHostname(hostname)), hostname).not.toBeNull();
     });
 });

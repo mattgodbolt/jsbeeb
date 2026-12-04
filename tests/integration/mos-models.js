@@ -53,6 +53,14 @@ it.each(["Master", "MasterADFS"])("the %s MOS boots and changes mode without tou
     expect(onMissingVideoNula).not.toHaveBeenCalled();
 });
 
+it("the Master Compact boots MOS 5.10 from its 64K ROM, with ADFS and BASIC in the banks above, and runs a line", async () => {
+    const machine = await bootedTestMachine("MasterCompact", undefined, 10);
+    expect(screenLines(machine)).toEqual(["Acorn MOS", "Acorn ADFS", "BASIC", ">"]);
+    await machine.type("PRINT 6*7");
+    await machine.runUntilInput(10);
+    expect(screenLines(machine).slice(-2)).toEqual(["42", ">"]);
+});
+
 describe("the Master's TIME$", () => {
     it.each([
         { set: "Tue,20 Oct 2026.12:34:00", shown: "Tue,20 Oct 2026.12:34" },

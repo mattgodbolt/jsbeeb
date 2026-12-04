@@ -1,4 +1,4 @@
-import { NoiseAwareWdFdc } from "./wd-fdc.js";
+import { NoiseAwareWdFdc, WdFdcVariant } from "./wd-fdc.js";
 import { NoiseAwareIntelFdc } from "./intel-fdc.js";
 import * as opcodes from "./6502.opcodes.js";
 import { AtomCpu6502, Cpu6502, NumRomBanks } from "./6502.js";
@@ -32,6 +32,7 @@ class Model {
         swram,
         romSockets,
         fdc,
+        fdcVariant,
         cmosOverride,
         takesServiceRoms = !isAtom,
         banks,
@@ -69,6 +70,7 @@ class Model {
         // twice before it takes the next.
         this.pasteReleaseGapMs = this.isAtom ? 40 : 0;
         this.Fdc = fdc;
+        this.fdcVariant = fdcVariant;
         // Every model is built with a disc controller; an Atom has drives on it only with the DOS ROM.
         this.hasDiscDrives = hasDiscDrives ?? !this.isAtom;
         this.swram = swram;
@@ -252,6 +254,14 @@ export const allModels = [
         name: "BBC Master 128 (ANFS)",
         synonyms: ["MasterANFS"],
         cmosOverride: bootFilingSystemRom(MasterAnfsRom),
+    }),
+    masterModel({
+        name: "BBC Master Compact",
+        shortName: "Master Compact",
+        synonyms: ["MasterCompact"],
+        os: ["compact/mos5.10"],
+        fdcVariant: WdFdcVariant.wd1772,
+        idleAddress: 0xe916,
     }),
     // Atom OS ROM layout: Block F (kernel), E (DOS/MMC), D (FP), C (BASIC).
     // Empty strings represent unpopulated ROM slots.
