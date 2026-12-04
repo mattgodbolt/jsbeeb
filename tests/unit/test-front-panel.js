@@ -23,7 +23,10 @@ describe("FrontPanel", () => {
     const Atom = { isAtom: true, hasDiscDrives: false };
     const AtomDos = { isAtom: true, hasDiscDrives: true };
     const make = (model = Bbc, printer = new Printer()) => {
-        operations = Object.assign(new EventTarget(), { fittedLights: fittedLights(model, { econet: null }) });
+        operations = Object.assign(new EventTarget(), {
+            fittedLights: fittedLights(model, { econet: null }),
+            lights: new Set(),
+        });
         return new FrontPanel({ model, printer, loop, operations });
     };
     const light = (...lit) => operations.dispatchEvent(new LightsEvent(new Set(lit)));
@@ -124,7 +127,7 @@ describe("FrontPanel", () => {
                 model: { isAtom: false },
                 printer,
                 loop,
-                operations: Object.assign(new EventTarget(), { fittedLights: [] }),
+                operations: Object.assign(new EventTarget(), { fittedLights: [], lights: new Set() }),
             });
             printer.dispatchEvent(new FirstOutputEvent());
             panel.checkPrinterWindow();

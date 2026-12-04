@@ -263,40 +263,40 @@ describe("touch keyboard", () => {
             expect(sent).toEqual(["BREAK down", "BREAK up"]);
         });
     });
-});
 
-describe("the on-screen keyboard's lights", () => {
-    afterEach(teardownDom);
+    describe("its lights", () => {
+        afterEach(teardownDom);
 
-    it("follow the machine's while shown, and catch up when shown again", () => {
-        stubResizeObserver();
-        vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {} }));
-        const operations = Object.assign(new EventTarget(), { lights: new Set() });
-        const keyboard = new TouchKeyboard({
-            processor: {},
-            model: findModel("B-DFS1.2"),
-            keyboard: {},
-            layout: { reserveForTouchKeyboard() {}, cubMonitor: { offsetWidth: 0 } },
-            loop: new EventTarget(),
-            operations,
-            forced: true,
-            gamepadRemaps: {},
+        it("follow the machine's while shown, and catch up when shown again", () => {
+            stubResizeObserver();
+            vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {} }));
+            const operations = Object.assign(new EventTarget(), { lights: new Set() });
+            const keyboard = new TouchKeyboard({
+                processor: {},
+                model: findModel("B-DFS1.2"),
+                keyboard: {},
+                layout: { reserveForTouchKeyboard() {}, cubMonitor: { offsetWidth: 0 } },
+                loop: new EventTarget(),
+                operations,
+                forced: true,
+                gamepadRemaps: {},
+            });
+            const lit = () =>
+                [...document.querySelectorAll(".tk-leds span")]
+                    .filter((light) => light.querySelector("i")?.classList.contains("on"))
+                    .map((light) => light.textContent);
+            const change = (...lights) => {
+                operations.lights = new Set(lights);
+                operations.dispatchEvent(new LightsEvent(operations.lights));
+            };
+
+            change(Light.capsLock, Light.drive0);
+            expect(lit()).toEqual(["caps lock"]);
+            keyboard.setOpen(false);
+            change(Light.shiftLock);
+            expect(lit()).toEqual(["caps lock"]);
+            keyboard.setOpen(true);
+            expect(lit()).toEqual(["shift lock"]);
         });
-        const lit = () =>
-            [...document.querySelectorAll(".tk-leds span")]
-                .filter((light) => light.querySelector("i")?.classList.contains("on"))
-                .map((light) => light.textContent);
-        const change = (...lights) => {
-            operations.lights = new Set(lights);
-            operations.dispatchEvent(new LightsEvent(operations.lights));
-        };
-
-        change(Light.capsLock, Light.drive0);
-        expect(lit()).toEqual(["caps lock"]);
-        keyboard.setOpen(false);
-        change(Light.shiftLock);
-        expect(lit()).toEqual(["caps lock"]);
-        keyboard.setOpen(true);
-        expect(lit()).toEqual(["shift lock"]);
     });
 });

@@ -161,6 +161,13 @@ test("every label and lamp in the lights bar sits on one of its shared lines, an
     }
 });
 
+test("the lights bar lights caps lock, as the booted machine has it, and not shift lock", async ({ beeb, page }) => {
+    await beeb.open();
+    await beeb.expectScreenText("BASIC");
+    await expect(page.locator("#capslight")).toHaveClass(/\bon\b/);
+    await expect(page.locator("#shiftlight")).not.toHaveClass(/\bon\b/);
+});
+
 test("the debugger keeps its width whatever the line crediting the names says", async ({ beeb, page }) => {
     await beeb.open();
     await beeb.expectScreenText(">");

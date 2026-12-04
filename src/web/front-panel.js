@@ -40,9 +40,8 @@ export class FrontPanel {
         this.printerTextArea = null;
         loop.addEventListener(TickEvent.type, () => this.syncSpeed());
         this.lights = operations.fittedLights.map((light) => ({ light, shown: new PanelLight(LightIds[light]) }));
-        operations.addEventListener(LightsEvent.type, ({ lit }) => {
-            for (const { light, shown } of this.lights) shown.update(lit.has(light));
-        });
+        operations.addEventListener(LightsEvent.type, ({ lit }) => this.showLights(lit));
+        this.showLights(operations.lights);
         printer.addEventListener(PrinterOutputEvent.type, ({ char }) => this.printChar(char));
         printer.addEventListener(FirstOutputEvent.type, () =>
             toast(`Printer output is being kept. Press ${shortcutLabel("Alt-B")} to open the printer window.`, {
@@ -68,6 +67,10 @@ export class FrontPanel {
         for (const el of document.querySelectorAll(".drives-only")) {
             el.style.display = this.model.hasDiscDrives ? "" : "none";
         }
+    }
+
+    showLights(lit) {
+        for (const { light, shown } of this.lights) shown.update(lit.has(light));
     }
 
     syncSpeed() {
