@@ -73,7 +73,7 @@ export function dfsFilesFromHost(hostFiles) {
     for (const { path, data } of wanted) {
         if (path.toLowerCase().endsWith(InfSuffix)) {
             if (!byPath.has(path.slice(0, -InfSuffix.length).toLowerCase()))
-                problems.push(`${path}: the file it describes is not among those dropped.`);
+                problems.push(`${path}: the file it describes is not among those given.`);
             continue;
         }
         const inf = infFor(path);
