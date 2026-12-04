@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { defaultCmos } from "../../src/cmos.js";
+import { defaultEeprom } from "../../src/pcd8572.js";
 import { TestMachine } from "../../src/test-machine.js";
 import { Video } from "../../src/video.js";
 import { bootedTestMachine, screenLines } from "./helpers.js";
@@ -94,56 +96,77 @@ describe("the Master Compact's EEPROM", () => {
     });
 });
 
+const SectorBytes = 256;
+const AdfsLSectors = 80 * 2 * 16;
+const RootSector = 2;
+const DirectorySectors = 5;
+const MapChecksum = 0xff;
+const MapTotalSectors = 0xfc;
+const MapFreeListEnd = 0xfe;
+const MapEntryBytes = 3;
+const DirectoryName = 0x4cc;
+const DirectoryParent = 0x4d6;
+const DirectoryTitle = 0x4d9;
+const DirectoryTailMarker = 0x4fb;
+const Hugo = [..."Hugo"].map((char) => char.charCodeAt(0));
+const Root = [..."$\r"].map((char) => char.charCodeAt(0));
+
+// ADFS sums each map sector from byte &FE down to byte 0, adding each carry back in.
+function mapChecksum(sector) {
+    let sum = 0xff;
+    for (let i = 0xfe; i >= 0; --i) {
+        if (sum > 0xff) sum = (sum + 1) & 0xff;
+        sum += sector[i];
+    }
+    return sum & 0xff;
+}
+
+function put24(bytes, offset, value) {
+    bytes.set([value & 0xff, (value >> 8) & 0xff, value >> 16], offset);
+}
+
+/** A freshly formatted 640K ADFS disc: the free space map, and an empty root directory. */
+function blankAdfsL() {
+    const image = new Uint8Array(AdfsLSectors * SectorBytes);
+    const [starts, lengths] = [0, 1].map((n) => image.subarray(n * SectorBytes, (n + 1) * SectorBytes));
+    const firstFree = RootSector + DirectorySectors;
+    put24(starts, 0, firstFree);
+    put24(starts, MapTotalSectors, AdfsLSectors);
+    put24(lengths, 0, AdfsLSectors - firstFree);
+    lengths[MapFreeListEnd] = MapEntryBytes;
+    starts[MapChecksum] = mapChecksum(starts);
+    lengths[MapChecksum] = mapChecksum(lengths);
+    const root = image.subarray(RootSector * SectorBytes, firstFree * SectorBytes);
+    root.set(Hugo, 1);
+    root.set(Root, DirectoryName);
+    put24(root, DirectoryParent, RootSector);
+    root.set(Root, DirectoryTitle);
+    root.set(Hugo, DirectoryTailMarker);
+    return image;
+}
+
+describe.each([
+    { model: "MasterADFS", settings: defaultCmos, defaults1: 0x19 },
+    { model: "MasterCompact", settings: defaultEeprom, defaults1: 11 },
+])("the $model, with *CONFIGURE DIR and no disc", ({ model, settings, defaults1 }) => {
+    const NoDirBit = 0x40;
+    const NoDiscSeconds = 3;
+
+    it("waits for a disc, as a Master 128's 5.25in drive does, and boots once one goes in", async () => {
+        const stored = [...settings];
+        stored[defaults1] &= ~NoDirBit;
+        const cmosPersistence = { load: () => [...stored], save: () => {} };
+        const machine = new TestMachine(model, { cmosPersistence });
+        await machine.initialise();
+        await expect(machine.runUntilInput(NoDiscSeconds)).rejects.toThrow("did not hit appropriate breakpoint");
+
+        machine.loadDiscData(blankAdfsL(), "blank.adl");
+        await machine.runUntilInput(10);
+        expect(screenLines(machine)).toEqual(["Acorn MOS", "Acorn ADFS", "BASIC", ">"]);
+    });
+});
+
 describe("the Master Compact's ADFS on its 1772", () => {
-    const SectorBytes = 256;
-    const AdfsLSectors = 80 * 2 * 16;
-    const RootSector = 2;
-    const DirectorySectors = 5;
-    const MapChecksum = 0xff;
-    const MapTotalSectors = 0xfc;
-    const MapFreeListEnd = 0xfe;
-    const MapEntryBytes = 3;
-    const DirectoryName = 0x4cc;
-    const DirectoryParent = 0x4d6;
-    const DirectoryTitle = 0x4d9;
-    const DirectoryTailMarker = 0x4fb;
-    const Hugo = [..."Hugo"].map((char) => char.charCodeAt(0));
-    const Root = [..."$\r"].map((char) => char.charCodeAt(0));
-
-    // ADFS sums each map sector from byte &FE down to byte 0, adding each carry back in.
-    function mapChecksum(sector) {
-        let sum = 0xff;
-        for (let i = 0xfe; i >= 0; --i) {
-            if (sum > 0xff) sum = (sum + 1) & 0xff;
-            sum += sector[i];
-        }
-        return sum & 0xff;
-    }
-
-    function put24(bytes, offset, value) {
-        bytes.set([value & 0xff, (value >> 8) & 0xff, value >> 16], offset);
-    }
-
-    /** A freshly formatted 640K ADFS disc: the free space map, and an empty root directory. */
-    function blankAdfsL() {
-        const image = new Uint8Array(AdfsLSectors * SectorBytes);
-        const [starts, lengths] = [0, 1].map((n) => image.subarray(n * SectorBytes, (n + 1) * SectorBytes));
-        const firstFree = RootSector + DirectorySectors;
-        put24(starts, 0, firstFree);
-        put24(starts, MapTotalSectors, AdfsLSectors);
-        put24(lengths, 0, AdfsLSectors - firstFree);
-        lengths[MapFreeListEnd] = MapEntryBytes;
-        starts[MapChecksum] = mapChecksum(starts);
-        lengths[MapChecksum] = mapChecksum(lengths);
-        const root = image.subarray(RootSector * SectorBytes, firstFree * SectorBytes);
-        root.set(Hugo, 1);
-        root.set(Root, DirectoryName);
-        put24(root, DirectoryParent, RootSector);
-        root.set(Root, DirectoryTitle);
-        root.set(Hugo, DirectoryTailMarker);
-        return image;
-    }
-
     it("catalogues a blank disc, then saves a program to it and loads it back", async () => {
         const machine = await bootedTestMachine("MasterCompact", undefined, 10);
         machine.loadDiscData(blankAdfsL(), "blank.adl");
