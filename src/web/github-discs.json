@@ -68,7 +68,7 @@
     "path": "kestrelkeep.ssd",
     "title": "Kestrelkeep",
     "publisher": "Eben Upton",
-    "authors": "Written by Claude Code in one unattended session, from a short prompt by Eben Upton",
+    "authors": "Written by Claude Code in one unattended session, from a short prompt by Eben Upton; line rasteriser from Eben Upton's Virus prototype",
     "year": 2026,
     "type": "Game",
     "machine": "Master"
