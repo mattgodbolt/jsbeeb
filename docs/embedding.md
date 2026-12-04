@@ -49,15 +49,17 @@ await beeb.keyboard.type("RUN\r");
 - Facets: `keyboard`, `media`. Owlet has asked (#1958) for `registers`, `memory`, `cycles`, `debug`, `hardware`, a
   frame hook and a host-driven clock (`run(cycles)` in place of real time); they are designed with tier 1 and built as
   Owlet needs them. `MachineSession` drives the same facets, and snapshots are one format in Node and the browser.
-- Audio is one object the page owns, which several machines may share.
+- Audio: an `audio` option takes an object the page owns, which several machines may share; without one the machine
+  makes its own.
 - Needs only the canvas: no stylesheet, markup or element ids. It sets the drawing size; the page may set the displayed
   size. The monitor picture, toasts and lights bar belong to the full site; the library reports through
   its events.
-- Touches no storage, URL, service worker or analytics. Listens only on the element it is given.
-- Several machines per page; `destroy()` leaves nothing behind but the audio object, which the page closes.
+- Touches no storage, URL, service worker or analytics. Listens only on the element it is given, and on the window
+  and document for focus and visibility.
+- Several machines per page; `destroy()` leaves nothing behind but an `audio` object the page passed in.
 - Assets resolve via `import.meta.url`; `assets` overrides.
 - Ships types and a prebuilt bundle (no bundler needed). The on-screen keyboard is a separate reusable part.
-- `beeb.processor` is an escape hatch with no promise, until the facets cover what Owlet reads.
+- `beeb.processor` is an escape hatch with no promise; Owlet stops needing it once the facets cover what it reads.
 
 ### Guarantees
 
@@ -92,8 +94,10 @@ await beeb.keyboard.type("RUN\r");
       for the rest; site-only options move to the site, and callbacks become events
 - [ ] A `jsbeeb/web` entry with no Node imports
 - [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, shared audio, one snapshot format,
-      `MachineSession` on the same facets, and the rest of #1956's list for tier 1 (per-machine keymap and gamepads,
-      archive sources by default)
+      `MachineSession` on the same facets, the rest of #1956's list for tier 1 (including per-machine keymap and
+      gamepads, archive sources by default, `screenshot`, a promise from `keyboard.type()`), and the design of
+      Owlet's facets, frame hook and host clock (#1958)
+- [ ] Owlet's facets, frame hook and host clock built, on a `MachineSession` split into a shared part and a Node shell
 - [ ] Types, plus a test that snapshots the public API
 - [ ] Consumer test: `npm pack` into `examples/embed-vite`, build, boot two machines, destroy one
 - [ ] Leak test: create and destroy many times
