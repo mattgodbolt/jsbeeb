@@ -1,18 +1,35 @@
 import { BuiltInImages } from "./media-loader.js";
 import { RunMode } from "./emulation-loop.js";
+import { Boot } from "./autoboot.js";
 import { bootModeOf, parseMediaParams, processAutobootParams } from "../url-params.js";
+
+// What processAutobootParams says, or "" for a BASIC program that is its own boot.
+const BootFromUrl = Object.freeze({
+    "": Boot.none,
+    none: Boot.none,
+    boot: Boot.disc,
+    chain: Boot.tapeChain,
+    run: Boot.tapeRun,
+    type: Boot.type,
+});
+
+function bootFromUrl(autoboot) {
+    if (!Object.hasOwn(BootFromUrl, autoboot)) throw new Error(`Unknown autoboot: ${autoboot}`);
+    return BootFromUrl[autoboot];
+}
 
 /**
  * What the URL asks the page to start with, on `model`.
- * @returns {{media: object, autoboot: string, autoType: string, bootMode: string, mayNeedAnotherModel: boolean,
- *   patch: string|undefined}} `media` is what `Machine.start` loads; the rest is for `startAsTheUrlAsks`
+ * @returns {{media: object, boot: string, autoType: string, bootMode: string, mayNeedAnotherModel: boolean,
+ *   patch: string|undefined}} `media` is what `operations.start` loads, and `boot` a Boot; the rest is for
+ *   `startAsTheUrlAsks`
  */
 export function startupPlan(parsedQuery, model) {
     const { needsAutoboot, autoType } = processAutobootParams(parsedQuery);
     const { discImage, secondDiscImage, mmcImage } = parseMediaParams(parsedQuery);
     const { loadBasic, embedBasic, tape, patch } = parsedQuery;
     // A BASIC program in the URL is the boot, which basicNeedsRun says whether to run.
-    const autoboot = loadBasic ? "" : needsAutoboot;
+    const boot = bootFromUrl(loadBasic ? "" : needsAutoboot);
     return {
         media: {
             // Every built-in disc is a BBC one.
@@ -25,10 +42,10 @@ export function startupPlan(parsedQuery, model) {
             embedBasic,
             basicNeedsRun: loadBasic !== undefined && needsAutoboot === "run",
         },
-        autoboot,
+        boot,
         autoType,
         bootMode: bootModeOf(parsedQuery),
-        mayNeedAnotherModel: autoboot === "boot" && !!discImage && !parsedQuery.model,
+        mayNeedAnotherModel: boot === Boot.disc && !!discImage && !parsedQuery.model,
         patch,
     };
 }
@@ -43,7 +60,7 @@ export function startupPlan(parsedQuery, model) {
  */
 export async function startAsTheUrlAsks(
     plan,
-    { bootDisc, machineSwitch, drive0, renderer, noteStart, autoBoot, dbgr, snapshots, loop },
+    { bootDisc, machineSwitch, drive0, renderer, noteStart, operations, dbgr, snapshots, loop },
 ) {
     const disc = await bootDisc;
     if (
@@ -54,22 +71,7 @@ export async function startAsTheUrlAsks(
         return false;
     noteStart({ boot_mode: plan.bootMode, renderer });
 
-    switch (plan.autoboot) {
-        case "boot":
-            autoBoot.boot();
-            break;
-        case "type":
-            autoBoot.type(plan.autoType);
-            break;
-        case "chain":
-            autoBoot.chainTape();
-            break;
-        case "run":
-            autoBoot.runTape();
-            break;
-        default:
-            break;
-    }
+    operations.boot(plan.boot, { text: plan.autoType });
 
     if (plan.patch) dbgr.setPatch(plan.patch);
 

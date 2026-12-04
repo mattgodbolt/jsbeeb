@@ -38,7 +38,6 @@ const ReportingCallbacks = [
  * @property {import("./keyboard.js").Keyboard} keyboard
  * @property {Drives} drives
  * @property {MediaLoader} media with its `slots`
- * @property {Autoboot} autoBoot
  * @property {AnalogueInputs} inputs
  * @property {Printer} printer
  * @property {SpeechOutput} speechOutput
@@ -53,7 +52,7 @@ const ReportingCallbacks = [
  * Builds the running machine on a canvas: the picture, the sound, the processor with everything bolted to it, the
  * loop that runs it in real time, its keyboard and analogue inputs, and its drives and media. It touches no page
  * element but those it is given, and no storage but what `cmosStorage` and `recent` give; what it has to say goes to
- * the callbacks. `machine.start()` boots it, and the loop's `go()` runs it.
+ * the callbacks. `operations.start()` starts it, `operations.boot()` boots it, and the loop's `go()` runs it.
  *
  * `dispose()` removes its listeners on the page, the keyboard target and the monitor; lets go of a pointer lock and
  * the microphone; closes its audio contexts; clears its timers, a paste being typed and the canvas's GL objects; puts
@@ -209,7 +208,6 @@ function assemble({
         gamepad,
         cmosStorage,
         onNotice,
-        onLoadFailure,
     });
     const { processor } = machine;
 
@@ -304,7 +302,16 @@ function assemble({
     if (settings.microphoneChannel !== undefined) later(MicrophoneSetupDelayMs, () => inputs.setupMicrophone());
     inputs.updateAdcSources(settings.mouseJoystickEnabled, settings.microphoneChannel);
 
-    const operations = new MachineOperations({ processor, model, loop });
+    const operations = new MachineOperations({
+        machine,
+        processor,
+        model,
+        loop,
+        media,
+        autoBoot,
+        audioHandler,
+        onLoadFailure,
+    });
 
     return {
         display,
@@ -317,7 +324,6 @@ function assemble({
         keyboard,
         drives,
         media,
-        autoBoot,
         inputs,
         printer,
         speechOutput,

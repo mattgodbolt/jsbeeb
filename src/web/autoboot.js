@@ -2,6 +2,9 @@ import * as tokeniser from "../basic-tokenise.js";
 import { installBasic } from "../basic-loader.js";
 import { BBC } from "../keymap.js";
 
+/** How the machine boots once started: not at all, from a disc, by chaining or running a tape, or by typing. */
+export const Boot = Object.freeze({ none: "none", disc: "disc", tapeChain: "chain", tapeRun: "run", type: "type" });
+
 /** Booting and typing for the machine at startup: shift-break, *TAPE incantations and BASIC programs. */
 export class Autoboot {
     /** @param {Function} deps.sendKeys sends a raw key sequence once the keyboard exists */

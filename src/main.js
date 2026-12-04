@@ -28,6 +28,7 @@ import { persistenceSettings } from "./web/canvas.js";
 import { Layout } from "./web/layout.js";
 import { LoopErrorEvent, PauseEvent, RunMode, TickEvent, TurboEvent } from "./web/emulation-loop.js";
 import { buildMachine } from "./web/build-machine.js";
+import { Boot } from "./web/autoboot.js";
 import { RunControls } from "./web/run-controls.js";
 import { exposeConsoleSurface } from "./web/console-surface.js";
 import { TouchKeyboard } from "./web/touch-keyboard.js";
@@ -172,13 +173,11 @@ const {
     screenCanvas,
     video,
     audioHandler,
-    machine,
     processor,
     loop,
     keyboard,
     drives,
     media,
-    autoBoot,
     inputs,
     printer,
     speechOutput,
@@ -299,7 +298,7 @@ const mediaWindow = new MediaWindow({
     model,
     loop,
     visualiser: discVisualiser,
-    autoboot: () => autoBoot.boot(),
+    autoboot: () => operations.boot(Boot.disc),
     driveSource: googleDriveSource,
     machineSwitch,
     arrangement: panelArrangement,
@@ -394,7 +393,7 @@ new PageActions({ loop, processor, operations, modals, parsedQuery, version });
 
 // Described while the machine starts, so a switch to the machine the disc needs comes before the boot.
 const bootDisc = plan.mayNeedAnotherModel ? media.describe(plan.media.discImage) : null;
-const startPromise = machine.start({ media, autoBoot, ...plan.media });
+const startPromise = operations.start(plan.media);
 
 (async () => {
     try {
@@ -424,7 +423,7 @@ const startPromise = machine.start({ media, autoBoot, ...plan.media });
                     noteMachineStart(settings, parsedQuery, details, audioHandler.ready);
                     if (hasVideoNula) noteFeature(VideoNulaFeature, "fitted");
                 },
-                autoBoot,
+                operations,
                 dbgr,
                 snapshots,
                 loop,
