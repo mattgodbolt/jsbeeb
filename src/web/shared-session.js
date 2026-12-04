@@ -193,8 +193,8 @@ function parsed(data) {
  * @property {object} model
  * @property {object} takenFromHost - the page's takenFromHostValues, as its start gave them
  * @property {import("./emulation-loop.js").EmulationLoop} loop
- * @property {{reset: function(): void}} rewind - the machine's history, forgotten as a guest takes the host's machine
  * @property {import("./keyboard.js").Keyboard} keyboard
+ * @property {import("./media-slots.js").MediaSlots} slots
  * @property {string} version
  * @property {ReturnType<typeof import("./session-transport.js").webRtcTransport>} transport
  * @property {{compress: function(string): Promise<Uint8Array>, decompress: function(Uint8Array): Promise<string>}} codec
@@ -1214,12 +1214,15 @@ export class SessionGuest {
     }
 
     async restore(snapshot) {
-        const { processor, loop } = this.context;
+        const { processor, loop, slots } = this.context;
         const restored = snapshotFromJSON(await this.context.codec.decompress(snapshot.bytes));
         if (this.left) return;
+        // The blank discs the restore puts in are nobody's, so the slots let go of what they knew by name first, and
+        // before the rewind history restarts, which would otherwise keep the ejects as input changes.
+        for (const slot of slots.driveSlots) slots.eject(slot);
         loop.replacingState();
-        this.context.rewind.reset();
         restoreSessionSnapshot(processor, restored);
+        slots.restored();
         this.rtcBaseMs = restored.rtcBaseMs;
         ++this.snapshotsRestored;
         this.stamper.reset();

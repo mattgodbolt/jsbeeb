@@ -1,6 +1,8 @@
 import { deflate } from "pako";
 import { findModel } from "./models.js";
 import { inflate } from "./archive.js";
+import { DiscLayout } from "./disc.js";
+import { discFor } from "./fdc.js";
 
 const SnapshotFormat = "jsbeeb-snapshot";
 const SnapshotVersion = 4;
@@ -131,6 +133,109 @@ export function assertSnapshotFits(cpu, model, snapshot) {
 export function restoreSnapshot(cpu, model, snapshot) {
     assertSnapshotFits(cpu, model, snapshot);
     cpu.restoreState(snapshot.state);
+}
+
+const discKeyFor = (driveIndex) => (driveIndex === 0 ? "disc1" : "disc2");
+
+/**
+ * What a snapshot needs to put the same discs back: their references where they have one, the image bytes where
+ * they do not, and CRCs for saying when a source has changed underneath a state.
+ * @param {Iterable<{index: number, media: object|null, ref: string|undefined}>} drives each drive's disc and the
+ *   reference it was loaded by, as the page's drive slots hold them
+ * @returns {object|undefined} the snapshot's `media`
+ */
+export function snapshotMedia(drives) {
+    const manifest = {};
+    for (const { index, media: driveDisc, ref } of drives) {
+        if (!driveDisc) continue;
+        const discKey = discKeyFor(index);
+        // A disc with its bytes to hand is embedded below; anything else is known by its reference,
+        // which the page's own boot disc has even though the URL does not name it.
+        if (!driveDisc.originalImageData && ref) manifest[discKey] = ref;
+        if (driveDisc.originalImageCrc32 == null) continue;
+        const crcKey = discKey + "Crc32";
+        manifest[crcKey] = driveDisc.originalImageCrc32;
+        // The snapshot's dirty tracks are indexed by physical track, so restoring has to lay
+        // the disc out the way this one was rather than work it out again.
+        manifest[discKey + "Layout"] = driveDisc.is40Track ? DiscLayout.expanded40 : DiscLayout.contiguous;
+        if (!manifest[discKey] && driveDisc.originalImageData) {
+            manifest[discKey + "ImageData"] = driveDisc.originalImageData;
+            manifest[discKey + "Name"] = driveDisc.name;
+        }
+    }
+    return Object.keys(manifest).length > 0 ? manifest : undefined;
+}
+
+/**
+ * Puts the discs a snapshot's `media` names back in the drives, for restoreSnapshot to lay the snapshot's dirty
+ * tracks over. Throws when a disc cannot be put back as it was saved, leaving the drives done before it changed.
+ * @param {object} model - the current model definition
+ * @param {object|undefined} savedMedia - the snapshot's `media`
+ * @param {object} drives
+ * @param {(ref: string, layout: string) => Promise<object|null>} drives.load - the disc a reference names, laid out
+ * @param {(driveIndex: number) => object|undefined} drives.current - the disc in a drive now
+ * @param {(driveIndex: number, disc: object, ref: string|undefined) => void} drives.insert - puts a disc in a drive
+ *   with the reference it came from, which an embedded disc has none of
+ */
+export async function reloadSnapshotDiscs(model, savedMedia, { load, current, insert }) {
+    // A state saved by a drive-less Atom can name the page's default disc in its hidden drive 0.
+    if (!savedMedia || !model.hasDiscDrives) return;
+    for (let driveIndex = 0; driveIndex < 2; driveIndex++) {
+        const discKey = discKeyFor(driveIndex);
+        const imageDataKey = discKey + "ImageData";
+        const crcKey = discKey + "Crc32";
+
+        // A snapshot from before layout detection has no field, and was contiguous.
+        const layout = savedMedia[discKey + "Layout"] ?? DiscLayout.contiguous;
+
+        let loadedDisc = null;
+        if (savedMedia[discKey]) {
+            loadedDisc = await load(savedMedia[discKey], layout);
+        } else if (savedMedia[imageDataKey]) {
+            const imageData =
+                savedMedia[imageDataKey] instanceof Uint8Array
+                    ? savedMedia[imageDataKey]
+                    : new Uint8Array(Object.values(savedMedia[imageDataKey]));
+            const discName = savedMedia[discKey + "Name"] || "snapshot.ssd";
+            loadedDisc = discFor(discName, imageData, undefined, layout);
+            // Retain the image bytes so subsequent saves can re-embed them.
+            loadedDisc.setOriginalImage(imageData);
+        }
+        if (!loadedDisc) {
+            if (savedMedia[crcKey] != null) {
+                // A state may name no source (older default-boot saves); the disc
+                // already in the drive can still satisfy the CRC, but only laid out
+                // the way the state's dirty tracks expect.
+                const currentDisc = current(driveIndex);
+                const currentLayout = currentDisc?.is40Track ? DiscLayout.expanded40 : DiscLayout.contiguous;
+                if (currentDisc && currentDisc.originalImageCrc32 === savedMedia[crcKey] && currentLayout === layout)
+                    continue;
+                const problem = savedMedia[discKey]
+                    ? `The disc for drive ${driveIndex} (${savedMedia[discKey]}) could not be reloaded`
+                    : `This state does not record where the disc in drive ${driveIndex} came from`;
+                throw new Error(
+                    `${problem}, and the drive does not hold a matching disc. ` +
+                        `Load the right disc, then load the state again.`,
+                );
+            }
+            continue;
+        }
+
+        // A disc that keeps its changes at its source has moved on by design; the state's own
+        // dirty tracks go back over it.
+        if (
+            !loadedDisc.savesChanges &&
+            savedMedia[crcKey] != null &&
+            loadedDisc.originalImageCrc32 != null &&
+            loadedDisc.originalImageCrc32 !== savedMedia[crcKey]
+        ) {
+            throw new Error(
+                `${loadedDisc.name} has changed since this state was saved, so the state cannot be restored over it.`,
+            );
+        }
+
+        insert(driveIndex, loadedDisc, savedMedia[discKey]);
+    }
 }
 
 function bytesToBase64(bytes) {

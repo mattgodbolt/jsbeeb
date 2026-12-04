@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cycleCount, stateHash } from "../../src/lockstep.js";
 import { TestMachine } from "../../src/test-machine.js";
 import { Keyboard } from "../../src/web/keyboard.js";
+import { Drives } from "../../src/web/drives.js";
+import { MediaSlots } from "../../src/web/media-slots.js";
+import { RecentMedia } from "../../src/web/media-catalogue.js";
+import { DriveTracks } from "../../src/url-params.js";
 import { SessionGuest, SessionHost } from "../../src/web/shared-session.js";
 import { inProcessTransport } from "../helpers/session-link.js";
 import { StockTakenFromHost, fakePage, keyCodeFor, plainCodec } from "../helpers/session-fakes.js";
@@ -33,13 +37,18 @@ async function station(transport, { boot }) {
             return keyboard.input;
         },
     };
+    const drives = new Drives({
+        fdc: machine.processor.fdc,
+        hasDiscDrives: true,
+        driveTracks: [DriveTracks.auto, DriveTracks.auto],
+    });
     const context = {
         processor: machine.processor,
         model: machine.model,
         takenFromHost: StockTakenFromHost,
         loop: { setLockstep: (lockstep) => (page.lockstep = lockstep), replacingState: () => {} },
-        rewind: { reset: () => {} },
         keyboard,
+        slots: new MediaSlots({ drives, processor: machine.processor, recent: new RecentMedia(null) }),
         version: "test",
         transport,
         codec: plainCodec,

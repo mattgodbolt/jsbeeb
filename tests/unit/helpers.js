@@ -51,10 +51,14 @@ export function stubResizeObserver() {
 
 /** Enough of an FDC for the page's side of putting a disc in and taking it out. */
 export function fakeFdc() {
-    const drives = [
-        { tracksPerStep: 1, disc: undefined },
-        { tracksPerStep: 1, disc: undefined },
-    ];
+    const drive = () => ({
+        tracksPerStep: 1,
+        disc: undefined,
+        setDisc(disc) {
+            this.disc = disc;
+        },
+    });
+    const drives = [drive(), drive()];
     return {
         drives,
         motorOn: [false, false],

@@ -1,11 +1,8 @@
 import { cmosFor, machineSpec } from "../machine-spec.js";
-import { describeRef } from "./media-catalogue.js";
 import { localStoragePersistence } from "../cmos.js";
 import { EepromStorageFormat } from "../pcd8572.js";
 import { Econet } from "../econet.js";
-import { LoadSD } from "../mmc.js";
 import { tubeModelFor } from "../models.js";
-import { loadData } from "../loader.js";
 import { errorText, NoticeEvent } from "../notice.js";
 
 /** The fittings the settings ask for that their model can take, as the CPU wants them handed over. */
@@ -57,9 +54,8 @@ export function buildEmulationConfig({
 }
 
 /**
- * The emulated machine itself: the processor with everything bolted to it, and its start-up. The CMOS is kept in the
- * storage `cmosStorage()` gives. What it has to say goes to `onNotice`, and an image that fails to load to
- * `onLoadFailure(description, error)`.
+ * The emulated machine itself: the processor with everything bolted to it. The CMOS is kept in the storage
+ * `cmosStorage()` gives, and what it has to say goes to `onNotice`.
  */
 export class Machine {
     constructor({
@@ -82,13 +78,9 @@ export class Machine {
         gamepad,
         cmosStorage,
         onNotice,
-        onLoadFailure,
         build = (cpuModel, options) => new cpuModel.Cpu(cpuModel, options),
     }) {
-        this.model = model;
-        this.audioHandler = audioHandler;
         this.speechOutput = speechOutput;
-        this.onLoadFailure = onLoadFailure;
         this.econet = settings.hasEconet ? new Econet(stationId, model.cyclesPerSecond) : null;
 
         this.cmos = cmosFor(
@@ -154,86 +146,5 @@ export class Machine {
                 return processor.touchScreen.tryReceive(rts);
             },
         });
-    }
-
-    /**
-     * Initialises the machine and starts every image the URL asked for, each
-     * reporting its own failure without stopping the boot (#808).
-     */
-    async start({
-        media,
-        autoBoot,
-        discImage,
-        discImageInUrl = true,
-        secondDiscImage,
-        tape,
-        mmcImage,
-        loadBasic,
-        embedBasic,
-        basicNeedsRun,
-    }) {
-        const { processor, onLoadFailure } = this;
-        await Promise.all([this.audioHandler.initialise(), processor.initialise()]);
-
-        // Wire up the composite RS-423 handler now that the touchscreen exists.
-        this.setupRs423Handler();
-
-        // Ideally would start the loads first. But their completion needs the FDC from the processor
-        const imageLoads = [];
-
-        function startImageLoad(description, load) {
-            const loading = (async () => {
-                try {
-                    await load();
-                } catch (error) {
-                    onLoadFailure(description, error);
-                }
-            })();
-            imageLoads.push(loading);
-            return loading;
-        }
-
-        // The slots report their own failures; the page's default disc is not named in the URL.
-        const { slots } = media;
-        if (discImage)
-            startImageLoad(`disc ${discImage}`, () =>
-                slots.load(slots.drive(0), describeRef(discImage, "disc"), {
-                    inUrl: discImageInUrl,
-                    recent: false,
-                    entry: discImageInUrl ? "url" : "default",
-                }),
-            );
-        if (secondDiscImage)
-            startImageLoad(`disc ${secondDiscImage}`, () =>
-                slots.load(slots.drive(1), describeRef(secondDiscImage, "disc"), { recent: false, entry: "url" }),
-            );
-        if (tape)
-            startImageLoad(`tape ${tape}`, () =>
-                slots.load(slots.deck, describeRef(tape, "tape"), { recent: false, entry: "url" }),
-            );
-
-        if (mmcImage && this.model.isAtom) {
-            startImageLoad(`MMC image ${mmcImage}`, async () => processor.atommc.SetMMCData(await LoadSD(mmcImage)));
-        }
-
-        if (loadBasic) {
-            await startImageLoad(`BASIC program ${loadBasic}`, () =>
-                autoBoot.insertBasic(
-                    (async () => {
-                        const data = await loadData(loadBasic);
-                        return String.fromCharCode.apply(null, data);
-                    })(),
-                    basicNeedsRun,
-                ),
-            );
-        }
-
-        if (embedBasic) {
-            await startImageLoad("the BASIC program from the URL", () =>
-                autoBoot.insertBasic(Promise.resolve(embedBasic), true),
-            );
-        }
-
-        return Promise.all(imageLoads);
     }
 }

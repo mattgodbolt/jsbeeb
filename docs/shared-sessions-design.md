@@ -132,7 +132,7 @@ Ranked by how much they would bite.
    (`src/snapshot.js:96`). CPU multiplier, `videoCyclesBatch`, Music 5000, teletext adaptor, Econet and extra
    ROMs (`?rom=`, `?rom.N=`) all change behaviour. A joiner adopts the host's model, and every setting the Parameters table
    marks `takenFromHost`, by reloading as the host's machine, the way a cross-model snapshot load reloads the page
-   as the right machine (`src/web/snapshot-ui.js:132`); the ROMs come with the snapshot, which carries every
+   as the right machine (`src/web/snapshot-ui.js`); the ROMs come with the snapshot, which carries every
    sideways bank. The emulator itself must match too: every merge to main is
    live within minutes, and a host who loaded the page this morning may be running different code from a guest
    who opened the link just now. The description should carry the build (commit and build time); a guest on
@@ -285,7 +285,8 @@ for two to six, so lag barely matters and a shared keyboard is how it is meant t
   not blocked either, and desync a session the same way if used.
 - A guest's BREAK is ignored, and when a guest leaves, its keys are let go even if someone else is holding the
   same key.
-- A guest's front panel and media window still name its own discs, though its drives hold the host's.
+- A guest's drives hold the host's discs without their names, so its front panel and media window show them
+  unnamed, and its URL names no disc.
 - A host's own `*CONFIGURE` changes made during a session are not saved, since its CMOS is the session's.
 - A hidden host runs the session slowly (about a tenth of real speed, by the reasoning in challenge 6; not
   measured). A guest's keys still go in on the cycles they were stamped with, but the host takes about ten times

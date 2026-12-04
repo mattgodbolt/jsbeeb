@@ -198,6 +198,8 @@ export class MediaWindow {
             this.list.connect.hidden = true;
         }
         this.list.autoboot.closest("label").hidden = !this.bootable;
+        // Only a machine that puts files on a DFS disc has a use for more than one.
+        this.list.open.multiple = this.takesFiles;
         this.showDeck(!this.model.hasDiscDrives);
         this.showDrive(false);
         this.showList(true);
@@ -293,38 +295,41 @@ export class MediaWindow {
                 depth = 0;
                 zone.hidden = true;
                 if (claimant(e)) return;
-                await this.openDrop(readDrop(e.dataTransfer));
+                await this.openFiles(readDrop(e.dataTransfer), "Dropped", "drop");
             },
             { signal },
         );
     }
 
     /**
-     * A disc, tape or save state dropped on its own opens as itself; other files go onto a DFS disc in the aimed drive.
+     * Files dropped on the page or picked in the footer: a disc, tape or save state on its own opens as itself, and
+     * other files go onto a DFS disc in the aimed drive.
      *
-     * @param {Promise<{path: string, file: File}[]>} reading the drop's files, as readDrop gives them
+     * @param {Promise<{path: string, file: File}[]>} reading the files, as readDrop gives them
+     * @param {string} title for the toast
+     * @param {string} entry how they were given: `drop` or `file`
      */
-    async openDrop(reading) {
+    async openFiles(reading, title, entry) {
         try {
-            const dropped = await reading;
-            if (!dropped.length) return;
-            // Without DFS drives a drop is opened as before, whatever it is: an Atom's disc images have no one name.
+            const given = await reading;
+            if (!given.length) return;
+            // Without DFS drives a file is opened as before, whatever it is: an Atom's disc images have no one name.
             if (!this.takesFiles) {
-                await this.openFile(dropped[0].file, "Dropped", "drop");
+                await this.openFile(given[0].file, title, entry);
                 return;
             }
-            const route = await routeDrop(dropped, (name) => this.media.isSnapshotFile(name));
+            const route = await routeDrop(given, (name) => this.media.isSnapshotFile(name));
             if ("media" in route) {
-                await this.openFile(route.media, "Dropped", "drop");
+                await this.openFile(route.media, title, entry);
                 return;
             }
-            const words = await this.dfsDrop.put(route.hostFiles, this.targetDrive);
+            const words = await this.dfsDrop.put(route.hostFiles, this.targetDrive, entry);
             if (words === null) return;
-            toast(words, { title: "Dropped" });
+            toast(words, { title });
             this.close();
         } catch (error) {
-            console.error("Taking a drop failed:", error);
-            toast(errorText(error), { title: "Dropped" });
+            console.error(`Opening files (${entry}) failed:`, error);
+            toast(errorText(error), { title });
         }
     }
 
@@ -572,9 +577,8 @@ export class MediaWindow {
             else if (step < 0) list.search.focus();
         });
         list.open.addEventListener("change", async (evt) => {
-            const file = evt.target.files[0];
-            if (!file) return;
-            await this.openFile(file, "Opened", "file");
+            const picked = [...evt.target.files].map((file) => ({ path: file.name, file }));
+            await this.openFiles(Promise.resolve(picked), "Opened", "file");
             evt.target.value = "";
         });
         list.connect.addEventListener("click", async () => {
@@ -644,9 +648,10 @@ export class MediaWindow {
         this.deck.window.classList.toggle("target", forTape);
         const into = forTape ? "the deck" : `drive ${target}`;
         this.list.openText.textContent = `Open a file into ${into}…`;
+        const files = this.takesFiles ? ", and other files onto a DFS disc there" : "";
         this.list.openLabel.title = forTape
-            ? `Open a tape image from this computer${this.model.hasDiscDrives ? "; a disc image goes into drive 0" : ""}`
-            : `Open a disc image from this computer into drive ${target}; a tape image goes into the deck`;
+            ? `Open a tape image from this computer${this.model.hasDiscDrives ? `; a disc image goes into drive 0${files}` : ""}`
+            : `Open a disc image from this computer into drive ${target}${files}; a tape image goes into the deck`;
         this.list.search.placeholder = forTape
             ? "Search for a tape for the deck"
             : `Search for a disc for drive ${target}`;

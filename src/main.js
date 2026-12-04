@@ -28,6 +28,7 @@ import { persistenceSettings } from "./web/canvas.js";
 import { Layout } from "./web/layout.js";
 import { LoopErrorEvent, PauseEvent, RunMode, TickEvent, TurboEvent } from "./web/emulation-loop.js";
 import { buildMachine } from "./web/build-machine.js";
+import { Boot } from "./web/autoboot.js";
 import { RunControls } from "./web/run-controls.js";
 import { exposeConsoleSurface } from "./web/console-surface.js";
 import { TouchKeyboard } from "./web/touch-keyboard.js";
@@ -172,16 +173,15 @@ const {
     screenCanvas,
     video,
     audioHandler,
-    machine,
     processor,
     loop,
     keyboard,
     drives,
     media,
-    autoBoot,
     inputs,
     printer,
     speechOutput,
+    operations,
     onAnyKeyDown,
 } = buildMachine({
     canvas: document.getElementById("screen"),
@@ -270,23 +270,23 @@ addArchiveSources(media);
 const googleDriveSource = new GoogleDriveSource({ media });
 const machineSwitch = new MachineSwitch({ model, processor, fitted: takenFromHost, urlState, modals });
 const snapshots = new SnapshotUI({
+    operations,
     processor,
     model,
     video,
-    media,
     urlState,
     modals,
     loop,
 });
 
-const frontPanel = new FrontPanel({ processor, model, printer, loop });
+const frontPanel = new FrontPanel({ model, printer, loop, operations });
 
 // ------------------------------------------------------------------------
 // Rewind, the visualiser and the layout.
 // ------------------------------------------------------------------------
 
 const replayHistory = new ReplayHistory(processor);
-const rewindUI = new RewindUI({ loop, history: replayHistory, arrangement: panelArrangement });
+const rewindUI = new RewindUI({ loop, history: replayHistory, arrangement: panelArrangement, operations });
 rewindUI.updateButtonState();
 dbgr.attachStepBack(replayHistory);
 
@@ -298,7 +298,7 @@ const mediaWindow = new MediaWindow({
     model,
     loop,
     visualiser: discVisualiser,
-    autoboot: () => autoBoot.boot(),
+    autoboot: () => operations.boot(Boot.disc),
     driveSource: googleDriveSource,
     machineSwitch,
     arrangement: panelArrangement,
@@ -343,6 +343,7 @@ if (!parsedQuery.embed && !model.isAtom) {
         keyboard,
         layout,
         loop,
+        operations,
         forced: !!parsedQuery.touchkeys,
         openMedia: () => mediaWindow.openFor(0),
         onAnyKeyDown,
@@ -385,7 +386,7 @@ config.addEventListener(RestartRequiredEvent.type, async () => {
     if (restart) window.location.reload();
 });
 
-const page = new PageActions({ loop, processor, keyboard, audioHandler, rewindUI, modals, parsedQuery, version });
+new PageActions({ loop, processor, operations, modals, parsedQuery, version });
 
 // ------------------------------------------------------------------------
 // Start it up.
@@ -393,7 +394,7 @@ const page = new PageActions({ loop, processor, keyboard, audioHandler, rewindUI
 
 // Described while the machine starts, so a switch to the machine the disc needs comes before the boot.
 const bootDisc = plan.mayNeedAnotherModel ? media.describe(plan.media.discImage) : null;
-const startPromise = machine.start({ media, autoBoot, ...plan.media });
+const startPromise = operations.start(plan.media);
 
 (async () => {
     try {
@@ -405,7 +406,7 @@ const startPromise = machine.start({ media, autoBoot, ...plan.media });
                 processor,
                 display,
                 audioHandler,
-                slots: media.slots,
+                operations,
                 loop,
                 modals,
                 parsedQuery,
@@ -423,7 +424,7 @@ const startPromise = machine.start({ media, autoBoot, ...plan.media });
                     noteMachineStart(settings, parsedQuery, details, audioHandler.ready);
                     if (hasVideoNula) noteFeature(VideoNulaFeature, "fitted");
                 },
-                autoBoot,
+                operations,
                 dbgr,
                 snapshots,
                 loop,
@@ -437,8 +438,8 @@ const startPromise = machine.start({ media, autoBoot, ...plan.media });
             model,
             takenFromHost,
             loop,
-            rewind: rewindUI,
             keyboard,
+            slots: media.slots,
             version,
             transport: webRtcTransport(createRendezvousClient()),
             codec: gzipCodec,
@@ -472,8 +473,8 @@ electron({
     loadStateFile: snapshots.loadStateFromFile.bind(snapshots),
     panels: panelArrangement,
     actions: {
-        "soft-reset": () => page.softReset(),
-        "hard-reset": () => page.hardReset(),
+        "soft-reset": () => operations.reset(false),
+        "hard-reset": () => operations.reset(true),
         "save-state": () => snapshots.saveState(),
         media: () => mediaWindow.open(),
         rewind: () => rewindUI.open(),

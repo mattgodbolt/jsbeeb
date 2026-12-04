@@ -86,11 +86,8 @@ describe("Machine", () => {
     beforeEach(() => {
         fakeProcessor = {
             uservia: {},
-            acia: { addEventListener: vi.fn(), setRs423Handler: vi.fn() },
+            acia: { addEventListener: vi.fn() },
             teletextAdaptor: undefined,
-            touchScreen: { onTransmit: vi.fn(), tryReceive: vi.fn(() => -1) },
-            atommc: { SetMMCData: vi.fn() },
-            initialise: vi.fn().mockResolvedValue(),
         };
         deps = {
             model: { isAtom: false, hasDiscDrives: true, cyclesPerSecond: 2000000, cmosOverride: undefined },
@@ -104,11 +101,10 @@ describe("Machine", () => {
             printer: { attach: vi.fn() },
             speechOutput: { onTransmit: vi.fn() },
             video: {},
-            audioHandler: { soundChip: {}, ddNoise: {}, relayNoise: {}, initialise: vi.fn().mockResolvedValue() },
+            audioHandler: { soundChip: {}, ddNoise: {}, relayNoise: {} },
             dbgr: {},
             cmosStorage: () => ({}),
             onNotice: vi.fn(),
-            onLoadFailure: vi.fn(),
             build: vi.fn(() => fakeProcessor),
         };
     });
@@ -157,7 +153,7 @@ describe("Machine", () => {
 
     it("passes on the ACIA's and teletext adaptor's notices, after its own when *CONFIGURE settings cannot be kept", () => {
         deps.cmosStorage = () => Object.freeze({});
-        fakeProcessor.acia = Object.assign(new EventTarget(), { setRs423Handler: vi.fn() });
+        fakeProcessor.acia = new EventTarget();
         fakeProcessor.teletextAdaptor = new EventTarget();
         make();
         const notice = (message) => new NoticeEvent({ message, title: "Serial" });
@@ -168,100 +164,6 @@ describe("Machine", () => {
             "From the ACIA",
             "From the teletext adaptor",
         ]);
-    });
-
-    describe("start", () => {
-        const startDeps = () => {
-            const slots = {
-                drive: (index) => `drive ${index}`,
-                deck: "the deck",
-                load: vi.fn().mockResolvedValue("loaded"),
-            };
-            return { media: { slots }, autoBoot: { insertBasic: vi.fn().mockResolvedValue() } };
-        };
-
-        it("initialises the audio and the processor, then wires the RS-423 handler", async () => {
-            const machine = make();
-            await machine.start(startDeps());
-            expect(deps.audioHandler.initialise).toHaveBeenCalled();
-            expect(fakeProcessor.initialise).toHaveBeenCalled();
-            expect(fakeProcessor.acia.setRs423Handler).toHaveBeenCalled();
-        });
-
-        it("speaks what the machine transmits and forwards it to the touchscreen", async () => {
-            const machine = make();
-            await machine.start(startDeps());
-            const handler = fakeProcessor.acia.setRs423Handler.mock.calls[0][0];
-            handler.onTransmit(65);
-            expect(fakeProcessor.touchScreen.onTransmit).toHaveBeenCalledWith(65);
-            expect(deps.speechOutput.onTransmit).toHaveBeenCalledWith(65);
-        });
-
-        it("loads both discs and the tape into their slots, naming in the URL what the URL named", async () => {
-            const machine = make();
-            const started = startDeps();
-            await machine.start({
-                ...started,
-                discImage: "elite.ssd",
-                discImageInUrl: false,
-                secondDiscImage: "sth:B.zip",
-                tape: "t.uef",
-            });
-            const { load } = started.media.slots;
-            expect(load).toHaveBeenCalledWith(
-                "drive 0",
-                expect.objectContaining({ ref: "elite.ssd", kind: "disc", title: "elite.ssd" }),
-                { inUrl: false, recent: false, entry: "default" },
-            );
-            expect(load).toHaveBeenCalledWith("drive 1", expect.objectContaining({ ref: "sth:B.zip", source: "sth" }), {
-                recent: false,
-                entry: "url",
-            });
-            expect(load).toHaveBeenCalledWith("the deck", expect.objectContaining({ ref: "t.uef", kind: "tape" }), {
-                recent: false,
-                entry: "url",
-            });
-        });
-
-        it("counts nothing a page starts with as loaded recently, even what the URL names", async () => {
-            const machine = make();
-            const started = startDeps();
-            await machine.start({ ...started, discImage: "chuckie.ssd", discImageInUrl: true });
-            expect(started.media.slots.load).toHaveBeenCalledWith("drive 0", expect.anything(), {
-                inUrl: true,
-                recent: false,
-                entry: "url",
-            });
-        });
-
-        it("finishes booting whatever became of an image", async () => {
-            const machine = make();
-            const started = startDeps();
-            started.media.slots.load.mockResolvedValue("failed");
-            await expect(machine.start({ ...started, discImage: "gone.ssd", tape: "t.uef" })).resolves.toBeDefined();
-        });
-
-        it("reports an image that fails to load", async () => {
-            const machine = make();
-            const started = startDeps();
-            const error = new Error("404");
-            started.media.slots.load.mockRejectedValue(error);
-            await machine.start({ ...started, discImage: "gone.ssd" });
-            expect(deps.onLoadFailure).toHaveBeenCalledWith("disc gone.ssd", error);
-        });
-
-        it("only loads an MMC image on an Atom", async () => {
-            const machine = make();
-            await machine.start({ ...startDeps(), mmcImage: "sd.img" });
-            expect(fakeProcessor.atommc.SetMMCData).not.toHaveBeenCalled();
-        });
-
-        it("inserts a BASIC program to run when asked", async () => {
-            const machine = make();
-            const started = startDeps();
-            await machine.start({ ...started, embedBasic: "10 PRINT", basicNeedsRun: false });
-            expect(started.autoBoot.insertBasic).toHaveBeenCalledWith(expect.anything(), true);
-        });
     });
 
     describe("replaying what the machine has run", () => {
