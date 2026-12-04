@@ -99,13 +99,14 @@ describe("MachineOperations", () => {
 
         beforeEach(() => {
             const log = [];
+            const initialised = (name) => async () => {
+                await Promise.resolve();
+                log.push(name);
+            };
             deps = {
                 log,
                 machine: { setupRs423Handler: () => log.push("rs423") },
-                processor: {
-                    atommc: { SetMMCData: vi.fn() },
-                    initialise: async () => log.push("processor"),
-                },
+                processor: { atommc: { SetMMCData: vi.fn() }, initialise: initialised("processor") },
                 model: { isAtom: false, hasDiscDrives: true },
                 loop: new EventTarget(),
                 media: {
@@ -116,7 +117,7 @@ describe("MachineOperations", () => {
                     },
                 },
                 autoBoot: { insertBasic: vi.fn().mockResolvedValue() },
-                audioHandler: { initialise: async () => log.push("audio") },
+                audioHandler: { initialise: initialised("audio") },
                 onLoadFailure: vi.fn(),
             };
         });

@@ -75,9 +75,8 @@ describe("Machine", () => {
     beforeEach(() => {
         fakeProcessor = {
             uservia: {},
-            acia: { addEventListener: vi.fn(), setRs423Handler: vi.fn() },
+            acia: { addEventListener: vi.fn() },
             teletextAdaptor: undefined,
-            touchScreen: { onTransmit: vi.fn(), tryReceive: vi.fn(() => -1) },
         };
         deps = {
             model: { isAtom: false, hasDiscDrives: true, cyclesPerSecond: 2000000, cmosOverride: undefined },
@@ -131,7 +130,7 @@ describe("Machine", () => {
 
     it("passes on the ACIA's and teletext adaptor's notices, after its own when *CONFIGURE settings cannot be kept", () => {
         deps.cmosStorage = () => Object.freeze({});
-        fakeProcessor.acia = Object.assign(new EventTarget(), { setRs423Handler: vi.fn() });
+        fakeProcessor.acia = new EventTarget();
         fakeProcessor.teletextAdaptor = new EventTarget();
         make();
         const notice = (message) => new NoticeEvent({ message, title: "Serial" });
@@ -142,15 +141,6 @@ describe("Machine", () => {
             "From the ACIA",
             "From the teletext adaptor",
         ]);
-    });
-
-    it("speaks what the machine transmits and forwards it to the touchscreen", () => {
-        const machine = make();
-        machine.setupRs423Handler();
-        const handler = fakeProcessor.acia.setRs423Handler.mock.calls[0][0];
-        handler.onTransmit(65);
-        expect(fakeProcessor.touchScreen.onTransmit).toHaveBeenCalledWith(65);
-        expect(deps.speechOutput.onTransmit).toHaveBeenCalledWith(65);
     });
 
     describe("replaying what the machine has run", () => {

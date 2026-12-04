@@ -32,7 +32,6 @@ const ReportingCallbacks = [
  * @property {HTMLCanvasElement} screenCanvas the canvas the picture is on, which may not be the one given
  * @property {object} video
  * @property {AudioHandler} audioHandler
- * @property {Machine} machine
  * @property {object} processor
  * @property {EmulationLoop} loop
  * @property {import("./keyboard.js").Keyboard} keyboard
@@ -318,7 +317,6 @@ function assemble({
         screenCanvas,
         video,
         audioHandler,
-        machine,
         processor,
         loop,
         keyboard,

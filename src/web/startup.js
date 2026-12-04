@@ -13,11 +13,6 @@ const BootFromUrl = Object.freeze({
     type: Boot.type,
 });
 
-function bootFromUrl(autoboot) {
-    if (!Object.hasOwn(BootFromUrl, autoboot)) throw new Error(`Unknown autoboot: ${autoboot}`);
-    return BootFromUrl[autoboot];
-}
-
 /**
  * What the URL asks the page to start with, on `model`.
  * @returns {{media: object, boot: string, autoType: string, bootMode: string, mayNeedAnotherModel: boolean,
@@ -29,7 +24,7 @@ export function startupPlan(parsedQuery, model) {
     const { discImage, secondDiscImage, mmcImage } = parseMediaParams(parsedQuery);
     const { loadBasic, embedBasic, tape, patch } = parsedQuery;
     // A BASIC program in the URL is the boot, which basicNeedsRun says whether to run.
-    const boot = bootFromUrl(loadBasic ? "" : needsAutoboot);
+    const boot = BootFromUrl[loadBasic ? "" : needsAutoboot];
     return {
         media: {
             // Every built-in disc is a BBC one.

@@ -117,7 +117,7 @@ export class MachineOperations extends EventTarget {
     }
 
     /** Boots the started machine as `boot`, a Boot, typing `text` for Boot.type. */
-    boot(boot, { text } = {}) {
+    boot(boot, { text = "" } = {}) {
         const { autoBoot } = this;
         switch (boot) {
             case Boot.none:
