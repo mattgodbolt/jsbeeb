@@ -439,6 +439,7 @@ const startPromise = operations.start(plan.media);
             takenFromHost,
             loop,
             keyboard,
+            slots: media.slots,
             version,
             transport: webRtcTransport(createRendezvousClient()),
             codec: gzipCodec,
