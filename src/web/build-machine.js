@@ -10,14 +10,87 @@ import { Machine } from "./machine.js";
 import { LoadFailureEvent, MachineOperations } from "./machine-operations.js";
 import { MediaLoader } from "./media-loader.js";
 import { SpeechOutput } from "./speech-output.js";
+import { DisplayMode } from "./canvas.js";
+import { GamePad } from "./gamepads.js";
+import { DefaultAudioOutput } from "../audio-output.js";
 import { DefaultStationId } from "../econet.js";
+import { KeyLayout } from "../keymap.js";
 import { Printer } from "../printer.js";
 import { NoticeEvent } from "../notice.js";
+import { DriveTracks } from "../url-params.js";
 
 // Firefox reports a context suspended that will play without a gesture, so its status is read a little later.
 const AudioStatusDelayMs = 1000;
 // Some browsers only give the microphone a running context after the page has loaded.
 const MicrophoneSetupDelayMs = 1000;
+
+// What each group of options may hold, and what it holds when not given; an undefined default is worked out later.
+const OptionGroups = {
+    fittings: {
+        tube: false,
+        music5000: false,
+        teletextAdaptor: false,
+        amxMouse: false,
+        videoNula: false,
+        econet: null,
+        midi: null,
+        vdfs: undefined,
+        extraRoms: undefined,
+        bankRoms: undefined,
+    },
+    input: {
+        target: undefined,
+        monitor: undefined,
+        imeResetField: null,
+        keyLayout: KeyLayout.physical,
+        shortcuts: Object.freeze([]),
+        gamepad: undefined,
+        mouseJoystick: false,
+        microphoneChannel: undefined,
+    },
+    display: { mode: DisplayMode.rgb, replaceCanvas: false },
+    sound: { output: DefaultAudioOutput, speakerAmount: 1, muted: false, discNoise: true },
+    drives: { tracks: Object.freeze([DriveTracks.auto, DriveTracks.auto]) },
+    tuning: {
+        cpuMultiplier: 1,
+        tubeCpuMultiplier: undefined,
+        videoCyclesBatch: undefined,
+        gl: true,
+        lowLatency: true,
+        fakeVideo: false,
+        frameSkip: 0,
+        fastTape: false,
+        audioLatencyMs: undefined,
+        audioFilter: Object.freeze({}),
+        statsNode: null,
+    },
+};
+const EconetDefaults = { stationId: DefaultStationId };
+const MidiDefaults = { address: undefined, interrupt: undefined, output: undefined };
+const TopLevelOptions = ["canvas", "model", "cmos", ...Object.keys(OptionGroups)];
+
+/** `given` over `defaults`, an undefined or null value taking the default; a key `defaults` lacks is an error. */
+function withDefaults(name, given, defaults) {
+    const unknown = Object.keys(given).filter((key) => !Object.hasOwn(defaults, key));
+    if (unknown.length) throw new Error(`Unknown ${name} options: ${unknown.join(", ")}`);
+    return Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, given[key] ?? value]));
+}
+
+/** The options with every group filled in, a fitting with options of its own included. */
+function resolveOptions(options) {
+    const unknown = Object.keys(options).filter((key) => !TopLevelOptions.includes(key));
+    if (unknown.length) throw new Error(`Unknown buildMachine options: ${unknown.join(", ")}`);
+    const groups = Object.fromEntries(
+        Object.entries(OptionGroups).map(([name, defaults]) => [
+            name,
+            withDefaults(name, options[name] ?? {}, defaults),
+        ]),
+    );
+    const { econet, midi } = groups.fittings;
+    groups.fittings.econet = econet && withDefaults("fittings.econet", econet, EconetDefaults);
+    groups.fittings.midi = midi && withDefaults("fittings.midi", midi, MidiDefaults);
+    return { canvas: options.canvas, model: options.model, cmos: options.cmos ?? null, ...groups };
+}
 
 /**
  * @typedef {object} BuiltMachine
@@ -45,7 +118,7 @@ const MicrophoneSetupDelayMs = 1000;
 /**
  * Builds the running machine on a canvas: the picture, the sound, the processor with everything bolted to it, the
  * loop that runs it in real time, its keyboard and analogue inputs, and its drives and media. It touches no page
- * element but those it is given, and no storage but what `cmosStorage` gives; what it has to say is dispatched on
+ * element but those it is given, and no storage but what `cmos` gives; what it has to say is dispatched on
  * `operations`, what it said while being built in a microtask after it returns, so a listener added straight away hears
  * it. `operations.start()` starts it, `operations.boot()` boots it, and the loop's `go()` runs it.
  *
@@ -54,22 +127,28 @@ const MicrophoneSetupDelayMs = 1000;
  * back the canvas if a 2D copy took its place; and falls silent, so a load or set-up still in flight puts nothing in
  * and says nothing. A build that throws part way releases what it had built before the error goes on.
  *
+ * Only `canvas` and `model` are needed. Each group's options are optional, null is the same as leaving one out, and a
+ * key a group does not have throws. A canvas that takes the keys keeps the tabindex it is given.
+ *
  * @param {object} options
- * @param {HTMLCanvasElement} options.canvas the screen; a fallback to a 2D canvas may put a copy in its place
+ * @param {HTMLCanvasElement} options.canvas the screen
  * @param {object} options.model the machine, from models.js
- * @param {import("./settings.js").Settings} options.settings the fittings, and the display, sound and key choices
- * @param {object} options.parsedQuery the URL's tuning and debug parameters (cpuMultiplier, glEnabled, mute, ...)
- * @param {() => Storage} options.cmosStorage where the CMOS is kept
- * @param {EventTarget} options.keyboardTarget where the machine's keys and pastes are listened for
- * @param {HTMLElement} [options.imeResetField] see KeyboardSetup
- * @param {HTMLElement} [options.monitor] the element whose mouse events reach the machine; the screen by default
- * @param {HTMLElement | null} [options.audioStatsNode] where the audio debug chart is drawn, if anywhere
- * @param {{ bank: number, rom: string }[]} [options.bankRoms] ROMs for named banks, from the URL
- * @param {string[]} options.driveTracks each drive's 40/80 switch, a DriveTracks
- * @param {import("./gamepads.js").GamePad} options.gamepad
- * @param {import("./midi-output.js").MidiOutput} options.midiOutput
- * @param {object | null} [options.vdfsStore] the folder VDFS serves, if any
- * @param {{ key: string, run: (shift: boolean) => void }[]} [options.shortcuts] see KeyboardSetup; none by default
+ * @param {object} [options.fittings] what is fitted: `tube`, `music5000`, `teletextAdaptor`, `amxMouse` and
+ *   `videoNula` (booleans, off by default); `econet` (`{ stationId }`), `midi` (`{ address, interrupt, output }`, a
+ *   MidiInterrupt and a MidiOutput) and `vdfs` (the folder VDFS serves), each null when not fitted; `extraRoms` (ROM
+ *   names) and `bankRoms` (`{ bank, rom }` for named banks)
+ * @param {object} [options.input] `target`, where keys and pastes are listened for (the screen, given a tabindex if it
+ *   has none); `monitor`, whose mouse events reach the machine (the screen); `imeResetField` (see KeyboardSetup);
+ *   `keyLayout`, a KeyLayout (physical); `shortcuts`, `{ key, run(shift) }` run on Alt and a `keyCodes` key (none);
+ *   `gamepad`, a GamePad (one of its own); `mouseJoystick` (off); `microphoneChannel`, 0 to 3 (none)
+ * @param {object} [options.display] `mode`, a DisplayMode (rgb); `replaceCanvas`, whether a 2D fallback may draw on a
+ *   copy put in the canvas's place (no)
+ * @param {object} [options.sound] `output`, an AudioOutputs (the speaker); `speakerAmount` (1); `muted`, making no
+ *   audio context (no); `discNoise` (on)
+ * @param {object} [options.drives] `tracks`, each drive's 40/80 switch, a DriveTracks (auto)
+ * @param {{ load: () => object | null, save: (store: object) => void } | null} [options.cmos] where the CMOS is kept;
+ *   in memory by default
+ * @param {object} [options.tuning] debugging and performance settings, not part of the kept API
  * @returns {BuiltMachine}
  */
 export function buildMachine(options) {
@@ -88,7 +167,7 @@ export function buildMachine(options) {
         else reported.push(event);
     };
     try {
-        const parts = assemble({ ...options, report, onDispose: (release) => releases.push(release) });
+        const parts = assemble({ ...resolveOptions(options), report, onDispose: (release) => releases.push(release) });
         queueMicrotask(() => {
             reportTo = parts.operations;
             for (const event of reported.splice(0)) report(event);
@@ -103,19 +182,13 @@ export function buildMachine(options) {
 function assemble({
     canvas,
     model,
-    settings,
-    parsedQuery,
-    cmosStorage,
-    keyboardTarget,
-    imeResetField,
-    monitor,
-    audioStatsNode = null,
-    bankRoms = [],
-    driveTracks,
-    gamepad,
-    midiOutput,
-    vdfsStore = null,
-    shortcuts = [],
+    fittings,
+    input,
+    display: shown,
+    sound,
+    drives: drivesOptions,
+    cmos,
+    tuning,
     report,
     onDispose,
 }) {
@@ -127,23 +200,25 @@ function assemble({
         onDispose(() => window.clearTimeout(timer));
     };
 
-    const cpuMultiplier = parsedQuery.cpuMultiplier ?? 1;
+    const { cpuMultiplier } = tuning;
     if (cpuMultiplier !== 1) console.log(`CPU multiplier set to ${cpuMultiplier}`);
     const cpuSpeed = model.cyclesPerSecond;
-    const { keyLayout } = settings;
+    const { keyLayout } = input;
+    const gamepad = input.gamepad ?? new GamePad(model);
 
     const display = new Display({
         screenCanvas: canvas,
         model,
-        mode: settings.displayMode,
-        tryGl: parsedQuery.glEnabled ?? true,
-        lowLatency: parsedQuery.lowLatency ?? true,
-        fakeVideo: !!parsedQuery.fakeVideo,
-        hasVideoNula: settings.hasVideoNula,
+        mode: shown.mode,
+        replaceCanvas: shown.replaceCanvas,
+        tryGl: tuning.gl,
+        lowLatency: tuning.lowLatency,
+        fakeVideo: tuning.fakeVideo,
+        hasVideoNula: fittings.videoNula,
         onMissingVideoNula: () => onNotice(MissingVideoNulaNotice),
         onNulaOverComposite: () => onNotice(NulaOverCompositeNotice),
         onNotice,
-        frameSkip: parsedQuery.frameSkip ?? 0,
+        frameSkip: tuning.frameSkip,
     });
     onDispose(() => display.dispose());
     const { screenCanvas, video } = display;
@@ -151,17 +226,17 @@ function assemble({
     const audioHandler = new AudioHandler({
         onAudioState: (state, reason) => report(new AudioStateEvent({ state, reason })),
         onNotice,
-        statsNode: audioStatsNode,
-        audioOutput: settings.audioOutput,
-        audioFilterFreq: parsedQuery.audiofilterfreq,
-        audioFilterQ: parsedQuery.audiofilterq,
-        speakerAmount: settings.speakerAmount,
-        audioLatencyMs: parsedQuery.audioLatencyMs,
-        noSeek: !!parsedQuery.noseek,
+        statsNode: tuning.statsNode,
+        audioOutput: sound.output,
+        audioFilterFreq: tuning.audioFilter.freq,
+        audioFilterQ: tuning.audioFilter.q,
+        speakerAmount: sound.speakerAmount,
+        audioLatencyMs: tuning.audioLatencyMs,
+        noSeek: !sound.discNoise,
         cpuSpeed,
         isAtom: model.isAtom,
-        hasMusic5000: settings.hasMusic5000,
-        muted: !!parsedQuery.mute,
+        hasMusic5000: fittings.music5000,
+        muted: sound.muted,
     });
     onDispose(() => audioHandler.dispose());
     later(AudioStatusDelayMs, () => audioHandler.checkStatus());
@@ -171,22 +246,18 @@ function assemble({
     const speechOutput = new SpeechOutput();
     const machine = new Machine({
         model,
-        settings,
-        parsedQuery,
+        fittings,
         keyLayout,
         cpuMultiplier,
-        extraRoms: (parsedQuery.rom ?? []).filter(Boolean),
-        bankRoms,
-        stationId: parsedQuery.stationId ?? DefaultStationId,
+        tubeCpuMultiplier: tuning.tubeCpuMultiplier,
+        videoCyclesBatch: tuning.videoCyclesBatch,
         userPort: accessibilitySwitches.userPort,
         printer,
-        vdfsStore,
         speechOutput,
-        midiOutput,
         video,
         audioHandler,
         gamepad,
-        cmosStorage,
+        cmos,
         onNotice,
     });
     const { processor } = machine;
@@ -198,12 +269,14 @@ function assemble({
         gamepad,
         clocksPerSecond: (cpuMultiplier * cpuSpeed) | 0,
         cpuSpeed,
-        fastTape: !!parsedQuery.fasttape,
-        audioStatsNode,
+        fastTape: tuning.fastTape,
+        audioStatsNode: tuning.statsNode,
         onNotice,
     });
     onDispose(() => loop.dispose());
 
+    const keyTarget = input.target ?? screenCanvas;
+    if (keyTarget === screenCanvas && !screenCanvas.hasAttribute("tabindex")) screenCanvas.tabIndex = 0;
     const onAnyKeyDown = () => {
         audioHandler.tryResume();
         inputs.ensureMicrophoneRunning();
@@ -217,9 +290,9 @@ function assemble({
         processor,
         loop,
         keyLayout,
-        target: keyboardTarget,
-        imeResetField,
-        shortcuts,
+        target: keyTarget,
+        imeResetField: input.imeResetField,
+        shortcuts: input.shortcuts,
         onNotice,
     });
     onDispose(() => keyboardSetup.dispose());
@@ -241,7 +314,7 @@ function assemble({
     const drives = new Drives({
         fdc: processor.fdc,
         hasDiscDrives: model.hasDiscDrives,
-        driveTracks,
+        driveTracks: drivesOptions.tracks,
         onNotice,
     });
     const media = new MediaLoader({
@@ -261,15 +334,15 @@ function assemble({
     const inputs = new AnalogueInputs({
         processor,
         screenCanvas,
-        monitor: monitor ?? screenCanvas,
+        monitor: input.monitor ?? screenCanvas,
         getGamepads: machine.spec.getGamepads,
         audioHandler,
         onNotice,
         onMicrophone: (state, reason) => report(new MicrophoneEvent({ state, reason })),
     });
     onDispose(() => inputs.dispose());
-    if (settings.microphoneChannel !== undefined) later(MicrophoneSetupDelayMs, () => inputs.setupMicrophone());
-    inputs.updateAdcSources(settings.mouseJoystickEnabled, settings.microphoneChannel);
+    if (input.microphoneChannel !== undefined) later(MicrophoneSetupDelayMs, () => inputs.setupMicrophone());
+    inputs.updateAdcSources(input.mouseJoystick, input.microphoneChannel);
 
     const operations = new MachineOperations({
         machine,

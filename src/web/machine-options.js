@@ -1,0 +1,72 @@
+import { localStoragePersistence } from "../cmos.js";
+import { errorText } from "../notice.js";
+import { notify } from "./reporting.js";
+
+/**
+ * The site's `buildMachine` options, less `canvas` and `model`: what `settings` and the URL's `parsedQuery` choose, and
+ * what the page brings: its MIDI output, VDFS folder, the URL's banked ROMs and drive switches, the audio chart's
+ * `statsNode`, the `storage` the CMOS is kept in, and in `page` the rest of `input` (`target`, `monitor`,
+ * `imeResetField`, `gamepad`, `shortcuts`).
+ */
+export function machineOptions({
+    settings,
+    parsedQuery,
+    bankRoms,
+    driveTracks,
+    midiOutput,
+    vdfs,
+    statsNode,
+    storage,
+    page,
+}) {
+    return {
+        fittings: {
+            tube: settings.coProcessor,
+            music5000: settings.hasMusic5000,
+            teletextAdaptor: settings.hasTeletextAdaptor,
+            amxMouse: settings.hasAmxMouse,
+            videoNula: settings.hasVideoNula,
+            econet: settings.hasEconet ? { stationId: parsedQuery.stationId } : null,
+            midi: settings.hasMidiInterface
+                ? { address: settings.midiAddress, interrupt: settings.midiInterrupt, output: midiOutput }
+                : null,
+            vdfs,
+            extraRoms: (parsedQuery.rom ?? []).filter(Boolean),
+            bankRoms,
+        },
+        input: {
+            ...page,
+            keyLayout: settings.keyLayout,
+            mouseJoystick: settings.mouseJoystickEnabled,
+            microphoneChannel: settings.microphoneChannel,
+        },
+        display: { mode: settings.displayMode, replaceCanvas: true },
+        sound: {
+            output: settings.audioOutput,
+            speakerAmount: settings.speakerAmount,
+            muted: !!parsedQuery.mute,
+            discNoise: !parsedQuery.noseek,
+        },
+        drives: { tracks: driveTracks },
+        cmos: localStoragePersistence(storage, (error) =>
+            notify({
+                message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
+                title: "Settings",
+                quietKey: "quietCmosSave",
+            }),
+        ),
+        tuning: {
+            cpuMultiplier: parsedQuery.cpuMultiplier,
+            tubeCpuMultiplier: settings.tubeCpuMultiplier,
+            videoCyclesBatch: parsedQuery.videoCyclesBatch,
+            gl: parsedQuery.glEnabled,
+            lowLatency: parsedQuery.lowLatency,
+            fakeVideo: !!parsedQuery.fakeVideo,
+            frameSkip: parsedQuery.frameSkip,
+            fastTape: !!parsedQuery.fasttape,
+            audioLatencyMs: parsedQuery.audioLatencyMs,
+            audioFilter: { freq: parsedQuery.audiofilterfreq, q: parsedQuery.audiofilterq },
+            statsNode,
+        },
+    };
+}
