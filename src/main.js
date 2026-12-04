@@ -270,10 +270,10 @@ addArchiveSources(media);
 const googleDriveSource = new GoogleDriveSource({ media });
 const machineSwitch = new MachineSwitch({ model, processor, fitted: takenFromHost, urlState, modals });
 const snapshots = new SnapshotUI({
+    operations,
     processor,
     model,
     video,
-    media,
     urlState,
     modals,
     loop,

@@ -1,14 +1,6 @@
-import { reloadSnapshotMedia, snapshotMedia } from "./snapshot-media.js";
 import { downloadBlob } from "./dom-utils.js";
 import { gzipCodec, isGzip } from "../archive.js";
-import {
-    createSnapshot,
-    restoreSnapshot,
-    snapshotToJSON,
-    snapshotFromJSON,
-    isSameModel,
-    hasCoProcessor,
-} from "../snapshot.js";
+import { snapshotToJSON, snapshotFromJSON, hasCoProcessor } from "../snapshot.js";
 import { isBemSnapshot, parseBemSnapshot } from "../bem-snapshot.js";
 import { isUefSnapshot, parseUefSnapshot } from "../uef-snapshot.js";
 import { leaveForNextPage, reloadAsMachine, takeFromLastPage } from "./machine-switch.js";
@@ -38,12 +30,11 @@ async function readSnapshot(arrayBuffer) {
 
 /** Saving and restoring states: the menu item, the file input and the reload across a model change. */
 export class SnapshotUI {
-    constructor({ processor, model, video, media, urlState, modals, loop }) {
+    constructor({ operations, processor, model, video, urlState, modals, loop }) {
+        this.operations = operations;
         this.processor = processor;
         this.model = model;
         this.video = video;
-        this.media = media;
-        this.slots = media.slots;
         this.urlState = urlState;
         this.modals = modals;
         this.loop = loop;
@@ -66,9 +57,7 @@ export class SnapshotUI {
         noteFeature(this.saveItem, "save");
         const resume = this.loop.hold("saving state");
         try {
-            const manifest = snapshotMedia(this.slots);
-            const snapshot = createSnapshot(this.processor, this.model, manifest);
-            const json = snapshotToJSON(snapshot);
+            const json = snapshotToJSON(this.operations.snapshot());
             const blob = new Blob([await gzipCodec.compress(json)]);
             const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
             downloadBlob(blob, `jsbeeb-${this.model.name}-${timestamp}.json.gz`);
@@ -85,12 +74,12 @@ export class SnapshotUI {
         try {
             const arrayBuffer = preReadBuffer || (await file.arrayBuffer());
             const snapshot = await readSnapshot(arrayBuffer);
-            if (!isSameModel(snapshot.model, this.model.name) || hasCoProcessor(snapshot) !== this.processor.hasTube) {
+            if (!this.operations.fits(snapshot)) {
                 leaveForNextPage(PendingStateKey, snapshotToJSON(snapshot));
                 reloadAsMachine(this.urlState, { model: snapshot.model, coProcessor: hasCoProcessor(snapshot) });
                 return true;
             }
-            await this.restore(snapshot);
+            await this.operations.restore(snapshot);
             // Force a repaint so the display updates even while paused
             this.video.paint();
             return true;
@@ -107,21 +96,10 @@ export class SnapshotUI {
         const pendingState = takeFromLastPage(PendingStateKey);
         if (pendingState === null) return;
         try {
-            await this.restore(snapshotFromJSON(pendingState));
+            await this.operations.restore(snapshotFromJSON(pendingState));
             if (!this.processor.debugInstruction.stopped) this.processor.execute(PostRestoreCycles);
         } catch (e) {
             this.modals.showError("restoring saved state", e);
         }
-    }
-
-    async restore(snapshot) {
-        // Order matters: reload disc media first so the base disc is in the
-        // drive before restoreSnapshot applies dirty track overlays on top.
-        await reloadSnapshotMedia({ media: this.media, model: this.model, fdc: this.processor.fdc }, snapshot.media);
-        this.loop.replacingState();
-        restoreSnapshot(this.processor, this.model, snapshot);
-        // The drives' pitch and the recorder's latch came back with the state, behind the slots' backs.
-        this.slots.restored();
-        if (this.processor.debugInstruction.stopped) this.loop.stop(true);
     }
 }
