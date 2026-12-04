@@ -138,6 +138,11 @@ describe("MachineSession running for cycles", () => {
         expect(result.cyclesRun).toBeLessThan(CyclesPerInterlacedFrame);
     });
 
+    it("reports the status register as a byte", () => {
+        const { p } = session.snapshot({ includeRoms: false }).machine;
+        expect(session.registers()).toMatchObject({ p, pHex: `0x${p.toString(16).toUpperCase().padStart(2, "0")}` });
+    });
+
     it("leaves no unspent cycles behind after a breakpoint stop", async () => {
         const id = breakOnNextInterrupt();
         await session.runFor(600000);

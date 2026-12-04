@@ -981,17 +981,19 @@ export class MachineSession {
     /** Read the current 6502 CPU registers */
     registers() {
         const cpu = this._machine.processor;
+        const p = cpu.p.asByte();
         return {
             pc: cpu.pc,
             a: cpu.a,
             x: cpu.x,
             y: cpu.y,
             s: cpu.s, // stack pointer
-            p: cpu.p, // processor status
+            p, // processor status
             pcHex: `0x${hexword(cpu.pc).toUpperCase()}`,
             aHex: `0x${hexbyte(cpu.a).toUpperCase()}`,
             xHex: `0x${hexbyte(cpu.x).toUpperCase()}`,
             yHex: `0x${hexbyte(cpu.y).toUpperCase()}`,
+            pHex: `0x${hexbyte(p).toUpperCase()}`,
         };
     }
 
