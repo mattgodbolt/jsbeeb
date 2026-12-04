@@ -425,7 +425,7 @@ export class TouchKeyboard {
         root.addEventListener(
             "touchstart",
             (evt) => {
-                if (!evt.target.closest("button")) evt.preventDefault();
+                if (evt.cancelable && !evt.target.closest("button")) evt.preventDefault();
             },
             { passive: false },
         );
