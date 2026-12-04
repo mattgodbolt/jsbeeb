@@ -145,15 +145,15 @@ export class MediaLoader extends EventTarget {
     }
 
     /**
-     * A disc or tape file from this computer: a tape goes in the deck, anything else into the named drive.
+     * A disc or tape file from this computer, by name and contents: a tape goes in the deck, anything else into the
+     * named drive.
      *
      * @returns {Promise<{kind: string, name: string, ref: string, driveIndex?: number, words: string}>}
      *   what happened, with words for a toast
      */
-    async openFile(file, driveIndex = 0, entry) {
-        const arrayBuffer = await file.arrayBuffer();
+    async openFile(fileName, bytes, driveIndex = 0, entry) {
         // What a zip holds decides whether it is a tape or a disc, so it is opened first.
-        const { name, data, ignored } = await openIfZip(file.name, new Uint8Array(arrayBuffer));
+        const { name, data, ignored } = await openIfZip(fileName, bytes);
         this.noteIgnoredFiles(name, ignored);
         if (isTapeName(name)) {
             const ref = await this.loadTapeFile(name, data, entry);

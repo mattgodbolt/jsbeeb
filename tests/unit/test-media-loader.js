@@ -10,8 +10,6 @@ import { toHfe } from "../../src/disc-hfe.js";
 import { createZipBlob } from "../../src/archive.js";
 import { ssdImage, teardownDom } from "./helpers.js";
 
-const fileFor = (name, bytes) => new File([bytes], name);
-
 describe("MediaLoader", () => {
     let deps;
     let notices;
@@ -111,7 +109,7 @@ describe("MediaLoader", () => {
     describe("files opened this session", () => {
         it("remembers a disc file, lists it, and can put it in either drive again by reference", async () => {
             const media = make();
-            expect(await media.openFile(fileFor("mine.ssd", ssdImage()), 1)).toEqual({
+            expect(await media.openFile("mine.ssd", ssdImage(), 1)).toEqual({
                 kind: "disc",
                 name: "mine.ssd",
                 ref: expect.stringMatching(/^session:/),
@@ -129,7 +127,7 @@ describe("MediaLoader", () => {
 
         it("does not list a tape file that turned out not to be one", async () => {
             const media = make();
-            await expect(media.openFile(fileFor("junk.uef", new Uint8Array(16)))).rejects.toThrow("not a UEF");
+            await expect(media.openFile("junk.uef", new Uint8Array(16))).rejects.toThrow("not a UEF");
             const { descriptors } = await media.listAll();
             expect(descriptors.filter((d) => d.source === "session")).toEqual([]);
         });
@@ -138,7 +136,7 @@ describe("MediaLoader", () => {
             const uef = new Uint8Array([...new TextEncoder().encode("UEF File!\0"), 6, 0, 0, 1, 1, 0, 0, 0, 1]);
             const zipped = new Uint8Array(await createZipBlob([{ name: "Chuckie.uef", data: uef }]).arrayBuffer());
             const media = make();
-            expect(await media.openFile(fileFor("chuckie_egg.zip", zipped))).toEqual({
+            expect(await media.openFile("chuckie_egg.zip", zipped)).toEqual({
                 kind: "tape",
                 name: "Chuckie.uef",
                 ref: expect.stringMatching(/^session:/),
@@ -156,7 +154,7 @@ describe("MediaLoader", () => {
 
         it("keeps a file in the list after the disc made from it is ejected", async () => {
             const media = make();
-            await media.openFile(fileFor("mine.ssd", ssdImage()));
+            await media.openFile("mine.ssd", ssdImage());
             media.slots.eject(media.slots.drive(0));
             const { descriptors } = await media.listAll();
             expect(descriptors).toContainEqual(expect.objectContaining({ title: "mine.ssd", source: "session" }));
@@ -167,8 +165,8 @@ describe("MediaLoader", () => {
             const second = ssdImage();
             second[0] = 0x41;
             const media = make();
-            await media.openFile(fileFor("game.ssd", first), 0);
-            await media.openFile(fileFor("game.ssd", second), 1);
+            await media.openFile("game.ssd", first, 0);
+            await media.openFile("game.ssd", second, 1);
             const { descriptors } = await media.listAll();
             const listed = descriptors.filter((d) => d.source === "session");
             expect(listed.map((d) => d.title)).toEqual(["game.ssd", "game.ssd"]);
@@ -187,8 +185,8 @@ describe("MediaLoader", () => {
             const media = make();
             const seen = vi.fn();
             media.addEventListener(FilesChangedEvent.type, seen);
-            await media.openFile(fileFor("game.ssd", ssdImage()), 0);
-            await media.openFile(fileFor("game.ssd", ssdImage()), 1);
+            await media.openFile("game.ssd", ssdImage(), 0);
+            await media.openFile("game.ssd", ssdImage(), 1);
             expect(seen).toHaveBeenCalledTimes(1);
             const { descriptors } = await media.listAll();
             const listed = descriptors.filter((d) => d.source === "session");

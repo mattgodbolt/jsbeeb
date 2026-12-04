@@ -388,6 +388,8 @@ describe("MediaWindow", () => {
             bay(1).querySelector(".bay-surface").click();
             bay(1).querySelector(".bay-report").click();
             expect(ssdSave).toHaveBeenCalledWith(1, { confirm: expect.any(Function) });
+            ssdSave.mock.calls[0][1].confirm("Lose a track?", "Save anyway", "Cancel");
+            expect(deps.modals.confirm).toHaveBeenCalledWith("Lose a track?", "Save anyway", "Cancel");
             expect(hfeSave).toHaveBeenCalledWith(1);
             expect(deps.visualiser.openOn).toHaveBeenCalledWith(1);
             expect(deps.visualiser.openReport).toHaveBeenCalledWith(1);
@@ -1178,7 +1180,9 @@ describe("MediaWindow", () => {
             await openWith([]);
             bay(1).querySelector(".bay-slot").click();
             pickFile("mine.ssd");
-            await vi.waitFor(() => expect(deps.media.openFile).toHaveBeenCalledWith(expect.anything(), 1, "file"));
+            await vi.waitFor(() =>
+                expect(deps.media.openFile).toHaveBeenCalledWith("mine.ssd", expect.any(Uint8Array), 1, "file"),
+            );
             expect(panel().hidden).toBe(true);
             byId("media-connect-drive").click();
             await vi.waitFor(() => expect(deps.driveSource.connect).toHaveBeenCalled());
@@ -1365,7 +1369,9 @@ describe("MediaWindow", () => {
             aim("1");
             dragEvent("dragenter");
             dropFile("mine.ssd");
-            await vi.waitFor(() => expect(deps.media.openFile).toHaveBeenCalledWith(expect.anything(), 1, "drop"));
+            await vi.waitFor(() =>
+                expect(deps.media.openFile).toHaveBeenCalledWith("mine.ssd", expect.any(Uint8Array), 1, "drop"),
+            );
             await vi.waitFor(() =>
                 expect(toasts()).toEqual([expect.stringContaining("Loaded mine.ssd into drive 1.")]),
             );
@@ -1441,7 +1447,9 @@ describe("MediaWindow", () => {
             expect(byId("media-open").multiple).toBe(false);
             expect(byId("media-open-label").title).not.toContain("DFS");
             give("game.40t");
-            await vi.waitFor(() => expect(deps.media.openFile).toHaveBeenCalledWith(expect.anything(), 0, entry));
+            await vi.waitFor(() =>
+                expect(deps.media.openFile).toHaveBeenCalledWith("game.40t", expect.any(Uint8Array), 0, entry),
+            );
             expect(deps.media.loadDiscFile).not.toHaveBeenCalled();
         });
 
