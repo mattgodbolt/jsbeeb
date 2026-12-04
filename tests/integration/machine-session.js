@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { MachineSession, MaxLoggedHits } from "../../src/machine-session.js";
 import { BBC, keyCodes } from "../../src/keymap.js";
 import { ATOM } from "../../src/keymap-atom.js";
@@ -944,13 +945,19 @@ describe("MachineSession save files", () => {
 
     it.each([
         ["by its reference", () => session.loadDiscImage("Welcome.ssd"), { disc1: "Welcome.ssd" }],
-        ["from a file, carrying it", () => session.loadDisc(WelcomePath), { disc1Name: WelcomePath }],
+        ["from a path, carrying it", () => session.loadDisc(WelcomePath), { disc1Name: "Welcome.ssd" }],
+        [
+            "from a file: URL, carrying it",
+            () => session.loadDiscImage(pathToFileURL(WelcomePath).href),
+            { disc1Name: "Welcome.ssd" },
+        ],
     ])("brings back the machine and what it wrote to a disc loaded %s", async (_, load, names) => {
         await load();
         await enter("*SAVE MARK 1900 1910");
         await enter("A%=4321");
         const saved = snapshotFromJSON(snapshotToJSON(session.saveSnapshot()));
         expect(saved.media).toMatchObject({ ...names, disc1Layout: DiscLayout.contiguous });
+        expect(saved.media.disc1).toBe(names.disc1);
         expect(Object.keys(saved.state.fdc.drives[0].disc.dirtyTracks)).not.toHaveLength(0);
 
         await session.loadDiscImage("elite.ssd");
@@ -976,6 +983,19 @@ describe("MachineSession save files", () => {
         expect(master.saveSnapshot().media).toBeUndefined();
         master.destroy();
     });
+
+    it.each(["local:Welcome.ssd", "gd:abc123/Welcome.ssd", "session:1/Welcome.ssd"])(
+        "takes a page-only %s from the matching disc in the drive, and asks for it when the drive has another",
+        async (ref) => {
+            session.loadDisc(WelcomePath);
+            const saved = session.saveSnapshot();
+            saved.media = { ...saved.media, disc1: ref, disc1ImageData: undefined };
+
+            await session.loadSnapshot(saved);
+            await session.loadDiscImage("elite.ssd");
+            await expect(session.loadSnapshot(saved)).rejects.toThrow("does not hold a matching disc");
+        },
+    );
 });
 
 describe("MachineSession disc images", () => {

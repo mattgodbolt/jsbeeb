@@ -75,7 +75,7 @@ writeFileSync("/tmp/screen.png", png);
   text captured but not yet drained. For going back within one run.
 - `session.saveSnapshot()` gives the web page's save file (`docs/snapshot-format.md`) as an object;
   `snapshotToJSON` from `src/snapshot.js` makes the file's text, which the page loads (gzipped or not). A disc loaded
-  by reference (`loadDiscImage`, `bootDisc`) is named by it; one from a path (`loadDisc`) is carried whole.
+  by reference (`loadDiscImage`, `bootDisc`) is named by it; one from a path (`loadDisc`) or a `file:` URL is carried whole.
 - `await session.loadSnapshot(snapshotFromJSON(text))` loads one, from Node or the page: it reloads the discs the file
   names, then restores. It throws for another model or co-processor fitting, drops undrained text and restarts the
   history, as `restore()` does.

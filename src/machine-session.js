@@ -6,12 +6,13 @@
  */
 
 import { readFileSync } from "fs";
+import { basename } from "path";
 import { TestMachine } from "./test-machine.js";
 import { VduTextCapture } from "./vdu-capture.js";
 import { InstrumentedSoundChip, FakeSoundChip } from "./soundchip.js";
 import * as fdc from "./fdc.js";
 import { loadTapeFromData } from "./tapes.js";
-import { MediaResolver } from "./media-resolver.js";
+import { MediaResolver, routeOf, splitImage } from "./media-resolver.js";
 import { StairwayToHell } from "./sth.js";
 import { BitshiftersArchive } from "./bitshifters.js";
 import { BbcDiscArchive } from "./bbcdiscs.js";
@@ -51,6 +52,8 @@ const StillTyping = "Text from type() is still being typed, which a replay canno
 const BackstopSecondsPerFrame = 0.1;
 
 const BootDrive = 0;
+// The browser's own storage, Google Drive and the page's session files, none of which a MediaResolver can reach.
+const PageOnlyRoutes = new Set(["browser", "drive", "session"]);
 // Drive 0 starts 2 frames after a soft autoboot on the DFS models, and 15 (B) to 36 (Master) after a power-on one;
 // four times the slowest leaves room for slower boot ROMs.
 export const AutobootMaxFrames = 150;
@@ -398,8 +401,8 @@ export class MachineSession {
     /**
      * The machine's state in the web page's save file format (docs/snapshot-format.md), as the object createSnapshot
      * gives; snapshotToJSON makes the file's text of it. A disc loaded by reference (loadDiscImage, bootDisc) is
-     * named by that reference, and one read from a path (loadDisc, `discImage`) is carried whole, as the page carries
-     * a disc from the user's own computer. Captured text and pending output are the session's, not the file's.
+     * named by that reference, and one read from a path (loadDisc, `discImage`) or a `file:` URL is carried whole, as
+     * the page carries a disc from the user's own computer. Captured text and pending output are the session's, not the file's.
      * @returns {object}
      */
     saveSnapshot() {
@@ -415,16 +418,19 @@ export class MachineSession {
     /**
      * Put back a state in the save file format, from saveSnapshot() or the web page (snapshotFromJSON reads the
      * file's text), as the page does: the discs it names are loaded through mediaResolver() first, and the state's
-     * written tracks go back over them. Throws, changing nothing, for a snapshot from another model or co-processor
-     * fitting, and throws for a disc that cannot be loaded or has changed since. The history restarts and
-     * breakpoints are left alone, as restore() does; pending output is dropped and text capture starts afresh.
+     * written tracks go back over them. A reference only the page can follow (`local:`, `gd:`, `session:`) is
+     * satisfied by a matching disc already in the drive. Throws, changing nothing, for a snapshot from another model
+     * or co-processor fitting; throws for a disc that cannot be put back as saved, leaving any drive reloaded before it
+     * changed. The history restarts and breakpoints are left alone, as restore() does. Pending output is dropped and
+     * text capture starts afresh, as if in MODE 7 at the top left, until the program next changes mode.
      * @param {object} snapshot
      */
     async loadSnapshot(snapshot) {
         const { processor, model } = this._machine;
         assertSnapshotFits(processor, model, snapshot);
         await reloadSnapshotDiscs(model, snapshot.media, {
-            load: async (ref, layout) => (await this._resolveDisc(ref, layout)).disc,
+            load: async (ref, layout) =>
+                PageOnlyRoutes.has(routeOf(ref)) ? null : (await this._resolveDisc(ref, layout)).disc,
             current: (driveIndex) => processor.fdc.drives[driveIndex].disc,
             insert: (driveIndex, disc, ref) => this._putDisc(driveIndex, disc, ref),
         });
@@ -842,7 +848,7 @@ export class MachineSession {
      */
     loadDisc(imagePath) {
         const data = new Uint8Array(readFileSync(imagePath));
-        const disc = fdc.discFor(imagePath, data);
+        const disc = fdc.discFor(basename(imagePath), data);
         disc.setOriginalImage(data);
         this._putDisc(0, disc, undefined);
     }
@@ -874,7 +880,11 @@ export class MachineSession {
 
     async _resolveDisc(ref, layout) {
         const { name, data, ignored } = await this.mediaResolver().resolve("disc", ref);
-        return { disc: fdc.discFor(name, data, undefined, layout), name, ignored };
+        const disc = fdc.discFor(name, data, undefined, layout);
+        // A file on this computer means nothing to the page, so a save file carries its bytes, copied out of the
+        // Buffer the resolver gives, whose own toJSON would win over snapshotToJSON's encoding.
+        if (splitImage(ref).schema === "file") disc.setOriginalImage(new Uint8Array(data));
+        return { disc, name, ignored };
     }
 
     _putDisc(drive, disc, ref) {
