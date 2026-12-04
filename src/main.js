@@ -280,7 +280,7 @@ const snapshots = new SnapshotUI({
     loop,
 });
 
-const frontPanel = new FrontPanel({ processor, model, printer, loop });
+const frontPanel = new FrontPanel({ model, printer, loop, operations });
 
 // ------------------------------------------------------------------------
 // Rewind, the visualiser and the layout.
@@ -344,6 +344,7 @@ if (!parsedQuery.embed && !model.isAtom) {
         keyboard,
         layout,
         loop,
+        operations,
         forced: !!parsedQuery.touchkeys,
         openMedia: () => mediaWindow.openFor(0),
         onAnyKeyDown,

@@ -304,7 +304,7 @@ function assemble({
     if (settings.microphoneChannel !== undefined) later(MicrophoneSetupDelayMs, () => inputs.setupMicrophone());
     inputs.updateAdcSources(settings.mouseJoystickEnabled, settings.microphoneChannel);
 
-    const operations = new MachineOperations({ processor });
+    const operations = new MachineOperations({ processor, model, loop });
 
     return {
         display,
