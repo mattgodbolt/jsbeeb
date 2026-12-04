@@ -87,9 +87,9 @@ await beeb.keyboard.type("RUN\r");
   - [x] One function builds the running machine, with `dispose()` (#1948)
 - [x] Audit of the API boundary between the machine's web layer, the site and embedders (#1956, findings in its
       comments)
-- [ ] Fittings bring their ROMs in core, so a fitting brings the same ROM in Node and the browser
-- [ ] Machine operations move from site modules into the web layer: snapshot and restore, reset, the boot sequence,
-      lights, and the focus wiring the audio latency depends on
+- [x] Fittings bring their ROMs in core, so a fitting brings the same ROM in Node and the browser (#1978)
+- [x] Machine operations move from site modules into the web layer: snapshot and restore, reset, the boot sequence,
+      lights, and the focus wiring the audio latency depends on (the stack from #1979)
 - [ ] `buildMachine` pared down to what an embedder must decide (`canvas`, `model`), with grouped options and defaults
       for the rest; site-only options move to the site, and callbacks become events
 - [ ] A `jsbeeb/web` entry with no Node imports

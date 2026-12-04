@@ -40,7 +40,8 @@ const ReportingCallbacks = [
  * @property {AnalogueInputs} inputs
  * @property {Printer} printer
  * @property {SpeechOutput} speechOutput
- * @property {MachineOperations} operations
+ * @property {MachineOperations} operations what is done to the machine as a whole: starting and booting it, resets,
+ *   saving and restoring its state, and its lights
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
  *   machine's own does, to wake the sound and the microphone
  * @property {() => void} dispose stops the machine for good and lets go of what its parts hold on the page (see
