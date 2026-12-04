@@ -1,7 +1,7 @@
 import { isMac } from "./keyboard.js";
 
 /**
- * Every shortcut jsbeeb answers. The handlers in keyboard-setup.js and the page's own help are made from this, and
+ * Every shortcut jsbeeb answers. The machine's handlers and the page's own help are made from this, and
  * the README is checked against it, so a shortcut cannot be added without appearing in all three.
  *
  * All of them are on Alt, because Ctrl belongs to the emulated machine: Ctrl-B is VDU 2 on a
@@ -30,6 +30,17 @@ export const Shortcuts = [
     { combo: "Alt-C", key: "C", run: "openMediaTape", description: "Media window, aimed at the cassette" },
     { combo: "Alt-1 to Alt-8", description: "Hold accessibility switch 1 to 8 down (user port PB0 to PB7)" },
 ];
+
+/**
+ * The machine's shortcuts for every row with a `key`, each running what `runners` holds under the row's `run`, given
+ * whether Shift is held; a row nothing runs is an error.
+ */
+export function shortcutsRunning(runners) {
+    return Shortcuts.filter(({ key }) => key).map(({ combo, key, run }) => {
+        if (!runners[run]) throw new Error(`Nothing runs ${combo}`);
+        return { key, run: (shift) => runners[run](shift) };
+    });
+}
 
 /** A shortcut, or text naming some, as the keyboard prints it: ⌥ and ⇧ on a Mac. */
 export function shortcutLabel(text, mac = isMac) {
