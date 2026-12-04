@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createZipBlob } from "../../src/archive.js";
 import { describeRef } from "../../src/web/media-catalogue.js";
+import { ScreenClickEvent } from "../../src/web/analogue-inputs.js";
 import { built, runningMachine, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { RepoRoot } from "../helpers/repo-files.js";
@@ -137,6 +138,26 @@ describe("buildMachine", () => {
             first.display.present();
             expect(drawn).not.toHaveBeenCalled();
             second.dispose();
+        });
+
+        it("a screen click is the machine's unless a listener takes it", async () => {
+            stubWebAudio();
+            const parts = await runningMachine({ hasAmxMouse: true });
+            const pressed = () => parts.processor.amxMouse.buttons;
+            const click = () => {
+                parts.screenCanvas.dispatchEvent(new MouseEvent("mousedown", { button: 0, buttons: 1, bubbles: true }));
+                const seen = pressed();
+                parts.screenCanvas.dispatchEvent(new MouseEvent("mouseup", { button: 0, buttons: 0, bubbles: true }));
+                return seen;
+            };
+            const taking = (click) => click.preventDefault();
+
+            const machines = click();
+            parts.inputs.addEventListener(ScreenClickEvent.type, taking);
+            const listeners = click();
+
+            expect([machines, listeners]).toEqual([1, 0]);
+            parts.dispose();
         });
 
         it("lets go of the keys and takes the unfocused audio lead when the window blurs, and back on focus", async () => {

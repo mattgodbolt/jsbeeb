@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Debugger, ToolbarKeys } from "../../src/web/debug.js";
 import { DisassemblyKeys } from "../../src/web/disassembly-view.js";
 import { Gap } from "../../src/web/panel-layout.js";
-import { RunMode, RunningEvent } from "../../src/web/emulation-loop.js";
+import { ReplacingStateEvent, RunMode, RunModeEvent, RunningEvent } from "../../src/web/emulation-loop.js";
 import { fake6502 } from "../../src/fake6502.js";
 import { findModel, TEST_65C12 } from "../../src/models.js";
 import { FakeVideo } from "../../src/video.js";
@@ -52,9 +52,8 @@ const WatchRowSelector = "#watch-panel .watch-list tr:not(.watch-formats):not(.w
 
 /** Runs and stops as the emulation loop does, a tick at a time; it starts in the debugger. */
 class StandInLoop extends EventTarget {
-    constructor(dbgr, cpu) {
+    constructor(cpu) {
         super();
-        this.dbgr = dbgr;
         this.cpu = cpu;
         this.mode = RunMode.debugging;
         this.running = false;
@@ -66,20 +65,17 @@ class StandInLoop extends EventTarget {
     }
     go() {
         this.mode = RunMode.running;
-        this.dbgr.hide();
+        this.dispatchEvent(new RunModeEvent(this.mode));
         this.running = true;
     }
     stop(debug) {
         this.mode = debug ? RunMode.debugging : RunMode.paused;
         this.running = false;
-        if (debug) this.dbgr.debug(this.cpu.pc);
-        else this.dbgr.hide();
+        this.dispatchEvent(new RunModeEvent(this.mode));
     }
     tick(cycles) {
         if (this.cpu.execute(cycles)) return;
-        this.mode = RunMode.debugging;
-        this.running = false;
-        this.dbgr.debug(this.cpu.pc);
+        this.stop(true);
     }
 }
 
@@ -109,7 +105,7 @@ describe("Debugger", () => {
             breakpointStorage: null,
         });
         made.setCpu(cpu);
-        stoppedLoop = new StandInLoop(made, cpu);
+        stoppedLoop = new StandInLoop(cpu);
         made.attachLoop(stoppedLoop);
         return made;
     };
@@ -446,7 +442,7 @@ describe("Debugger", () => {
             expect(stopwatch()).toBe("0");
             keyPress("n");
             expect(stopwatch()).toBe("2");
-            dbgr.replacingState();
+            stoppedLoop.dispatchEvent(new ReplacingStateEvent());
             dbgr.debug(cpu.pc);
             expect(stopwatch()).toBe("");
             reset();
@@ -1880,7 +1876,7 @@ describe("Debugger", () => {
             });
 
             it.each([
-                ["its state is replaced", () => dbgr.replacingState()],
+                ["its state is replaced", () => stoppedLoop.dispatchEvent(new ReplacingStateEvent())],
                 [
                     "it goes back, as rewind takes it",
                     () => {

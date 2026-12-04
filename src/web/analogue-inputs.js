@@ -7,11 +7,29 @@ import { calculateMouseCoordinates } from "../mouse-coordinates.js";
 const AdcChannelCount = 4;
 
 /**
+ * A left click (`mousedown`) or right click (`contextmenu`) on the screen, at `x` and `y` 0 to 1 across and down it,
+ * offered before the machine or the browser has it; a listener that calls `preventDefault()` takes it.
+ */
+export class ScreenClickEvent extends Event {
+    static type = "screen-click";
+
+    constructor({ x, y, mouseEvent }) {
+        super(ScreenClickEvent.type, { cancelable: true });
+        /** @type {number} */
+        this.x = x;
+        /** @type {number} */
+        this.y = y;
+        /** @type {MouseEvent} */
+        this.mouseEvent = mouseEvent;
+    }
+}
+
+/**
  * What feeds the analogue port, the touchscreen and the AMX mouse: the gamepad,
  * the mouse acting as a joystick, and the microphone, with the mouse on the
  * monitor routed to whichever of them wants it.
  */
-export class AnalogueInputs {
+export class AnalogueInputs extends EventTarget {
     /**
      * @param {object} options
      * @param {object} options.processor - the machine whose ADC and touchscreen the inputs feed
@@ -20,10 +38,6 @@ export class AnalogueInputs {
      * @param {() => Gamepad[]} options.getGamepads
      * @param {import("./settings.js").Settings} options.settings
      * @param {object} options.audioHandler - woken by any mouse event on the monitor
-     * @param {(x: number, y: number) => boolean} options.takeScreenClick - offered each left click on the screen,
-     *     at 0 to 1 across and down it, before the machine; true when it took the click
-     * @param {(event: MouseEvent, x: number, y: number) => boolean} options.takeScreenMenu - offered each right click
-     *     on the screen, as `takeScreenClick` is, before the browser's own menu; true when it took the click
      * @param {(notice: { message: string, title: string }) => void} options.onNotice
      * @param {(status: string) => void} options.onMicrophoneStatus - told how asking for the microphone went
      */
@@ -34,11 +48,10 @@ export class AnalogueInputs {
         getGamepads,
         settings,
         audioHandler,
-        takeScreenClick,
-        takeScreenMenu,
         onNotice,
         onMicrophoneStatus,
     }) {
+        super();
         this.processor = processor;
         this.settings = settings;
         this.onNotice = onNotice;
@@ -59,6 +72,7 @@ export class AnalogueInputs {
         const amxMouseInput = (this.amxMouseInput =
             processor.amxMouse && new AmxMouseInput({ mouse: processor.amxMouse, target: monitor, screenCanvas }));
         const screenPoint = (evt) => calculateMouseCoordinates(evt, screenCanvas.getBoundingClientRect());
+        const taken = (mouseEvent, { x, y }) => !this.dispatchEvent(new ScreenClickEvent({ x, y, mouseEvent }));
         const onCubMouseEvent = (evt) => {
             audioHandler.tryResume();
             if (document.activeElement !== document.body) document.activeElement.blur();
@@ -66,7 +80,7 @@ export class AnalogueInputs {
             // Preventing a mousedown's default also stops the browser moving focus into a cross-site frame.
             if (evt.type === "mousedown") window.focus();
             evt.preventDefault();
-            if (evt.type === "mousedown" && evt.button === 0 && takeScreenClick(x, y)) return;
+            if (evt.type === "mousedown" && evt.button === 0 && taken(evt, { x, y })) return;
             amxMouseInput?.onMouseEvent(evt);
 
             // Handle touchscreen
@@ -91,8 +105,7 @@ export class AnalogueInputs {
         monitor.addEventListener(
             "contextmenu",
             (evt) => {
-                const { x, y } = screenPoint(evt);
-                if (takeScreenMenu(evt, x, y)) evt.preventDefault();
+                if (taken(evt, screenPoint(evt))) evt.preventDefault();
             },
             { signal },
         );

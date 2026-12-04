@@ -5,7 +5,7 @@ import { isHttps, SymbolSetsLoadedEvent } from "../symbol-sets.js";
 import { noteFeature } from "./analytics.js";
 import { dismissToast, toast } from "./toast.js";
 import { WatchPanel } from "./watch-panel.js";
-import { RunMode, RunningEvent } from "./emulation-loop.js";
+import { ReplacingStateEvent, RunMode, RunModeEvent, RunningEvent } from "./emulation-loop.js";
 import { ArrangementChangeEvent, DebugGroup, FloatingPanel, MenuGroup, PanelOpenEvent } from "./floating-panel.js";
 import { EndEdge, Gap, StartEdge } from "./panel-layout.js";
 import { keyLine } from "./panel-keys.js";
@@ -1243,9 +1243,14 @@ export class Debugger {
         if (this._debugPanels().some((floating) => floating.panel.contains(focused))) focused.blur();
     }
 
-    /** The loop that runs the machine for the steps that need running. */
+    /** The loop that runs the machine for the steps that need running, whose modes show and hide the debugger. */
     attachLoop(loop) {
         this._loop = loop;
+        loop.addEventListener(ReplacingStateEvent.type, () => this.replacingState());
+        loop.addEventListener(RunModeEvent.type, ({ mode }) => {
+            if (mode === RunMode.debugging) this.debug(this.cpu.pc);
+            else this.hide();
+        });
         loop.addEventListener(RunningEvent.type, () => this._showRunning());
         this._showRunning();
     }
