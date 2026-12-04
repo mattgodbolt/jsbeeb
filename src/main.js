@@ -384,7 +384,7 @@ config.addEventListener(RestartRequiredEvent.type, async () => {
     if (restart) window.location.reload();
 });
 
-const page = new PageActions({ loop, processor, keyboard, audioHandler, rewindUI, modals, parsedQuery, version });
+const page = new PageActions({ loop, processor, rewindUI, modals, parsedQuery, version });
 
 // ------------------------------------------------------------------------
 // Start it up.

@@ -249,6 +249,19 @@ function assemble({
     onDispose(() => keyboardSetup.dispose());
     const { keyboard } = keyboardSetup;
 
+    const windowListeners = new AbortController();
+    onDispose(() => windowListeners.abort());
+    const { signal } = windowListeners;
+    window.addEventListener(
+        "blur",
+        () => {
+            keyboard.clearKeys();
+            loop.setEmulationLead(audioHandler.setWindowFocused(false));
+        },
+        { signal },
+    );
+    window.addEventListener("focus", () => loop.setEmulationLead(audioHandler.setWindowFocused(true)), { signal });
+
     const drives = new Drives({
         fdc: processor.fdc,
         hasDiscDrives: model.hasDiscDrives,
