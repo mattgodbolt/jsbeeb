@@ -179,7 +179,7 @@ export class AnalogueInputs extends EventTarget {
         // Try to initialise the microphone
         const { disposeCount } = this.microphoneInput;
         const success = await this.microphoneInput.initialise();
-        // Turned off while waiting; any later setup owns the status and the setting.
+        // Turned off while waiting; any later setup owns what is reported.
         if (this.microphoneInput.disposeCount !== disposeCount) return;
         if (success) {
             // Note: Channel assignment is handled by updateAdcSources()
