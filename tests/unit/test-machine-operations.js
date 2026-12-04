@@ -3,14 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MachineOperations, ResetEvent } from "../../src/web/machine-operations.js";
 import { Boot } from "../../src/web/autoboot.js";
-import { TickEvent } from "../../src/web/emulation-loop.js";
+import { ReplacingStateEvent, TickEvent } from "../../src/web/emulation-loop.js";
+import { SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
+import { discFor } from "../../src/fdc.js";
 import { Light, LightsEvent } from "../../src/web/lights.js";
 import { ReplayHistory } from "../../src/replay.js";
 import { BBC } from "../../src/keymap.js";
 import { built, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { stubWebAudio } from "../helpers/stub-audio-context.js";
-import { teardownDom } from "./helpers.js";
+import { ssdImage, teardownDom } from "./helpers.js";
 
 const SysViaPortB = 0xfe40;
 const SysViaDdrB = 0xfe42;
@@ -73,6 +75,80 @@ describe("MachineOperations", () => {
 
             it("refuses a boot that is not one", () => {
                 expect(() => parts.operations.boot("shift-break")).toThrow("Unknown boot: shift-break");
+            });
+        });
+
+        describe("snapshot and restore", () => {
+            const withDisc = () => {
+                const image = ssdImage();
+                const disc = discFor("mine.ssd", image);
+                disc.setOriginalImage(image);
+                const { slots } = parts.media;
+                slots.put(slots.drive(0), disc, undefined, { recent: false });
+                return disc;
+            };
+            const stopAtNextInstruction = () => {
+                const { processor } = parts;
+                const stop = processor.debugInstruction.add(() => true);
+                processor.execute(1);
+                stop.remove();
+            };
+            const watched = () => {
+                const { loop, processor, media } = parts;
+                const seen = [];
+                for (const Type of [SlotInstalledEvent, SlotChangedEvent])
+                    media.slots.addEventListener(Type.type, ({ slot }) => seen.push(`${Type.type} ${slot.name}`));
+                loop.addEventListener(ReplacingStateEvent.type, () => seen.push("replacing"));
+                const { restoreState } = processor;
+                vi.spyOn(processor, "restoreState").mockImplementation((state) => {
+                    seen.push(`state, held ${!loop.isRunning()}`);
+                    restoreState.call(processor, state);
+                });
+                vi.spyOn(loop, "stop").mockImplementation((debug) => seen.push(`stop ${debug}`));
+                return seen;
+            };
+
+            it.each([
+                [false, []],
+                [true, ["stop true"]],
+            ])(
+                "puts the discs back, then the state, then tells the slots; stopped in the debugger %s",
+                async (stopped, stops) => {
+                    parts.loop.go();
+                    withDisc();
+                    if (stopped) stopAtNextInstruction();
+                    const snapshot = parts.operations.snapshot();
+                    parts.media.slots.eject(parts.media.slots.drive(0));
+                    const seen = watched();
+
+                    await parts.operations.restore(snapshot);
+
+                    const slotNames = parts.media.slots.all.map(({ name }) => `changed ${name}`);
+                    expect(seen).toEqual([
+                        "installed drive 0",
+                        "changed drive 0",
+                        "replacing",
+                        "state, held true",
+                        ...slotNames,
+                        ...stops,
+                    ]);
+                    expect(parts.processor.fdc.drives[0].disc.name).toBe("mine.ssd");
+                },
+            );
+
+            it("leaves the machine's state and history alone, and running, when a disc cannot be put back", async () => {
+                parts.loop.go();
+                const disc = withDisc();
+                const snapshot = parts.operations.snapshot();
+                snapshot.media.disc1Crc32 = disc.originalImageCrc32 + 1;
+                const seen = watched();
+
+                await expect(parts.operations.restore(snapshot)).rejects.toThrow(
+                    "has changed since this state was saved",
+                );
+
+                expect(seen).toEqual([]);
+                expect(parts.loop.isRunning()).toBe(true);
             });
         });
 

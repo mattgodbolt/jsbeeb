@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SnapshotUI, isSnapshotFile } from "../../src/web/snapshot-ui.js";
+import { MachineOperations } from "../../src/web/machine-operations.js";
 import { Modals } from "../../src/web/modals.js";
 import { gzipCodec } from "../../src/archive.js";
 import { domFromIndexHtml, fakeUrlState, sentEvents, stubNavigation, teardownDom } from "./helpers.js";
@@ -38,13 +39,17 @@ describe("SnapshotUI", () => {
             },
             urlState: { params: {}, urlWith: vi.fn() },
             modals: { showError: vi.fn() },
-            loop: { hold: vi.fn(() => resume), stop: vi.fn(), replacingState: vi.fn() },
+            loop: Object.assign(new EventTarget(), {
+                hold: vi.fn(() => resume),
+                stop: vi.fn(),
+                replacingState: vi.fn(),
+            }),
         };
     });
 
     afterEach(teardownDom);
 
-    const make = () => new SnapshotUI(deps);
+    const make = () => new SnapshotUI({ ...deps, operations: new MachineOperations(deps) });
     const unreadable = new Uint8Array([0x00, 0x01, 0x02]).buffer;
     const snapshotJson = (snapshot) =>
         JSON.stringify({
@@ -111,17 +116,7 @@ describe("SnapshotUI", () => {
             expect(deps.modals.showError).not.toHaveBeenCalled();
             expect(sessionStorage.getItem("jsbeeb-pending-state")).toBeNull();
             expect(deps.loop.stop).not.toHaveBeenCalled();
-            expect(resume).toHaveBeenCalledTimes(1);
-        });
-
-        it("stops in the debugger at a state saved where a breakpoint stopped it", async () => {
-            deps.processor.restoreState = () => {
-                deps.processor.debugInstruction.stopped = true;
-            };
-            await make().loadStateFromFile(null, snapshotBuffer());
-            expect(deps.loop.stop).toHaveBeenCalledWith(true);
-            expect(deps.video.paint).toHaveBeenCalledTimes(1);
-            expect(resume).toHaveBeenCalledTimes(1);
+            expect(resume).toHaveBeenCalledTimes(deps.loop.hold.mock.calls.length);
         });
     });
 
@@ -141,7 +136,7 @@ describe("SnapshotUI", () => {
         ])("keeps the emulator paused while the %s error shows, resuming on close", async (_, doing, fail) => {
             domFromIndexHtml("error-dialog", "are-you-sure");
             vi.useFakeTimers();
-            const loop = {
+            const loop = Object.assign(new EventTarget(), {
                 holds: 0,
                 replacingState() {},
                 isRunning() {
@@ -155,7 +150,7 @@ describe("SnapshotUI", () => {
                         held = false;
                     };
                 },
-            };
+            });
             const modals = new Modals({ loop });
             Object.assign(deps, { loop, modals });
             await fail(make());

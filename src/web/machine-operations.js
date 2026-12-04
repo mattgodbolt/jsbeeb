@@ -1,8 +1,10 @@
 import { resetFromHost } from "../replay.js";
+import { createSnapshot, hasCoProcessor, isSameModel, restoreSnapshot } from "../snapshot.js";
 import { LoadSD } from "../mmc.js";
 import { loadData } from "../loader.js";
 import { Boot } from "./autoboot.js";
 import { describeRef } from "./media-catalogue.js";
+import { reloadSnapshotMedia, snapshotMedia } from "./snapshot-media.js";
 import { TickEvent } from "./emulation-loop.js";
 import { fittedLights, litLights, LightsEvent } from "./lights.js";
 
@@ -29,6 +31,7 @@ export class MachineOperations extends EventTarget {
         this.processor = processor;
         this.model = model;
         this.media = media;
+        this.loop = loop;
         this.autoBoot = autoBoot;
         this.audioHandler = audioHandler;
         this.onLoadFailure = onLoadFailure;
@@ -137,6 +140,43 @@ export class MachineOperations extends EventTarget {
             default:
                 throw new Error(`Unknown boot: ${boot}`);
         }
+    }
+
+    /** The machine's state now, with what puts its discs back, as `createSnapshot` gives it. */
+    snapshot() {
+        return createSnapshot(this.processor, this.model, snapshotMedia(this.media.slots));
+    }
+
+    /** Whether `snapshot` was taken of a machine like this one; one that is not needs the page built for it. */
+    fits(snapshot) {
+        return isSameModel(snapshot.model, this.model.name) && hasCoProcessor(snapshot) === this.processor.hasTube;
+    }
+
+    /**
+     * Puts the machine back as `snapshot` had it, the discs it names first, so that its own changes to them go over
+     * the discs they were made to. A disc that cannot be put back throws before the machine's state is touched.
+     */
+    async restore(snapshot) {
+        const resume = this.loop.hold("restoring state");
+        try {
+            const { media, model, processor } = this;
+            await reloadSnapshotMedia({ media, model, fdc: processor.fdc }, snapshot.media);
+            await this.replaceState(() => restoreSnapshot(processor, model, snapshot));
+        } finally {
+            resume();
+        }
+    }
+
+    /**
+     * Replaces the machine's state by `apply()`, telling everything that kept what came before (the debugger's run
+     * to a stop, the rewind history, the slots' view of the drives' pitch and the recorder's latch) and stopping in the debugger if the new state
+     * was saved stopped there.
+     */
+    async replaceState(apply) {
+        this.loop.replacingState();
+        await apply();
+        this.media.slots.restored();
+        if (this.processor.debugInstruction.stopped) this.loop.stop(true);
     }
 
     /** BREAK, or power off and on again when `hard`. */

@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MediaLoader } from "../../src/web/media-loader.js";
 import { SnapshotUI } from "../../src/web/snapshot-ui.js";
-import { snapshotMedia } from "../../src/web/snapshot-media.js";
-import { createSnapshot, snapshotToJSON } from "../../src/snapshot.js";
+import { MachineOperations } from "../../src/web/machine-operations.js";
+import { snapshotToJSON } from "../../src/snapshot.js";
 import { MediaWindow } from "../../src/web/media-window.js";
 import { SlotChangedEvent } from "../../src/web/media-slots.js";
 import { PanelArrangement } from "../../src/web/floating-panel.js";
@@ -185,21 +185,16 @@ describe("the media window against a real machine", () => {
     it("restores a saved state's disc, URL and pitch, and leaves everything alone when it cannot", async () => {
         const { machine, urlState, drives, media, window } = await setUp();
         const modals = { showError: vi.fn() };
-        const ui = new SnapshotUI({
-            processor: machine.processor,
-            model: machine.model,
-            video: { paint: vi.fn() },
-            media,
-            urlState,
-            modals,
-            loop: { hold: () => () => {}, replacingState: () => {} },
-        });
+        const { processor, model } = machine;
+        const loop = Object.assign(new EventTarget(), { hold: () => () => {}, replacingState: () => {} });
+        const operations = new MachineOperations({ processor, model, loop, media });
+        const ui = new SnapshotUI({ operations, processor, model, video: { paint: vi.fn() }, urlState, modals, loop });
         window.open();
         await search("elite");
         document.querySelector("#media-list .media-row-main").click();
         await vi.waitFor(() => expect(machine.processor.fdc.drives[0].disc?.name).toBe("elite.ssd"));
         await machine.runUntilInput();
-        const snapshot = createSnapshot(machine.processor, machine.model, snapshotMedia(media.slots));
+        const snapshot = operations.snapshot();
 
         media.slots.eject(media.slots.drive(0));
         window.open();
@@ -209,7 +204,7 @@ describe("the media window against a real machine", () => {
         drives.setTracksPerStep(0, 2);
         expect(urlState.params.drive0Tracks).toBe("40");
 
-        await ui.restore(snapshot);
+        await operations.restore(snapshot);
         expect(machine.processor.fdc.drives[0].disc.name).toBe("elite.ssd");
         expect(urlState.params.disc1).toBe("elite.ssd");
         const bay = document.querySelector('.bay[data-drive="0"]');
