@@ -620,8 +620,10 @@ For timing correctness, we have:
 
 Tests are run via npm scripts: `npm test` runs the whole suite. The vitest suites are `npm run test:unit`,
 `npm run test:integration` and `npm run test:shader`; CPU tests are `npm run test:cpu`, and the browser tests are
-`npm run test:e2e` (the shader and browser tests need Chrome installed). Please note it can take a while to run the
-whole test suite.
+`npm run test:e2e` (the shader and browser tests need Chrome installed). `E2E_PROJECT=chromium npm test` runs the
+browser tests in the Chromium that `npx playwright install chromium` fetches instead, which is what a Mac reached
+over SSH by an account with no desktop session needs: Chrome there crashes as each test closes. Please note it can
+take a while to run the whole test suite.
 
 The pre-commit hook runs the unit tests related to the staged files, with the suite's usual one worker per two hardware
 threads. vitest's own `VITEST_MAX_WORKERS`, a positive whole number, replaces that count in every vitest run it is set
