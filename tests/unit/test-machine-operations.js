@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MachineOperations, ResetEvent } from "../../src/web/machine-operations.js";
+import { InitialisedEvent, MachineOperations, ResetEvent } from "../../src/web/machine-operations.js";
 import { Boot } from "../../src/web/autoboot.js";
 import { ReplacingStateEvent, TickEvent } from "../../src/web/emulation-loop.js";
 import { SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
@@ -203,10 +203,13 @@ describe("MachineOperations", () => {
 
         const make = () => new MachineOperations(deps);
 
-        it("initialises the audio and the processor, then wires the RS-423 handler", async () => {
-            await make().start();
-            expect(deps.log.at(-1)).toBe("rs423");
-            expect(deps.log).toHaveLength(3);
+        it("initialises the audio and the processor, says so, then wires the RS-423 handler, before any load", async () => {
+            const operations = make();
+            operations.addEventListener(InitialisedEvent.type, () => deps.log.push("initialised"));
+            deps.media.slots.load.mockImplementation(async () => (deps.log.push("load"), "loaded"));
+            await operations.start({ discImage: "elite.ssd" });
+            expect(deps.log.slice(0, 2).sort()).toEqual(["audio", "processor"]);
+            expect(deps.log.slice(2)).toEqual(["initialised", "rs423", "load"]);
         });
 
         it("loads both discs and the tape into their slots, naming in the URL what the URL named", async () => {

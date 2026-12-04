@@ -1,4 +1,4 @@
-import { machineSpec } from "../machine-spec.js";
+import { machineSpec, NoDebugger } from "../machine-spec.js";
 import { Cmos, localStoragePersistence } from "../cmos.js";
 import { Econet } from "../econet.js";
 import { tubeModelFor } from "../models.js";
@@ -67,7 +67,6 @@ export class Machine {
         midiOutput,
         video,
         audioHandler,
-        dbgr,
         gamepad,
         cmosStorage,
         onNotice,
@@ -103,7 +102,7 @@ export class Machine {
         });
 
         this.processor = build(model, {
-            dbgr,
+            dbgr: NoDebugger,
             video,
             soundChip: audioHandler.soundChip,
             ddNoise: audioHandler.ddNoise,

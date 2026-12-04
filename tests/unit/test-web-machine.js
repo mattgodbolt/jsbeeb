@@ -101,7 +101,6 @@ describe("Machine", () => {
             speechOutput: { onTransmit: vi.fn() },
             video: {},
             audioHandler: { soundChip: {}, ddNoise: {}, relayNoise: {} },
-            dbgr: {},
             cmosStorage: () => ({}),
             onNotice: vi.fn(),
             build: vi.fn(() => fakeProcessor),
