@@ -1218,10 +1218,11 @@ export class SessionGuest {
         const { processor, loop, slots } = this.context;
         const restored = snapshotFromJSON(await this.context.codec.decompress(snapshot.bytes));
         if (this.left) return;
+        // The blank discs the restore puts in are nobody's, so the slots let go of what they knew by name first, and
+        // before the rewind history restarts, which would otherwise keep the ejects as input changes.
+        for (const slot of slots.driveSlots) slots.eject(slot);
         loop.replacingState();
         this.context.rewind.reset();
-        // The blank discs the restore puts in are nobody's, so the slots let go of what they knew by name first.
-        for (const slot of slots.driveSlots) slots.eject(slot);
         restoreSessionSnapshot(processor, restored);
         slots.restored();
         this.rtcBaseMs = restored.rtcBaseMs;

@@ -1467,13 +1467,17 @@ describe("SessionGuest", () => {
         expect(context.rewind.reset).toHaveBeenCalled();
     });
 
-    it("lets go of its own discs for the blank ones the host's machine comes with, saying so", async () => {
+    it("lets go of its own discs for the blank ones the host's machine comes with, before its history restarts", async () => {
         const { context, deliver } = await joining();
         const { slots } = context;
         slots.put(slots.drive(1), discFor("elite.ssd", ssdImage()), SlotMedia.elite.ref);
         const changed = [];
         slots.addEventListener(SlotChangedEvent.type, ({ slot }) => changed.push([slot.name, slot.media?.name]));
+        const eject = vi.spyOn(slots, "eject");
         await deliver(snapshotMessages(100, [{ at: 100, upTo: 150, inputs: [] }], { discs: [{ name: "host.ssd" }] }));
+        expect(Math.max(...eject.mock.invocationCallOrder)).toBeLessThan(
+            context.loop.replacingState.mock.invocationCallOrder[0],
+        );
         expect(slots.driveSlots.map(({ ref, media }) => [ref, media?.name])).toEqual([
             [undefined, ""],
             [undefined, undefined],
