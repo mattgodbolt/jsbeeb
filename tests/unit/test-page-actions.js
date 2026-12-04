@@ -11,11 +11,9 @@ describe("PageActions", () => {
     beforeEach(() => {
         domFromIndexHtml("header-bar", "audio-warning", "info", "econetfs");
         deps = {
-            loop: { isRunning: vi.fn(() => true), setEmulationLead: vi.fn() },
-            processor: { reset: vi.fn(), sysvia: { hasAnyKeyDown: vi.fn(() => false) }, filestore: null },
-            keyboard: { clearKeys: vi.fn() },
-            audioHandler: { setWindowFocused: vi.fn((focused) => (focused ? 20 : 0)) },
-            rewindUI: { reset: vi.fn() },
+            loop: { isRunning: vi.fn(() => true) },
+            processor: { sysvia: { hasAnyKeyDown: vi.fn(() => false) }, filestore: null },
+            operations: { reset: vi.fn() },
             modals: { show: vi.fn(), hide: vi.fn() },
             parsedQuery: {},
             version: "1.2.3",
@@ -45,20 +43,13 @@ describe("PageActions", () => {
         expect(document.getElementById("jsbeeb-version").textContent).toBe("Version 1.2.3");
     });
 
-    describe("the reset menu", () => {
-        it("hard resets the machine and forgets the rewind history", () => {
-            make();
-            expect(click("hard-reset").defaultPrevented).toBe(true);
-            expect(deps.rewindUI.reset).toHaveBeenCalledTimes(1);
-            expect(deps.processor.reset).toHaveBeenCalledWith(true);
-        });
-
-        it("soft resets the machine alone", () => {
-            make();
-            expect(click("soft-reset").defaultPrevented).toBe(true);
-            expect(deps.rewindUI.reset).not.toHaveBeenCalled();
-            expect(deps.processor.reset).toHaveBeenCalledWith(false);
-        });
+    it.each([
+        ["hard-reset", true],
+        ["soft-reset", false],
+    ])("the %s menu item resets the machine, hard %s", (id, hard) => {
+        make();
+        expect(click(id).defaultPrevented).toBe(true);
+        expect(deps.operations.reset.mock.calls).toEqual([[hard]]);
     });
 
     describe("the filestore", () => {
@@ -108,23 +99,6 @@ describe("PageActions", () => {
             await make().uploadFilestore(scsiFile());
             expect(deps.modals.hide).not.toHaveBeenCalled();
             expect(toasts()).toEqual([]);
-        });
-    });
-
-    describe("focus", () => {
-        it("lets go of the keys and takes the unfocused audio lead when the window blurs", () => {
-            make();
-            window.dispatchEvent(new Event("blur"));
-            expect(deps.keyboard.clearKeys).toHaveBeenCalledTimes(1);
-            expect(deps.audioHandler.setWindowFocused).toHaveBeenCalledWith(false);
-            expect(deps.loop.setEmulationLead).toHaveBeenCalledWith(0);
-        });
-
-        it("takes the focused audio lead back when the window focuses", () => {
-            make();
-            window.dispatchEvent(new Event("focus"));
-            expect(deps.audioHandler.setWindowFocused).toHaveBeenCalledWith(true);
-            expect(deps.loop.setEmulationLead).toHaveBeenCalledWith(20);
         });
     });
 

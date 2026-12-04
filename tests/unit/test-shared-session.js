@@ -207,7 +207,6 @@ function fakeContext({
         model: { name: "BBC B with 8271 (DFS 1.2)", cyclesPerSecond: CyclesPerSecond, ...model },
         takenFromHost,
         loop: { setLockstep: vi.fn(), replacingState: vi.fn() },
-        rewind: { reset: vi.fn() },
         keyboard: { isPasting: false, setInput: vi.fn(), cancelPaste: vi.fn() },
         slots,
         version: "1.0",
@@ -1461,10 +1460,9 @@ describe("SessionGuest", () => {
         });
     });
 
-    it("ends a debugger run to a stop and forgets the rewind history when it takes the host's machine", async () => {
+    it("tells the loop its state is being replaced when it takes the host's machine", async () => {
         const { context } = await joinedAt(150);
         expect(context.loop.replacingState).toHaveBeenCalled();
-        expect(context.rewind.reset).toHaveBeenCalled();
     });
 
     it("lets go of its own discs for the blank ones the host's machine comes with, before its history restarts", async () => {

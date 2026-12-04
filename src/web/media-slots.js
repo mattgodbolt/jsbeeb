@@ -221,6 +221,18 @@ export class MediaSlots extends EventTarget {
         this.reportLoad({ slot, entry, ref, result: LoadResult.loaded });
     }
 
+    /**
+     * Changes the disc in a drive where it is, which no more replays than putting another disc in would, and
+     * overtakes a load in flight as `put` does, so that the change is not lost under the disc that load brings.
+     */
+    rewrite(slot, change) {
+        slot.claim = {};
+        slot.busy = null;
+        this.processor.inputLog?.refuse(`a disc change in drive ${slot.index}`);
+        change();
+        this.changed(slot);
+    }
+
     eject(slot) {
         slot.claim = {};
         this.install(slot, undefined, undefined, true);

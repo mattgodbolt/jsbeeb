@@ -1,15 +1,6 @@
-import * as disc from "../fdc.js";
-import { DiscLayout } from "../disc.js";
 import { downloadBlob } from "./dom-utils.js";
 import { gzipCodec, isGzip } from "../archive.js";
-import {
-    createSnapshot,
-    restoreSnapshot,
-    snapshotToJSON,
-    snapshotFromJSON,
-    isSameModel,
-    hasCoProcessor,
-} from "../snapshot.js";
+import { snapshotToJSON, snapshotFromJSON, hasCoProcessor } from "../snapshot.js";
 import { isBemSnapshot, parseBemSnapshot } from "../bem-snapshot.js";
 import { isUefSnapshot, parseUefSnapshot } from "../uef-snapshot.js";
 import { leaveForNextPage, reloadAsMachine, takeFromLastPage } from "./machine-switch.js";
@@ -37,42 +28,13 @@ async function readSnapshot(arrayBuffer) {
     return snapshotFromJSON(isGzip(bytes) ? await gzipCodec.decompress(bytes) : new TextDecoder().decode(bytes));
 }
 
-/**
- * What a snapshot needs to put the same discs back: their URL references
- * where they have one, the image bytes where they do not, and CRCs for
- * saying when a source has changed underneath a state.
- */
-export function snapshotMedia(slots) {
-    const manifest = {};
-    for (const slot of slots.driveSlots) {
-        const driveDisc = slot.media;
-        if (!driveDisc) continue;
-        const discKey = slot.index === 0 ? "disc1" : "disc2";
-        // A disc with its bytes to hand is embedded below; anything else is known by its reference,
-        // which the page's own boot disc has even though the URL does not name it.
-        if (!driveDisc.originalImageData && slot.ref) manifest[discKey] = slot.ref;
-        if (driveDisc.originalImageCrc32 == null) continue;
-        const crcKey = discKey + "Crc32";
-        manifest[crcKey] = driveDisc.originalImageCrc32;
-        // The snapshot's dirty tracks are indexed by physical track, so restoring has to lay
-        // the disc out the way this one was rather than work it out again.
-        manifest[discKey + "Layout"] = driveDisc.is40Track ? DiscLayout.expanded40 : DiscLayout.contiguous;
-        if (!manifest[discKey] && driveDisc.originalImageData) {
-            manifest[discKey + "ImageData"] = driveDisc.originalImageData;
-            manifest[discKey + "Name"] = driveDisc.name;
-        }
-    }
-    return Object.keys(manifest).length > 0 ? manifest : undefined;
-}
-
 /** Saving and restoring states: the menu item, the file input and the reload across a model change. */
 export class SnapshotUI {
-    constructor({ processor, model, video, media, urlState, modals, loop }) {
+    constructor({ operations, processor, model, video, urlState, modals, loop }) {
+        this.operations = operations;
         this.processor = processor;
         this.model = model;
         this.video = video;
-        this.media = media;
-        this.slots = media.slots;
         this.urlState = urlState;
         this.modals = modals;
         this.loop = loop;
@@ -95,9 +57,7 @@ export class SnapshotUI {
         noteFeature(this.saveItem, "save");
         const resume = this.loop.hold("saving state");
         try {
-            const manifest = snapshotMedia(this.slots);
-            const snapshot = createSnapshot(this.processor, this.model, manifest);
-            const json = snapshotToJSON(snapshot);
+            const json = snapshotToJSON(this.operations.snapshot());
             const blob = new Blob([await gzipCodec.compress(json)]);
             const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
             downloadBlob(blob, `jsbeeb-${this.model.name}-${timestamp}.json.gz`);
@@ -114,12 +74,12 @@ export class SnapshotUI {
         try {
             const arrayBuffer = preReadBuffer || (await file.arrayBuffer());
             const snapshot = await readSnapshot(arrayBuffer);
-            if (!isSameModel(snapshot.model, this.model.name) || hasCoProcessor(snapshot) !== this.processor.hasTube) {
+            if (!this.operations.fits(snapshot)) {
                 leaveForNextPage(PendingStateKey, snapshotToJSON(snapshot));
                 reloadAsMachine(this.urlState, { model: snapshot.model, coProcessor: hasCoProcessor(snapshot) });
                 return true;
             }
-            await this.restore(snapshot);
+            await this.operations.restore(snapshot);
             // Force a repaint so the display updates even while paused
             this.video.paint();
             return true;
@@ -136,92 +96,10 @@ export class SnapshotUI {
         const pendingState = takeFromLastPage(PendingStateKey);
         if (pendingState === null) return;
         try {
-            await this.restore(snapshotFromJSON(pendingState));
+            await this.operations.restore(snapshotFromJSON(pendingState));
             if (!this.processor.debugInstruction.stopped) this.processor.execute(PostRestoreCycles);
         } catch (e) {
             this.modals.showError("restoring saved state", e);
-        }
-    }
-
-    async restore(snapshot) {
-        // Order matters: reload disc media first so the base disc is in the
-        // drive before restoreSnapshot applies dirty track overlays on top.
-        await this.reloadSnapshotMedia(snapshot.media);
-        this.loop.replacingState();
-        restoreSnapshot(this.processor, this.model, snapshot);
-        // The drives' pitch and the recorder's latch came back with the state, behind the slots' backs.
-        this.slots.restored();
-        if (this.processor.debugInstruction.stopped) this.loop.stop(true);
-    }
-
-    async reloadSnapshotMedia(savedMedia) {
-        // A state saved by a drive-less Atom can name the page's default disc in its hidden drive 0.
-        if (!savedMedia || !this.model.hasDiscDrives) return;
-        for (let driveIndex = 0; driveIndex < 2; driveIndex++) {
-            const discKey = driveIndex === 0 ? "disc1" : "disc2";
-            const imageDataKey = discKey + "ImageData";
-            const crcKey = discKey + "Crc32";
-
-            // A snapshot from before layout detection has no field, and was contiguous.
-            const layout = savedMedia[discKey + "Layout"] ?? DiscLayout.contiguous;
-
-            let loadedDisc = null;
-            if (savedMedia[discKey]) {
-                // URL-based disc — reload from source
-                loadedDisc = await this.media.loadDiscImage(savedMedia[discKey], layout);
-            } else if (savedMedia[imageDataKey]) {
-                // Locally-loaded disc — reconstruct from embedded image data
-                const imageData =
-                    savedMedia[imageDataKey] instanceof Uint8Array
-                        ? savedMedia[imageDataKey]
-                        : new Uint8Array(Object.values(savedMedia[imageDataKey]));
-                const discName = savedMedia[discKey + "Name"] || "snapshot.ssd";
-                loadedDisc = disc.discFor(discName, imageData, undefined, layout);
-                // Retain the image bytes so subsequent saves can re-embed them.
-                loadedDisc.setOriginalImage(imageData);
-            }
-            if (!loadedDisc) {
-                if (savedMedia[crcKey] != null) {
-                    // A state may name no source (older default-boot saves); the disc
-                    // already in the drive can still satisfy the CRC, but only laid out
-                    // the way the state's dirty tracks expect.
-                    const currentDisc = this.processor.fdc.drives[driveIndex].disc;
-                    const currentLayout = currentDisc?.is40Track ? DiscLayout.expanded40 : DiscLayout.contiguous;
-                    if (
-                        currentDisc &&
-                        currentDisc.originalImageCrc32 === savedMedia[crcKey] &&
-                        currentLayout === layout
-                    )
-                        continue;
-                    const problem = savedMedia[discKey]
-                        ? `The disc for drive ${driveIndex} (${savedMedia[discKey]}) could not be reloaded`
-                        : `This state does not record where the disc in drive ${driveIndex} came from`;
-                    throw new Error(
-                        `${problem}, and the drive does not hold a matching disc. ` +
-                            `Load the right disc, then load the state again.`,
-                    );
-                }
-                continue;
-            }
-
-            // A disc that keeps its changes at its source has moved on by design; the state's own
-            // dirty tracks go back over it.
-            if (
-                !loadedDisc.savesChanges &&
-                savedMedia[crcKey] != null &&
-                loadedDisc.originalImageCrc32 != null &&
-                loadedDisc.originalImageCrc32 !== savedMedia[crcKey]
-            ) {
-                throw new Error(
-                    `${loadedDisc.name} has changed since this state was saved, so the state cannot be restored over it.`,
-                );
-            }
-
-            // An embedded disc has no reference, which takes whatever the URL named before out of it.
-            this.slots.put(this.slots.drive(driveIndex), loadedDisc, savedMedia[discKey], {
-                recent: false,
-                entry: "restore",
-            });
         }
     }
 }

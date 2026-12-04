@@ -14,6 +14,14 @@ function makeAtom() {
     return fake6502(findModel("Atom"));
 }
 
+describe("AtomCpu6502 loadOs", () => {
+    it("leaves out the BBC fittings' sideways ROMs, which it has no bank for", async () => {
+        const atom = findModel("Atom");
+        const cpu = fake6502(atom, { hasMusic5000: true, hasTeletextAdaptor: true, econet: true });
+        await expect(cpu.loadOs(...atom.os)).resolves.not.toThrow();
+    });
+});
+
 describe("AtomCpu6502 loadRom", () => {
     afterEach(() => {
         vi.restoreAllMocks();

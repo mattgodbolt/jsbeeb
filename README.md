@@ -180,6 +180,12 @@ same for that row.
 - **Files from this computer:** drop one on the page, or open one from the window's footer. A disc goes into the
   aimed drive and a tape into the deck. The footer also makes a blank disc in this browser or on Google Drive, and
   connects Google Drive. Save states load from the **State** menu; see [Save State and Rewind](#save-state-and-rewind).
+- **Ordinary files dropped on the page** (a BBC file, or a folder or zip of them) go onto a DFS disc in the aimed
+  drive: added to the disc already there, or onto a new disc in its place, as you choose; jsbeeb asks before
+  replacing a file. Each file's name and load and execution addresses come from a `.inf` file dropped with it, or
+  RPCEmu's `,llllllll-eeeeeeee` and `,ffb` name suffixes; failing those, a file shaped like tokenised BASIC gets
+  BASIC's addresses, and anything else gets 0. Only side 0 of a double sided disc is added to. A disc or tape
+  image, or a zip, dropped with other files is refused, since it could only be a mistake.
 - **Each drive** has an eject latch, a 40/80 track switch (which pins the drive, so `drive0Tracks=` follows it in the
   URL), a **Save** menu to download the disc or copy it to Google Drive, **Surface** to open the disc visualiser, and
   **Report** to open it listing what is odd about the disc (bad CRCs, sectors claiming other tracks, unusual tracks),
@@ -502,14 +508,17 @@ sudo rpm -i out/dist/jsbeeb-<version>.x86_64.rpm
 - `rom` - load the given URL or path as an extra ROM, in the highest sideways ROM bank the machine leaves free. A URL
   must allow cross-site requests, and `github:OWNER/REPO/PATH` loads a ROM from a public GitHub repo as
   `disc1=github:` does a disc. Doesn't support the sth: pseudo URL unlike `disc` and `tape`, but if given a ZIP file
-  will attempt to use the `.rom` file assumed to be within. May be given more than once.
+  will attempt to use the `.rom` file assumed to be within. May be given more than once. A ROM, such as your own build,
+  with the file name of one a fitted peripheral brings (`anfs-4.25.rom`, `ample.rom` or `ats-3.0.rom`) replaces it, in
+  the bank it would have taken.
 - `rom.N=X` - loads ROM `X`, named as for `rom`, into sideways bank `N`, 0 to 15 (10 to 15 may also be written A to
   F), e.g. `model=Master&rom.7=github:mattgodbolt/xmos/original.rom`. If the model has sideways RAM in that bank, the
   ROM goes into the RAM and can still be written. A bank that already holds a ROM, the model's own (BASIC, a filing
   system) or one a fitted peripheral needs (Music 5000, teletext, Econet), cannot be named; the boot stops with an
-  error saying what is there. The ROMs `rom` loads go in the banks left over. The stock BBC B (`model=B-stock`) has
-  only four ROM sockets, banks 12 to 15, so it takes only those, and of them only the two AUX sockets, 14 and 15, that
-  BASIC and the DFS leave empty.
+  error saying what is there. A ROM named with the file name of a fitted peripheral's replaces it, and the other
+  fittings' ROMs take the banks from there. The ROMs `rom` loads go in the banks left over. The stock BBC B
+  (`model=B-stock`) has only four ROM sockets, banks 12 to 15, so it takes only those, and of them only the two AUX
+  sockets, 14 and 15, that BASIC and the DFS leave empty.
 - `labels=X` - loads the label file at URL or path `X` (which must allow cross-site requests) so the debugger shows
   its names for addresses, ahead of the built-in symbol sets: BeebAsm's `-d` or `-dd` output (with `-labels`), VICE's
   (`al C:1900 .start`, as VICE's `save_labels` and cc65's `-Ln` write them) or b-em's `name=$1900`. May be given
@@ -611,8 +620,10 @@ For timing correctness, we have:
 
 Tests are run via npm scripts: `npm test` runs the whole suite. The vitest suites are `npm run test:unit`,
 `npm run test:integration` and `npm run test:shader`; CPU tests are `npm run test:cpu`, and the browser tests are
-`npm run test:e2e` (the shader and browser tests need Chrome installed). Please note it can take a while to run the
-whole test suite.
+`npm run test:e2e` (the shader and browser tests need Chrome installed). `E2E_PROJECT=chromium npm test` runs the
+browser tests in the Chromium that `npx playwright install chromium` fetches instead, which is what a Mac reached
+over SSH by an account with no desktop session needs: Chrome there crashes as each test closes. Please note it can
+take a while to run the whole test suite.
 
 The pre-commit hook runs the unit tests related to the staged files, with the suite's usual one worker per two hardware
 threads. vitest's own `VITEST_MAX_WORKERS`, a positive whole number, replaces that count in every vitest run it is set

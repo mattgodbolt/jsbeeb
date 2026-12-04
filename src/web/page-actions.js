@@ -8,29 +8,18 @@ const UnloadWarning =
 
 /**
  * The page around the emulator: the reset menu items and the filestore
- * upload and download, what focus and unload do to the machine, the dialogs
- * a URL can ask for, and the version stamp.
+ * upload and download, what unload does to the machine, the dialogs a URL
+ * can ask for, and the version stamp.
  */
 export class PageActions {
-    constructor({ loop, processor, keyboard, audioHandler, rewindUI, modals, parsedQuery, version }) {
+    constructor({ loop, processor, operations, modals, parsedQuery, version }) {
         this.processor = processor;
-        this.rewindUI = rewindUI;
         this.modals = modals;
         this.pageListeners = new AbortController();
         const { signal } = this.pageListeners;
 
         for (const el of document.querySelectorAll(".initially-hidden")) el.classList.remove("initially-hidden");
         document.getElementById("paste-form").addEventListener("submit", (event) => event.preventDefault());
-
-        window.addEventListener(
-            "blur",
-            () => {
-                keyboard.clearKeys();
-                loop.setEmulationLead(audioHandler.setWindowFocused(false));
-            },
-            { signal },
-        );
-        window.addEventListener("focus", () => loop.setEmulationLead(audioHandler.setWindowFocused(true)), { signal });
 
         window.addEventListener(
             "beforeunload",
@@ -44,11 +33,11 @@ export class PageActions {
 
         document.getElementById("hard-reset").addEventListener("click", (event) => {
             event.preventDefault();
-            this.hardReset();
+            operations.reset(true);
         });
         document.getElementById("soft-reset").addEventListener("click", (event) => {
             event.preventDefault();
-            this.softReset();
+            operations.reset(false);
         });
         if (!processor.econet) document.getElementById("fsmenuitem").style.display = "none";
         document.getElementById("download-filestore-link").addEventListener("click", () => this.downloadFilestore());
@@ -74,16 +63,6 @@ export class PageActions {
     /** Stops listening to the window and document; the elements go with the page. */
     dispose() {
         this.pageListeners.abort();
-    }
-
-    hardReset() {
-        this.rewindUI.reset();
-        this.processor.reset(true);
-    }
-
-    softReset() {
-        this.processor.inputLog?.record({ kind: "reset" });
-        this.processor.reset(false);
     }
 
     async uploadFilestore(file) {

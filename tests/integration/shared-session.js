@@ -47,7 +47,6 @@ async function station(transport, { boot }) {
         model: machine.model,
         takenFromHost: StockTakenFromHost,
         loop: { setLockstep: (lockstep) => (page.lockstep = lockstep), replacingState: () => {} },
-        rewind: { reset: () => {} },
         keyboard,
         slots: new MediaSlots({ drives, processor: machine.processor, recent: new RecentMedia(null) }),
         version: "test",

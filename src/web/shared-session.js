@@ -193,7 +193,6 @@ function parsed(data) {
  * @property {object} model
  * @property {object} takenFromHost - the page's takenFromHostValues, as its start gave them
  * @property {import("./emulation-loop.js").EmulationLoop} loop
- * @property {{reset: function(): void}} rewind - the machine's history, forgotten as a guest takes the host's machine
  * @property {import("./keyboard.js").Keyboard} keyboard
  * @property {import("./media-slots.js").MediaSlots} slots
  * @property {string} version
@@ -1222,7 +1221,6 @@ export class SessionGuest {
         // before the rewind history restarts, which would otherwise keep the ejects as input changes.
         for (const slot of slots.driveSlots) slots.eject(slot);
         loop.replacingState();
-        this.context.rewind.reset();
         restoreSessionSnapshot(processor, restored);
         slots.restored();
         this.rtcBaseMs = restored.rtcBaseMs;

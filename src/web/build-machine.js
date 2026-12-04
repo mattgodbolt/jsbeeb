@@ -7,6 +7,7 @@ import { Drives } from "./drives.js";
 import { EmulationLoop } from "./emulation-loop.js";
 import { KeyboardSetup } from "./keyboard-setup.js";
 import { Machine } from "./machine.js";
+import { MachineOperations } from "./machine-operations.js";
 import { MediaLoader } from "./media-loader.js";
 import { SpeechOutput } from "./speech-output.js";
 import { DefaultStationId } from "../econet.js";
@@ -31,16 +32,16 @@ const ReportingCallbacks = [
  * @property {HTMLCanvasElement} screenCanvas the canvas the picture is on, which may not be the one given
  * @property {object} video
  * @property {AudioHandler} audioHandler
- * @property {Machine} machine
  * @property {object} processor
  * @property {EmulationLoop} loop
  * @property {import("./keyboard.js").Keyboard} keyboard
  * @property {Drives} drives
  * @property {MediaLoader} media with its `slots`
- * @property {Autoboot} autoBoot
  * @property {AnalogueInputs} inputs
  * @property {Printer} printer
  * @property {SpeechOutput} speechOutput
+ * @property {MachineOperations} operations what is done to the machine as a whole: starting and booting it, resets,
+ *   saving and restoring its state, and its lights
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
  *   machine's own does, to wake the sound and the microphone
  * @property {() => void} dispose stops the machine for good and lets go of what its parts hold on the page (see
@@ -51,7 +52,7 @@ const ReportingCallbacks = [
  * Builds the running machine on a canvas: the picture, the sound, the processor with everything bolted to it, the
  * loop that runs it in real time, its keyboard and analogue inputs, and its drives and media. It touches no page
  * element but those it is given, and no storage but what `cmosStorage` and `recent` give; what it has to say goes to
- * the callbacks. `machine.start()` boots it, and the loop's `go()` runs it.
+ * the callbacks. `operations.start()` starts it, `operations.boot()` boots it, and the loop's `go()` runs it.
  *
  * `dispose()` removes its listeners on the page, the keyboard target and the monitor; lets go of a pointer lock and
  * the microphone; closes its audio contexts; clears its timers, a paste being typed and the canvas's GL objects; puts
@@ -207,7 +208,6 @@ function assemble({
         gamepad,
         cmosStorage,
         onNotice,
-        onLoadFailure,
     });
     const { processor } = machine;
 
@@ -249,6 +249,19 @@ function assemble({
     onDispose(() => keyboardSetup.dispose());
     const { keyboard } = keyboardSetup;
 
+    const windowListeners = new AbortController();
+    onDispose(() => windowListeners.abort());
+    const { signal } = windowListeners;
+    window.addEventListener(
+        "blur",
+        () => {
+            keyboard.clearKeys();
+            loop.setEmulationLead(audioHandler.setWindowFocused(false));
+        },
+        { signal },
+    );
+    window.addEventListener("focus", () => loop.setEmulationLead(audioHandler.setWindowFocused(true)), { signal });
+
     const drives = new Drives({
         fdc: processor.fdc,
         hasDiscDrives: model.hasDiscDrives,
@@ -289,21 +302,31 @@ function assemble({
     if (settings.microphoneChannel !== undefined) later(MicrophoneSetupDelayMs, () => inputs.setupMicrophone());
     inputs.updateAdcSources(settings.mouseJoystickEnabled, settings.microphoneChannel);
 
+    const operations = new MachineOperations({
+        machine,
+        processor,
+        model,
+        loop,
+        media,
+        autoBoot,
+        audioHandler,
+        onLoadFailure,
+    });
+
     return {
         display,
         screenCanvas,
         video,
         audioHandler,
-        machine,
         processor,
         loop,
         keyboard,
         drives,
         media,
-        autoBoot,
         inputs,
         printer,
         speechOutput,
+        operations,
         onAnyKeyDown,
     };
 }
