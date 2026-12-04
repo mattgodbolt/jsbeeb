@@ -3,10 +3,19 @@ import { noteFeature } from "./analytics.js";
 import { shortcutLabel } from "./shortcuts.js";
 import { TickEvent } from "./emulation-loop.js";
 import { FirstOutputEvent, PrinterOutputEvent } from "../printer.js";
+import { Light, LightsEvent } from "./lights.js";
 
 const VirtualMhzUpdateMs = 3333;
+const LightIds = {
+    [Light.cassette]: "motorlight",
+    [Light.capsLock]: "capslight",
+    [Light.shiftLock]: "shiftlight",
+    [Light.drive0]: "drive0",
+    [Light.drive1]: "drive1",
+    [Light.network]: "networklight",
+};
 
-class Light {
+class PanelLight {
     constructor(name) {
         this.dom = document.getElementById(name);
         this.on = false;
@@ -24,15 +33,15 @@ class Light {
  * the speed readout, and the pop-up window the printer prints into.
  */
 export class FrontPanel {
-    constructor({ processor, model, printer, loop }) {
-        this.processor = processor;
+    constructor({ model, printer, loop, operations }) {
         this.model = model;
         this.printer = printer;
         this.printerWindow = null;
         this.printerTextArea = null;
-        loop.addEventListener(TickEvent.type, () => {
-            this.syncLights();
-            this.syncSpeed();
+        loop.addEventListener(TickEvent.type, () => this.syncSpeed());
+        this.lights = operations.fittedLights.map((light) => ({ light, shown: new PanelLight(LightIds[light]) }));
+        operations.addEventListener(LightsEvent.type, ({ lit }) => {
+            for (const { light, shown } of this.lights) shown.update(lit.has(light));
         });
         printer.addEventListener(PrinterOutputEvent.type, ({ char }) => this.printChar(char));
         printer.addEventListener(FirstOutputEvent.type, () =>
@@ -41,13 +50,6 @@ export class FrontPanel {
                 quietKey: "quietPrinterOutput",
             }),
         );
-
-        this.cassette = new Light("motorlight");
-        this.caps = new Light("capslight");
-        this.shift = new Light("shiftlight");
-        this.drive0 = new Light("drive0");
-        this.drive1 = new Light("drive1");
-        this.network = new Light("networklight");
 
         this.loop = loop;
         this.speedNormal = document.getElementById("speed-normal");
@@ -81,22 +83,6 @@ export class FrontPanel {
             this.virtualMhzShownAt = now;
             const mhz = loop.takeVirtualMhz();
             if (mhz !== null) this.virtualMhz.textContent = mhz.toFixed(1);
-        }
-    }
-
-    syncLights() {
-        const { processor } = this;
-        this.cassette.update(processor.tapeInterface.motorOn);
-        if (this.model.hasDiscDrives) {
-            this.drive0.update(processor.fdc.motorOn[0]);
-            this.drive1.update(processor.fdc.motorOn[1]);
-        }
-        if (!this.model.isAtom) {
-            this.caps.update(processor.sysvia.capsLockLight);
-            this.shift.update(processor.sysvia.shiftLockLight);
-            if (processor.econet) {
-                this.network.update(processor.econet.activityLight());
-            }
         }
     }
 

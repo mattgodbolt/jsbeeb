@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BBC } from "../../src/keymap.js";
 import {
@@ -12,8 +12,12 @@ import {
     PadPresets,
     placeGroups,
     PromptGroups,
+    TouchKeyboard,
     touchKeyboardStart,
 } from "../../src/web/touch-keyboard.js";
+import { Light, LightsEvent } from "../../src/web/lights.js";
+import { findModel } from "../../src/models.js";
+import { stubResizeObserver, teardownDom } from "./helpers.js";
 
 const allKeys = [FunctionRow, ...Object.values(Layers).flat()].flat().filter((def) => def.key);
 const keysOf = (layer) => Layers[layer].flat().map((def) => def.key);
@@ -258,5 +262,41 @@ describe("touch keyboard", () => {
             presses.sendDueReleases(1040);
             expect(sent).toEqual(["BREAK down", "BREAK up"]);
         });
+    });
+});
+
+describe("the on-screen keyboard's lights", () => {
+    afterEach(teardownDom);
+
+    it("follow the machine's while shown, and catch up when shown again", () => {
+        stubResizeObserver();
+        vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {} }));
+        const operations = Object.assign(new EventTarget(), { lights: new Set() });
+        const keyboard = new TouchKeyboard({
+            processor: {},
+            model: findModel("B-DFS1.2"),
+            keyboard: {},
+            layout: { reserveForTouchKeyboard() {}, cubMonitor: { offsetWidth: 0 } },
+            loop: new EventTarget(),
+            operations,
+            forced: true,
+            gamepadRemaps: {},
+        });
+        const lit = () =>
+            [...document.querySelectorAll(".tk-leds span")]
+                .filter((light) => light.querySelector("i")?.classList.contains("on"))
+                .map((light) => light.textContent);
+        const change = (...lights) => {
+            operations.lights = new Set(lights);
+            operations.dispatchEvent(new LightsEvent(operations.lights));
+        };
+
+        change(Light.capsLock, Light.drive0);
+        expect(lit()).toEqual(["caps lock"]);
+        keyboard.setOpen(false);
+        change(Light.shiftLock);
+        expect(lit()).toEqual(["caps lock"]);
+        keyboard.setOpen(true);
+        expect(lit()).toEqual(["shift lock"]);
     });
 });

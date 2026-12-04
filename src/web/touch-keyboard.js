@@ -1,6 +1,7 @@
 import "./touch-keyboard.css";
 import { navbarHeightOf } from "./floating-panel.js";
 import { TickEvent } from "./emulation-loop.js";
+import { Light, LightsEvent } from "./lights.js";
 import { toast } from "./toast.js";
 import { keepLocally, localStore } from "./browser-storage.js";
 
@@ -248,9 +249,9 @@ export function dpadKeysAt(box, x, y, keyFor) {
 
 /** The Model B's lights, along the bottom left of its keyboard. */
 const Leds = [
-    ["cassette motor", (processor) => processor.tapeInterface.motorOn],
-    ["caps lock", (processor) => processor.sysvia.capsLockLight],
-    ["shift lock", (processor) => processor.sysvia.shiftLockLight],
+    ["cassette motor", Light.cassette],
+    ["caps lock", Light.capsLock],
+    ["shift lock", Light.shiftLock],
 ];
 
 const FunctionRowKeys = new Set(FunctionRow.map((def) => def.key));
@@ -343,10 +344,22 @@ export class KeyPresses {
  * as many fingers as the screen reports.
  */
 export class TouchKeyboard {
-    constructor({ processor, model, keyboard, layout, loop, forced, openMedia, onAnyKeyDown, gamepadRemaps }) {
+    constructor({
+        processor,
+        model,
+        keyboard,
+        layout,
+        loop,
+        operations,
+        forced,
+        openMedia,
+        onAnyKeyDown,
+        gamepadRemaps,
+    }) {
         const start = touchKeyboardStart(forced, (query) => window.matchMedia(query).matches);
         if (!start) return;
         this.processor = processor;
+        this.operations = operations;
         this.model = model;
         this.layout = layout;
         this.loop = loop;
@@ -372,10 +385,8 @@ export class TouchKeyboard {
         window.addEventListener("pointerup", (evt) => this.release(evt));
         window.addEventListener("pointercancel", (evt) => this.release(evt));
         window.addEventListener("blur", () => this.releaseAll());
-        loop.addEventListener(TickEvent.type, () => {
-            this.presses.sendDueReleases(this.machineMs());
-            this.syncLeds();
-        });
+        loop.addEventListener(TickEvent.type, () => this.presses.sendDueReleases(this.machineMs()));
+        operations.addEventListener(LightsEvent.type, ({ lit }) => this.syncLeds(lit));
         this.landscapePhone = window.matchMedia(LandscapePhoneQuery);
         this.landscapePhone.addEventListener("change", () => {
             this.releaseAll();
@@ -532,13 +543,13 @@ export class TouchKeyboard {
     buildLeds() {
         const leds = document.createElement("div");
         leds.className = "tk-leds";
-        this.leds = Leds.map(([label, lit]) => {
-            const light = document.createElement("span");
-            light.textContent = label;
+        this.leds = Leds.map(([label, light]) => {
+            const labelled = document.createElement("span");
+            labelled.textContent = label;
             const led = document.createElement("i");
-            light.append(led);
-            leds.append(light);
-            return { led, lit };
+            labelled.append(led);
+            leds.append(labelled);
+            return { led, light };
         });
         const hint = document.createElement("span");
         hint.className = "tk-rotate-hint";
@@ -549,9 +560,9 @@ export class TouchKeyboard {
         return leds;
     }
 
-    syncLeds() {
+    syncLeds(lit) {
         if (this.root.hidden) return;
-        for (const { led, lit } of this.leds) led.classList.toggle("on", !!lit(this.processor));
+        for (const { led, light } of this.leds) led.classList.toggle("on", lit.has(light));
     }
 
     buildRow(row) {
@@ -610,6 +621,7 @@ export class TouchKeyboard {
         const layer = landscape ? "pad" : this.portraitLayer;
         this.root.hidden = !this.open;
         this.toggle.hidden = this.open;
+        this.syncLeds(this.operations.lights);
         this.root.classList.toggle(LandscapeClass, landscape);
         this.root.classList.toggle(OnPadClass, layer === "pad");
         for (const el of this.layers) el.hidden = el.dataset.name !== layer;

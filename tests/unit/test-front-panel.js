@@ -4,22 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FrontPanel } from "../../src/web/front-panel.js";
 import { FirstOutputEvent, Printer, PrinterOutputEvent } from "../../src/printer.js";
 import { TickEvent } from "../../src/web/emulation-loop.js";
+import { fittedLights, Light, LightsEvent } from "../../src/web/lights.js";
 import { domFromIndexHtml, sentEvents, teardownDom, toasts } from "./helpers.js";
 
 describe("FrontPanel", () => {
-    let processor;
     let loop;
+    let operations;
 
     beforeEach(() => {
         vi.spyOn(console, "log").mockImplementation(() => {});
         domFromIndexHtml("leds");
-        processor = {
-            sysvia: { capsLockLight: false, shiftLockLight: false },
-            fdc: { motorOn: [false, false] },
-            acia: { motorOn: false, rewindTape: vi.fn() },
-            atomppia: { motorOn: false, playTape: vi.fn(), stopTape: vi.fn(), rewindTape: vi.fn() },
-            econet: null,
-        };
         loop = Object.assign(new EventTarget(), { isSpeedy: () => false, takeVirtualMhz: () => null });
     });
 
@@ -29,36 +23,33 @@ describe("FrontPanel", () => {
     const Atom = { isAtom: true, hasDiscDrives: false };
     const AtomDos = { isAtom: true, hasDiscDrives: true };
     const make = (model = Bbc, printer = new Printer()) => {
-        processor.tapeInterface = model.isAtom ? processor.atomppia : processor.acia;
-        return new FrontPanel({ processor, model, printer, loop });
+        operations = Object.assign(new EventTarget(), { fittedLights: fittedLights(model, { econet: null }) });
+        return new FrontPanel({ model, printer, loop, operations });
     };
+    const light = (...lit) => operations.dispatchEvent(new LightsEvent(new Set(lit)));
     const lit = (id) => document.getElementById(id).classList.contains("on");
 
     describe("the lights", () => {
         it("follow the machine", () => {
-            const panel = make();
-            processor.sysvia.capsLockLight = true;
-            processor.fdc.motorOn[1] = true;
-            panel.syncLights();
-            expect(lit("capslight")).toBe(true);
-            expect(lit("drive1")).toBe(true);
-            expect(lit("shiftlight")).toBe(false);
+            make();
+            light(Light.capsLock, Light.drive1);
+            expect(["capslight", "drive1", "shiftlight"].map(lit)).toEqual([true, true, false]);
+            light(Light.drive1);
+            expect(["capslight", "drive1", "shiftlight"].map(lit)).toEqual([false, true, false]);
         });
 
-        it("only touch the DOM when something changed", () => {
-            const panel = make();
-            processor.sysvia.capsLockLight = true;
-            panel.syncLights();
+        it("only touch the DOM of a light that changed", () => {
+            make();
+            light(Light.capsLock);
             const toggled = vi.spyOn(document.getElementById("capslight").classList, "toggle");
-            panel.syncLights();
+            light(Light.capsLock, Light.drive0);
             expect(toggled).not.toHaveBeenCalled();
         });
 
         it("show only the cassette motor on an Atom", () => {
-            const panel = make(Atom);
-            processor.atomppia.motorOn = true;
-            panel.syncLights();
-            expect(lit("motorlight")).toBe(true);
+            make(Atom);
+            light(Light.cassette, Light.capsLock);
+            expect(["motorlight", "capslight"].map(lit)).toEqual([true, false]);
         });
     });
 
@@ -102,9 +93,8 @@ describe("FrontPanel", () => {
         ])(
             "shows %s the keyboard lights if it is a BBC, and drive lights that work if it has drives",
             (_, model, keyboard, drives) => {
-                const panel = make(model);
-                processor.fdc.motorOn[0] = true;
-                panel.syncLights();
+                make(model);
+                light(Light.drive0);
                 expect([shown("capslight"), shown("drive0"), shown("drive1"), lit("drive0")]).toEqual([
                     keyboard,
                     drives,
@@ -130,7 +120,12 @@ describe("FrontPanel", () => {
             vi.resetModules();
             const { FrontPanel: MacFrontPanel } = await import("../../src/web/front-panel.js");
             const printer = new Printer();
-            const panel = new MacFrontPanel({ processor, model: { isAtom: false }, printer, loop });
+            const panel = new MacFrontPanel({
+                model: { isAtom: false },
+                printer,
+                loop,
+                operations: Object.assign(new EventTarget(), { fittedLights: [] }),
+            });
             printer.dispatchEvent(new FirstOutputEvent());
             panel.checkPrinterWindow();
             expect(toasts()).toEqual([
