@@ -25,17 +25,20 @@ const plainSettings = {
     tubeCpuMultiplier: 1,
 };
 const midiOutput = { name: "the page's MIDI output" };
-const page = { target: { name: "the document" } };
+const page = { target: { name: "the document" }, monitor: { name: "the monitor" } };
+const fromThePage = {
+    bankRoms: [{ bank: 4, rom: "banked.rom" }],
+    driveTracks: ["eighty", "auto"],
+    vdfs: { name: "the VDFS folder" },
+    statsNode: { name: "the audio chart" },
+};
 
 const optionsFrom = ({ settings = {}, parsedQuery = {}, storage = () => window.localStorage } = {}) =>
     machineOptions({
         settings: { ...plainSettings, ...settings },
         parsedQuery,
-        bankRoms: [],
-        driveTracks: [],
+        ...fromThePage,
         midiOutput,
-        vdfs: null,
-        statsNode: null,
         storage,
         page,
     });
@@ -64,6 +67,11 @@ describe("machineOptions", () => {
         [{ settings: { mouseJoystickEnabled: true } }, "input.mouseJoystick", true],
         [{ settings: { microphoneChannel: 2 } }, "input.microphoneChannel", 2],
         [{}, "input.target", page.target],
+        [{}, "input.monitor", page.monitor],
+        [{}, "fittings.bankRoms", fromThePage.bankRoms],
+        [{}, "fittings.vdfs", fromThePage.vdfs],
+        [{}, "drives.tracks", fromThePage.driveTracks],
+        [{}, "tuning.statsNode", fromThePage.statsNode],
         [{ settings: { displayMode: "pal" } }, "display.mode", "pal"],
         [{}, "display.replaceCanvas", true],
         [{ settings: { audioOutput: "line" } }, "sound.output", "line"],
