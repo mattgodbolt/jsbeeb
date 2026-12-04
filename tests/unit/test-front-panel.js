@@ -22,10 +22,10 @@ describe("FrontPanel", () => {
     const Bbc = { isAtom: false, hasDiscDrives: true };
     const Atom = { isAtom: true, hasDiscDrives: false };
     const AtomDos = { isAtom: true, hasDiscDrives: true };
-    const make = (model = Bbc, printer = new Printer()) => {
+    const make = (model = Bbc, printer = new Printer(), lights = new Set()) => {
         operations = Object.assign(new EventTarget(), {
             fittedLights: fittedLights(model, { econet: null }),
-            lights: new Set(),
+            lights,
         });
         return new FrontPanel({ model, printer, loop, operations });
     };
@@ -39,6 +39,11 @@ describe("FrontPanel", () => {
             expect(["capslight", "drive1", "shiftlight"].map(lit)).toEqual([true, true, false]);
             light(Light.drive1);
             expect(["capslight", "drive1", "shiftlight"].map(lit)).toEqual([false, true, false]);
+        });
+
+        it("start as the machine's are", () => {
+            make(Bbc, new Printer(), new Set([Light.shiftLock]));
+            expect(["capslight", "shiftlight"].map(lit)).toEqual([false, true]);
         });
 
         it("only touch the DOM of a light that changed", () => {
