@@ -1,6 +1,7 @@
 import { Cmos } from "./cmos.js";
 import { FakeDdNoise } from "./ddnoise.js";
 import { MasterAnfsRom } from "./econet.js";
+import { splitImage } from "./media-resolver.js";
 import { FakeMusic5000 } from "./music5000.js";
 import { FakeRelayNoise } from "./relaynoise.js";
 import { FakeSoundChip } from "./soundchip.js";
@@ -54,25 +55,41 @@ export function machineSpec(overrides = {}) {
 const Music5000Rom = "ample.rom";
 const TeletextAdaptorRom = "ats-3.0.rom";
 
-// The name the media resolver gives a ROM: the last part of its path or URL.
-const romFileName = (rom) => rom.split(/[?#]/)[0].split("/").pop();
+const romFileName = (rom) => splitImage(rom).image.split(/[?#]/)[0].split("/").pop();
 
 /**
- * The sideways ROMs a machine's fittings bring, in the order they claim banks: ANFS for Econet on a Master, the
- * Music 5000's and the teletext adaptor's. One the model's own ROMs or the caller's ROMs already hold, by file name,
- * is left out, so a caller can fit their own build of it.
+ * The sideways ROMs a BBC's fittings bring, in the order they claim banks (ANFS for Econet on a Master, the Music
+ * 5000's and the teletext adaptor's), and the caller's extra ROMs left to place after them. Names compare by file
+ * name. A fitting's ROM the model's ROMs or the caller's named banks hold already is not fitted again; one the caller's
+ * extra ROMs hold is fitted from the caller's reference, in the fitting's bank, so their own build replaces it.
  *
- * @param {{model: object, hasEconet: boolean, hasMusic5000: boolean, hasTeletextAdaptor: boolean,
- *   modelRoms: string[], callerRoms: string[]}} fittings
- * @returns {string[]}
+ * @param {{model: object, hasEconet: boolean, hasMusic5000: boolean, hasTeletextAdaptor: boolean, modelRoms: string[],
+ *   bankRoms: {bank: number, rom: string}[], extraRoms: string[]}} machine
+ * @returns {{fittedRoms: string[], extraRoms: string[]}}
  */
-export function fittedRoms({ model, hasEconet, hasMusic5000, hasTeletextAdaptor, modelRoms, callerRoms }) {
-    const present = new Set([...modelRoms, ...callerRoms].map(romFileName));
-    return [
+export function romsForFittings({
+    model,
+    hasEconet,
+    hasMusic5000,
+    hasTeletextAdaptor,
+    modelRoms,
+    bankRoms,
+    extraRoms,
+}) {
+    const held = new Set([...modelRoms, ...bankRoms.map(({ rom }) => rom)].map(romFileName));
+    const remaining = [...extraRoms];
+    const callersOwn = (rom) => {
+        const index = remaining.findIndex((extra) => romFileName(extra) === romFileName(rom));
+        return index < 0 ? rom : remaining.splice(index, 1)[0];
+    };
+    const fittedRoms = [
         ...(hasEconet && model.isMaster ? [MasterAnfsRom] : []),
         ...(hasMusic5000 ? [Music5000Rom] : []),
         ...(hasTeletextAdaptor ? [TeletextAdaptorRom] : []),
-    ].filter((rom) => !present.has(romFileName(rom)));
+    ]
+        .filter((rom) => !held.has(romFileName(rom)))
+        .map(callersOwn);
+    return { fittedRoms, extraRoms: remaining };
 }
 
 /** Peripherals that go nowhere, for a machine run headless; `econet` is fitted if given, a

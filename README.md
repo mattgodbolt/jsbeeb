@@ -502,12 +502,15 @@ sudo rpm -i out/dist/jsbeeb-<version>.x86_64.rpm
 - `rom` - load the given URL or path as an extra ROM, in the highest sideways ROM bank the machine leaves free. A URL
   must allow cross-site requests, and `github:OWNER/REPO/PATH` loads a ROM from a public GitHub repo as
   `disc1=github:` does a disc. Doesn't support the sth: pseudo URL unlike `disc` and `tape`, but if given a ZIP file
-  will attempt to use the `.rom` file assumed to be within. May be given more than once.
+  will attempt to use the `.rom` file assumed to be within. May be given more than once. A ROM with the file name of
+  one a fitted peripheral brings (`anfs-4.25.rom`, `ample.rom` or `ats-3.0.rom`) replaces it, in the bank it would have
+  taken.
 - `rom.N=X` - loads ROM `X`, named as for `rom`, into sideways bank `N`, 0 to 15 (10 to 15 may also be written A to
   F), e.g. `model=Master&rom.7=github:mattgodbolt/xmos/original.rom`. If the model has sideways RAM in that bank, the
   ROM goes into the RAM and can still be written. A bank that already holds a ROM, the model's own (BASIC, a filing
   system) or one a fitted peripheral needs (Music 5000, teletext, Econet), cannot be named; the boot stops with an
-  error saying what is there. The ROMs `rom` loads go in the banks left over. The stock BBC B (`model=B-stock`) has
+  error saying what is there. A ROM named with the file name of a fitted peripheral's replaces it, and that peripheral's
+  bank is left free. The ROMs `rom` loads go in the banks left over. The stock BBC B (`model=B-stock`) has
   only four ROM sockets, banks 12 to 15, so it takes only those, and of them only the two AUX sockets, 14 and 15, that
   BASIC and the DFS leave empty.
 - `labels=X` - loads the label file at URL or path `X` (which must allow cross-site requests) so the debugger shows

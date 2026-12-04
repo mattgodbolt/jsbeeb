@@ -94,6 +94,17 @@ describe("Cpu6502 ROM loading into a named bank", () => {
         expect([13, 12, 11].map((bank) => romTitle(cpu, bank))).toEqual(["ATS", "AMP", "AMP"]);
     });
 
+    it("fits the caller's copy of a fitting's ROM in the fitting's bank, and no copy for a bank they name", async () => {
+        const cpu = await load("Master", {
+            econet: true,
+            hasMusic5000: true,
+            hasTeletextAdaptor: true,
+            extraRoms: ["master/anfs-4.25.rom"],
+            bankRoms: [{ bank: 1, rom: "ats-3.0.rom" }],
+        });
+        expect([8, 3, 2, 1].map((bank) => romTitle(cpu, bank))).toEqual(["Aco", "AMP", "\0\0\0", "ATS"]);
+    });
+
     it("keeps a ROM in a sideways RAM bank writable, and one in a ROM bank not", async () => {
         const cpu = await load("Master", {
             bankRoms: [

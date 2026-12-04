@@ -20,7 +20,7 @@ import { assetUrl, loadData } from "./loader.js";
 import { MediaResolver } from "./media-resolver.js";
 import { BrkOpcode, Breakpoints } from "./breakpoints.js";
 import { DramRefresh } from "./dram-refresh.js";
-import { fittedRoms } from "./machine-spec.js";
+import { romsForFittings } from "./machine-spec.js";
 
 async function romImage(name) {
     return (await new MediaResolver().resolve("rom", name)).data;
@@ -1567,18 +1567,6 @@ export class Cpu6502 extends Base6502 {
         }
     }
 
-    romsForFittings(modelRoms) {
-        const { hasMusic5000, hasTeletextAdaptor, bankRoms, extraRoms } = this.config;
-        return fittedRoms({
-            model: this.model,
-            hasEconet: !!this.econet,
-            hasMusic5000,
-            hasTeletextAdaptor,
-            modelRoms,
-            callerRoms: [...bankRoms.map(({ rom }) => rom), ...extraRoms],
-        });
-    }
-
     async loadRom(name, offset) {
         console.log(`Loading ROM from ${name}`);
         this.ramRomOs.set(await romImage(name), offset);
@@ -1628,12 +1616,21 @@ export class Cpu6502 extends Base6502 {
             filledBy.set(bank, rom);
             place(bank, rom);
         }
-        for (const rom of [...this.romsForFittings(modelRoms), ...(this.vdfs ? [VdfsRom] : [])]) {
+        const { hasMusic5000, hasTeletextAdaptor, bankRoms } = this.config;
+        const { fittedRoms, extraRoms } = romsForFittings({
+            model: this.model,
+            hasEconet: !!this.econet,
+            hasMusic5000,
+            hasTeletextAdaptor,
+            modelRoms,
+            bankRoms,
+            extraRoms: this.config.extraRoms,
+        });
+        for (const rom of [...fittedRoms, ...(this.vdfs ? [VdfsRom] : [])]) {
             const bank = emptySockets.length ? emptySockets.shift() : nextFreeBank(isRam);
             filledBy.set(bank, rom);
             place(bank, rom);
         }
-        const { bankRoms } = this.config;
         for (const { bank, rom } of bankRoms) {
             if (bank < lowestBank || bank >= NumRomBanks)
                 throw new Error(
@@ -1647,7 +1644,7 @@ export class Cpu6502 extends Base6502 {
         const isNamed = (bank) => bankRoms.some((named) => named.bank === bank);
         emptySockets = emptySockets.filter((bank) => !isNamed(bank));
         const isRamOrNamed = (bank) => isRam(bank) || isNamed(bank);
-        for (const rom of this.config.extraRoms)
+        for (const rom of extraRoms)
             place(emptySockets.length ? emptySockets.shift() : nextFreeBank(isRamOrNamed), rom);
         await Promise.all(placed.map(({ bank, rom }) => this.loadRom(rom, this.romOffset + bank * RomBankBytes)));
         this.findEmptyBanks();
@@ -2296,7 +2293,7 @@ export class AtomCpu6502 extends Cpu6502 {
     // mapped at 0xC000, 0xD000, 0xE000 etc.
     async loadOs(os, ...modelRoms) {
         if (this.config.bankRoms.length) throw new Error("The Atom has no sideways ROM banks to load a ROM into");
-        const extraRoms = [...modelRoms, ...this.romsForFittings(modelRoms), ...this.config.extraRoms];
+        const extraRoms = [...modelRoms, ...this.config.extraRoms];
         const bankRoms = this.model.banks || [];
         os = assetUrl(`roms/${os}`);
         console.log(`Loading Atom OS from ${os}`);

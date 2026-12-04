@@ -73,13 +73,13 @@ export class MachineSession {
      * @param {number} [opts.stationId=101] - the Econet station number, 1 to 253
      * @param {string[]} [opts.extraRoms] - sideways ROMs for the free banks, highest first, as the page's `rom=`
      *   takes them: a name or path under roms/, a `file:` or `http(s):` URL, or a `github:` reference; an empty
-     *   name is skipped, as the page skips it
+     *   name is skipped, as the page skips it, and one with the file name of a fitting's ROM replaces it in its bank
      * @param {string} [opts.vdfsFolder] - a folder on this machine to serve to the BBC as the VDFS filing system,
      *   selected with `*VDFS`; files saved in it are in it, and files put in it are there to load. Await
      *   flushVdfs() before looking at the folder after the BBC has written to it
      * @param {{bank: number, rom: string}[]} [opts.bankRoms] - sideways ROMs for the banks they name, as the page's
      *   `rom.N=`, skipping one with an empty name; initialise() throws for a bank the model has no socket for, one
-     *   the model or its fittings fill, or one named twice
+     *   the model or its fittings fill, or one named twice. One with the file name of a fitting's ROM replaces it
      */
     constructor(modelName = "B-DFS1.2", opts = {}) {
         this.modelName = modelName;
