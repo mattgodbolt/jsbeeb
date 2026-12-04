@@ -2,6 +2,7 @@ import {
     characterBinder,
     detectKeyboardLayout,
     keyCodes,
+    KeyLayout,
     keyMapBuilder,
     PrintableCharacters,
     stringToKeys,
@@ -193,7 +194,7 @@ export function getKeyMapAtom(keyLayout) {
     map(keyCodes.F1, ATOM.LOCK); // which is better for ATOM.LOCK - use all of them?
     map(keyCodes.ALT_LEFT, ATOM.LOCK);
 
-    if (keyLayout === "natural") {
+    if (keyLayout === KeyLayout.natural) {
         // Keyed by the character the host keyboard produces, as the BBC's is in `getKeyMap`.
         const mapCharacter = characterBinder(map, atomKeyForCharacter, ShiftMakesNoDifference);
         for (const char of PrintableCharacters) mapCharacter(char, char);
@@ -209,7 +210,7 @@ export function getKeyMapAtom(keyLayout) {
         map(keyCodes.CTRL_RIGHT, ATOM.CTRL);
         map(keyCodes.SHIFT_LEFT, ATOM.SHIFT);
         map(keyCodes.SHIFT_RIGHT, ATOM.SHIFT);
-    } else if (keyLayout === "gaming") {
+    } else if (keyLayout === KeyLayout.gaming) {
         // gaming keyboard
 
         // 1st row
@@ -256,8 +257,7 @@ export function getKeyMapAtom(keyLayout) {
 
         map(keyCodes.MENU, ATOM.DELETE);
         map(keyCodes.CTRL_RIGHT, ATOM.COPY);
-    } else {
-        // Physical, and default
+    } else if (keyLayout === KeyLayout.physical) {
         // Like a real ATOM
         // mainly the CTRL key is still CTRL (as CAPSLOCK locks on the MAC)
         // UP/DOWN/LEFT/RIGHT are using arrow keys
@@ -297,6 +297,8 @@ export function getKeyMapAtom(keyLayout) {
         map(keyCodes.INTL_BACKSLASH, ATOM.RIGHT_SQUARE_BRACKET);
 
         // Z - M normal
+    } else {
+        throw new Error(`Unknown key layout: ${keyLayout}`);
     }
 
     return finish();

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
-import { GlCanvas, Canvas, bestCanvas, useBestFilter } from "../../src/web/canvas.js";
+import { GlCanvas, Canvas, bestCanvas, DisplayMode, getFilterForMode, useBestFilter } from "../../src/web/canvas.js";
 import PAL_FRAG_SHADER from "../../src/video-filters/shaders/pal-composite.frag.glsl?raw";
 import { PassthroughFilter } from "../../src/video-filters/passthrough-filter.js";
 import { PALCompositeFilter } from "../../src/video-filters/pal-composite.js";
@@ -92,6 +92,21 @@ function failToCompile(gl, shaderSource) {
     gl.shaderSource = (shader, source) => sources.set(shader, source);
     gl.getShaderParameter = (shader) => sources.get(shader) !== shaderSource;
 }
+
+describe("display modes", () => {
+    it.each([
+        [DisplayMode.rgb, PassthroughFilter],
+        [DisplayMode.pal, PALCompositeFilter],
+        [DisplayMode.xbr, XbrFilter],
+    ])("draws %s with its own filter", (mode, filter) => {
+        expect(getFilterForMode(mode)).toBe(filter);
+    });
+
+    it("knows no other mode", () => {
+        expect(Object.values(DisplayMode)).toHaveLength(3);
+        expect(() => getFilterForMode("sepia")).toThrow("Unknown display mode: sepia");
+    });
+});
 
 describe("GlCanvas", () => {
     const filters = [

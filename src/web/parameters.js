@@ -1,9 +1,11 @@
 import { buildUrlFromParams, ParamTypes, parseQueryString } from "../url-params.js";
 import { allModels, findModel, tubeModelFor } from "../models.js";
 import { AudioOutputs, DefaultAudioOutput, isAudioOutput } from "../audio-output.js";
-import { getFilterForMode, MaxPersistenceMs, persistenceSettings } from "./canvas.js";
+import { DisplayMode, getFilterForMode, MaxPersistenceMs, persistenceSettings } from "./canvas.js";
 import { mediaLabel, redacted } from "./analytics-filters.js";
 import { NumRomBanks } from "../6502.js";
+import { KeyLayout } from "../keymap.js";
+import { MidiInterrupt } from "../machine-spec.js";
 
 const round = (value) => Number(value.toFixed(2));
 
@@ -23,9 +25,9 @@ const capitalise = (word) => word[0].toUpperCase() + word.substring(1);
 const isOption = (options) => (value) => options.some((option) => option.value === value);
 
 const KeyLayoutOptions = [
-    { value: "physical", text: "Physical: '*' is next to Enter/Return" },
-    { value: "natural", text: "Natural: you get the character you type" },
-    { value: "gaming", text: "Gaming: handy for games like Zalaga" },
+    { value: KeyLayout.physical, text: "Physical: '*' is next to Enter/Return" },
+    { value: KeyLayout.natural, text: "Natural: you get the character you type" },
+    { value: KeyLayout.gaming, text: "Gaming: handy for games like Zalaga" },
 ];
 const MidiAddressOptions = [
     [0xfc00, "UMI 4M"],
@@ -34,9 +36,14 @@ const MidiAddressOptions = [
     [0xfcf0, "EMR, ETI, J.G. Harston"],
 ].map(([value, interfaces]) => ({ value, text: `&${value.toString(16).toUpperCase()} (${interfaces})` }));
 const MidiInterruptOptions = [
-    { value: "none", text: "None" },
-    { value: "irq", text: "IRQ" },
-    { value: "nmi", text: "NMI" },
+    { value: MidiInterrupt.none, text: "None" },
+    { value: MidiInterrupt.irq, text: "IRQ" },
+    { value: MidiInterrupt.nmi, text: "NMI" },
+];
+const DisplayModeOptions = [
+    { value: DisplayMode.rgb, text: "RGB Monitor" },
+    { value: DisplayMode.pal, text: "PAL TV" },
+    { value: DisplayMode.xbr, text: "Smoothed (xBR)" },
 ];
 const microphoneChannelText = (channel) => (channel === undefined ? "Disabled" : `Channel ${channel}`);
 
@@ -110,7 +117,7 @@ export const Parameters = {
         type: ParamTypes.STRING,
         localToPage: true,
         stored: true,
-        default: "physical",
+        default: KeyLayout.physical,
         reportedAtStart: true,
         fromUrl: (layout) => layout.toLowerCase(),
         valid: isOption(KeyLayoutOptions),
@@ -125,18 +132,15 @@ export const Parameters = {
         type: ParamTypes.STRING,
         localToPage: true,
         stored: true,
-        default: "rgb",
+        default: DisplayMode.rgb,
+        valid: isOption(DisplayModeOptions),
         field: {
             type: "menu",
             section: DisplaySection,
             label: "Display mode",
             live: true,
             describe: (mode) => getFilterForMode(mode).getDisplayConfig().name,
-            options: [
-                { value: "rgb", text: "RGB Monitor" },
-                { value: "pal", text: "PAL TV" },
-                { value: "xbr", text: "Smoothed (xBR)" },
-            ],
+            options: DisplayModeOptions,
         },
     },
     coProcessor: {
@@ -222,7 +226,7 @@ export const Parameters = {
         type: ParamTypes.STRING,
         takenFromHost: true,
         stored: true,
-        default: "none",
+        default: MidiInterrupt.none,
         valid: isOption(MidiInterruptOptions),
         field: {
             type: "menu",
