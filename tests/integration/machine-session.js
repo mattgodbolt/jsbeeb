@@ -979,10 +979,35 @@ describe("MachineSession save files", () => {
         const master = new MachineSession("Master");
         await master.initialise();
 
-        await expect(master.loadSnapshot(saved)).rejects.toThrow("Model mismatch");
-        expect(master.saveSnapshot().media).toBeUndefined();
-        master.destroy();
+        try {
+            await expect(master.loadSnapshot(saved)).rejects.toThrow("Model mismatch");
+            expect(master.saveSnapshot().media).toBeUndefined();
+        } finally {
+            master.destroy();
+        }
     });
+
+    it("refuses to save an Atom, whose headless sound chip the page could not restore", async () => {
+        const atom = new MachineSession("Atom-Tape");
+        await atom.initialise();
+        try {
+            expect(() => atom.saveSnapshot()).toThrow("no sound chip state");
+        } finally {
+            atom.destroy();
+        }
+    });
+
+    it.each([pathToFileURL(WelcomePath).href, "../discs/Welcome.ssd"])(
+        "refuses a file naming %s, which no save file carries, leaving the drive alone",
+        async (ref) => {
+            await session.loadDiscImage("elite.ssd");
+            const saved = session.saveSnapshot();
+            saved.media = { ...saved.media, disc1: ref };
+
+            await expect(session.loadSnapshot(saved)).rejects.toThrow("cannot name the disc");
+            expect(session.saveSnapshot().media.disc1).toBe("elite.ssd");
+        },
+    );
 
     it.each(["local:Welcome.ssd", "gd:abc123/Welcome.ssd", "session:1/Welcome.ssd"])(
         "takes a page-only %s from the matching disc in the drive, and asks for it when the drive has another",

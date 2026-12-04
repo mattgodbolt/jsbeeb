@@ -22,8 +22,7 @@ import { RepoRoot } from "./helpers.js";
 import { bootedSession } from "../helpers/machine-session.js";
 import { Video } from "../../src/video.js";
 import { SoundChip } from "../../src/soundchip.js";
-
-const FbPixels = 1024 * 625;
+import { FbHeight, FbWidth } from "../helpers/frame-capturing-video.js";
 
 describe("the media window against a real machine", () => {
     beforeEach(() => {
@@ -286,7 +285,10 @@ describe("the media window against a real machine", () => {
         const page = async () => {
             // The page's own video and sound chip, whose state a save file carries.
             const { machine, urlState, media } = await setUp({
-                machineOptions: { video: new Video(false, FbPixels, () => {}), soundChip: new SoundChip(() => {}) },
+                machineOptions: {
+                    video: new Video(false, FbWidth * FbHeight, () => {}),
+                    soundChip: new SoundChip(() => {}),
+                },
             });
             const ui = new SnapshotUI({
                 processor: machine.processor,

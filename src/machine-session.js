@@ -52,7 +52,7 @@ const StillTyping = "Text from type() is still being typed, which a replay canno
 const BackstopSecondsPerFrame = 0.1;
 
 const BootDrive = 0;
-// The browser's own storage, Google Drive and the page's session files, none of which a MediaResolver can reach.
+// The browser's own storage, Google Drive and the page's session files, none of which this session's resolver reaches.
 const PageOnlyRoutes = new Set(["browser", "drive", "session"]);
 // Drive 0 starts 2 frames after a soft autoboot on the DFS models, and 15 (B) to 36 (Master) after a power-on one;
 // four times the slowest leaves room for slower boot ROMs.
@@ -402,10 +402,12 @@ export class MachineSession {
      * The machine's state in the web page's save file format (docs/snapshot-format.md), as the object createSnapshot
      * gives; snapshotToJSON makes the file's text of it. A disc loaded by reference (loadDiscImage, bootDisc) is
      * named by that reference, and one read from a path (loadDisc, `discImage`) or a `file:` URL is carried whole, as
-     * the page carries a disc from the user's own computer. Captured text and pending output are the session's, not the file's.
+     * the page carries a disc from the user's own computer. Captured text and pending output are the session's, not
+     * the file's. Throws on the Atom, whose headless sound chip has no state for the page's to restore.
      * @returns {object}
      */
     saveSnapshot() {
+        if (this._isAtom) throw new Error("saveSnapshot: the headless Atom has no sound chip state to save");
         const { processor, model } = this._machine;
         const drives = processor.fdc.drives.map((drive, index) => ({
             index,
@@ -419,7 +421,8 @@ export class MachineSession {
      * Put back a state in the save file format, from saveSnapshot() or the web page (snapshotFromJSON reads the
      * file's text), as the page does: the discs it names are loaded through mediaResolver() first, and the state's
      * written tracks go back over them. A reference only the page can follow (`local:`, `gd:`, `session:`) is
-     * satisfied by a matching disc already in the drive. Throws, changing nothing, for a snapshot from another model
+     * satisfied by a matching disc already in the drive, and one no save file carries (`file:`, or a path out of the
+     * built-in folder) is refused, so a file cannot read this computer's files into a drive. Throws, changing nothing, for a snapshot from another model
      * or co-processor fitting; throws for a disc that cannot be put back as saved, leaving any drive reloaded before it
      * changed. The history restarts and breakpoints are left alone, as restore() does. Pending output is dropped and
      * text capture starts afresh, as if in MODE 7 at the top left, until the program next changes mode.
@@ -429,8 +432,13 @@ export class MachineSession {
         const { processor, model } = this._machine;
         assertSnapshotFits(processor, model, snapshot);
         await reloadSnapshotDiscs(model, snapshot.media, {
-            load: async (ref, layout) =>
-                PageOnlyRoutes.has(routeOf(ref)) ? null : (await this._resolveDisc(ref, layout)).disc,
+            load: async (ref, layout) => {
+                if (PageOnlyRoutes.has(routeOf(ref))) return null;
+                if (splitImage(ref).schema === "file" || ref.split(/[/\\]/).includes("..")) {
+                    throw new Error(`A save file cannot name the disc "${ref}", which is not one it would carry`);
+                }
+                return (await this._resolveDisc(ref, layout)).disc;
+            },
             current: (driveIndex) => processor.fdc.drives[driveIndex].disc,
             insert: (driveIndex, disc, ref) => this._putDisc(driveIndex, disc, ref),
         });
