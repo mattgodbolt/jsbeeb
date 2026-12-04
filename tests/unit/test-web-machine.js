@@ -11,24 +11,11 @@ import { previewFrame } from "../../src/web/rewind-thumbnail.js";
 import { IntCa1, PcrCa2High, PcrCa2Low, ViaRegister, loadBytes, teardownDom } from "./helpers.js";
 import { singleStep } from "../helpers/single-step.js";
 
-const fittings = (overrides = {}) => ({
-    tube: false,
-    music5000: false,
-    teletextAdaptor: false,
-    amxMouse: false,
-    econet: null,
-    midi: null,
-    vdfs: null,
-    extraRoms: [],
-    bankRoms: [],
-    ...overrides,
-});
-
 describe("buildEmulationConfig", () => {
     const build = (overrides = {}) =>
         buildEmulationConfig({
             model: findModel("B-DFS1.2"),
-            fittings: fittings(),
+            fittings: {},
             keyLayout: "physical",
             cpuMultiplier: 1,
             userPort: { read: () => 0xff, write: () => {} },
@@ -38,7 +25,7 @@ describe("buildEmulationConfig", () => {
 
     it("hands over the URL's ROMs, those for a named bank among them", () => {
         const bankRoms = [{ bank: 7, rom: "banked.rom" }];
-        expect(build({ fittings: fittings({ extraRoms: ["user.rom"], bankRoms }) })).toMatchObject({
+        expect(build({ fittings: { extraRoms: ["user.rom"], bankRoms } })).toMatchObject({
             bankRoms,
             extraRoms: ["user.rom"],
         });
@@ -46,7 +33,7 @@ describe("buildEmulationConfig", () => {
 
     it("hands over the VDFS store only when there is one", () => {
         const vdfs = {};
-        expect(build({ fittings: fittings({ vdfs }) }).vdfsStore).toBe(vdfs);
+        expect(build({ fittings: { vdfs } }).vdfsStore).toBe(vdfs);
         expect(build().vdfsStore).toBeNull();
     });
 
@@ -58,7 +45,7 @@ describe("buildEmulationConfig", () => {
         ["B-DFS1.2", TubeModel],
         ["Master", findModel("Tube65C102")],
     ])("fits a %s with the co-processor its model takes", (name, tube) => {
-        expect(build({ model: findModel(name), fittings: fittings({ tube: true }) }).tube).toBe(tube);
+        expect(build({ model: findModel(name), fittings: { tube: true } }).tube).toBe(tube);
     });
 
     it.each([
@@ -67,7 +54,7 @@ describe("buildEmulationConfig", () => {
         ["MasterCompact", false],
         ["Atom-Tape", false],
     ])("fits the co-processor and the 1MHz bus's fittings to the %s only if it takes them", (name, takes) => {
-        const asked = fittings({ tube: true, music5000: true, teletextAdaptor: true, midi: {} });
+        const asked = { tube: true, music5000: true, teletextAdaptor: true, midi: {} };
         const built = build({ model: findModel(name), fittings: asked });
         expect({
             tube: !!built.tube,
@@ -78,12 +65,12 @@ describe("buildEmulationConfig", () => {
     });
 
     it("hands the selected MIDI address to the processor", () => {
-        const built = build({ fittings: fittings({ midi: { address: 0xfc80 } }) });
+        const built = build({ fittings: { midi: { address: 0xfc80 } } });
         expect(built).toMatchObject({ hasMidiInterface: true, midiAddress: 0xfc80 });
     });
 
     it("hands the selected MIDI interrupt pin to the processor", () => {
-        const built = build({ fittings: fittings({ midi: { interrupt: "nmi" } }) });
+        const built = build({ fittings: { midi: { interrupt: "nmi" } } });
         expect(built).toMatchObject({ hasMidiInterface: true, midiInterrupt: "nmi" });
     });
 });
@@ -100,7 +87,7 @@ describe("Machine", () => {
         };
         deps = {
             model: { isAtom: false, hasDiscDrives: true, cyclesPerSecond: 2000000, cmosOverride: undefined },
-            fittings: fittings(),
+            fittings: {},
             keyLayout: "physical",
             cpuMultiplier: 1,
             userPort: {},
@@ -151,7 +138,7 @@ describe("Machine", () => {
 
     it("fits an Econet only when asked", () => {
         expect(make().econet).toBeNull();
-        deps.fittings = fittings({ econet: { stationId: 101 } });
+        deps.fittings = { econet: { stationId: 101 } };
         expect(make().econet).toBeTruthy();
     });
 
