@@ -18,7 +18,7 @@ export class ResetEvent extends Event {
     }
 }
 
-/** The processor is initialised, its ROMs in, before any media `start` loads. */
+/** The processor is initialised, its ROMs in, before `start` has the audio ready or loads any media. */
 export class InitialisedEvent extends Event {
     static type = "machine-initialised";
 
@@ -64,8 +64,10 @@ export class MachineOperations extends EventTarget {
         basicNeedsRun,
     } = {}) {
         const { processor, onLoadFailure, autoBoot } = this;
-        await Promise.all([this.audioHandler.initialise(), processor.initialise()]);
-        this.dispatchEvent(new InitialisedEvent());
+        await Promise.all([
+            this.audioHandler.initialise(),
+            processor.initialise().then(() => this.dispatchEvent(new InitialisedEvent())),
+        ]);
 
         // Wire up the composite RS-423 handler now that the touchscreen exists.
         this.machine.setupRs423Handler();

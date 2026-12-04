@@ -800,7 +800,6 @@ export class Cpu6502 extends Base6502 {
     constructor(
         model,
         {
-            dbgr,
             video,
             soundChip,
             ddNoise,
@@ -816,7 +815,6 @@ export class Cpu6502 extends Base6502 {
         this.config = config;
         this.keyLayout = config.keyLayout;
         this.cmos = cmos;
-        this.debugger = dbgr;
 
         this.video = video;
         this.crtc = this.video.crtc;
@@ -2110,7 +2108,6 @@ export class Cpu6502 extends Base6502 {
         }
         if (this.filestore) await this.filestore.load();
         this.reset(true);
-        this.debugger.setCpu(this);
     }
 }
 
@@ -2160,7 +2157,7 @@ export class AtomCpu6502 extends Cpu6502 {
         // Track which banks are ROM (false) vs RAM (true) for write protection.
         this.branquartRam = new Array(NumBranquartBanks).fill(true);
 
-        // reset() and debugger.setCpu() are called by initialise() after loadOs().
+        // reset() is called by initialise() after loadOs().
     }
 
     // Select which Branquart bank is visible at 0xA000-0xAFFF by

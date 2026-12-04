@@ -1,4 +1,4 @@
-import { cmosFor, machineSpec, NoDebugger } from "../machine-spec.js";
+import { cmosFor, machineSpec } from "../machine-spec.js";
 import { localStoragePersistence } from "../cmos.js";
 import { EepromStorageFormat } from "../pcd8572.js";
 import { Econet } from "../econet.js";
@@ -113,7 +113,6 @@ export class Machine {
         });
 
         this.processor = build(model, {
-            dbgr: NoDebugger,
             video,
             soundChip: audioHandler.soundChip,
             ddNoise: audioHandler.ddNoise,
