@@ -34,7 +34,7 @@ import { Boot } from "./web/autoboot.js";
 import { RunControls } from "./web/run-controls.js";
 import { exposeConsoleSurface } from "./web/console-surface.js";
 import { TouchKeyboard } from "./web/touch-keyboard.js";
-import { labelPageShortcuts, shortcutsRunning } from "./web/shortcuts.js";
+import { labelPageShortcuts, pageShortcuts } from "./web/shortcuts.js";
 import { FrontPanel } from "./web/front-panel.js";
 import { UrlState } from "./web/url-state.js";
 import { Modals } from "./web/modals.js";
@@ -201,16 +201,7 @@ const {
     gamepad,
     midiOutput,
     vdfsStore: model.takesServiceRoms ? (desktopVdfsStore(parsedQuery) ?? browserVdfsStore(parsedQuery)) : null,
-    shortcuts: shortcutsRunning({
-        toggleDebugger: () => dbgr.toggleDebugger(),
-        toggleDebugPanels: () => dbgr.togglePanels(),
-        togglePause: () => (loop.isRunning() ? loop.stop(false) : loop.go()),
-        toggleFast: () => loop.toggleFastAsPossible(),
-        openPrinter: () => frontPanel.checkPrinterWindow(),
-        openRewind: () => rewindUI.open(),
-        openMediaDrive: (shift) => mediaWindow.openFor(shift ? 1 : 0),
-        openMediaTape: () => mediaWindow.openFor("tape"),
-    }),
+    shortcuts: pageShortcuts(() => ({ dbgr, loop, frontPanel, rewindUI, mediaWindow })),
     isSnapshotFile,
     loadSnapshot: (file, buffer) => snapshots.loadStateFromFile(file, buffer),
     confirm: (...question) => modals.confirm(...question),

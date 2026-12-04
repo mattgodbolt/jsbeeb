@@ -200,7 +200,7 @@ describe("KeyboardSetup", () => {
         });
 
         it("leaves Alt and a letter to the machine when it has no shortcut on it", () => {
-            listenOn(document, { shortcuts: [] });
+            listenOn(document, { shortcuts: undefined });
             document.dispatchEvent(keyEvent("keydown", keyCodes.T, { alt: true }));
             expect(processor.sysvia.keyDown).toHaveBeenCalled();
         });

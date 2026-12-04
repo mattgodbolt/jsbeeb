@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fillHelp } from "../../src/web/help.js";
-import { labelPageShortcuts, shortcutLabel, Shortcuts, shortcutsRunning } from "../../src/web/shortcuts.js";
-import { domFromIndexHtml, teardownDom } from "./helpers.js";
+import { labelPageShortcuts, pageShortcuts, shortcutLabel, Shortcuts } from "../../src/web/shortcuts.js";
+import { RunMode } from "../../src/web/emulation-loop.js";
+import { domFromIndexHtml, stubLoop, teardownDom } from "./helpers.js";
 
 const readme = readFileSync("README.md", "utf8");
 
@@ -20,15 +21,41 @@ describe("Emulator shortcuts", () => {
         }
     });
 
-    it("runs each keyed row's runner with whether Shift is held, and refuses a row nothing runs", () => {
-        const keyed = Shortcuts.filter(({ key }) => key);
-        const runners = Object.fromEntries(keyed.map(({ run }) => [run, vi.fn()]));
-        const shortcuts = shortcutsRunning(runners);
-        for (const [index, { run }] of shortcuts.entries()) run(index % 2 === 1);
-        expect(shortcuts.map(({ key }) => key)).toEqual(keyed.map(({ key }) => key));
-        expect(keyed.map(({ run }) => runners[run].mock.calls)).toEqual(keyed.map((_, index) => [[index % 2 === 1]]));
-        delete runners.togglePause;
-        expect(() => shortcutsRunning(runners)).toThrow("Nothing runs Alt-P");
+    describe("on the page", () => {
+        const page = () => ({
+            dbgr: { toggleDebugger: vi.fn(), togglePanels: vi.fn() },
+            loop: Object.assign(stubLoop(), { toggleFastAsPossible: vi.fn() }),
+            frontPanel: { checkPrinterWindow: vi.fn() },
+            rewindUI: { open: vi.fn() },
+            mediaWindow: { openFor: vi.fn() },
+        });
+        const Rows = [
+            ["S", false, RunMode.running, ({ dbgr }) => dbgr.toggleDebugger, []],
+            ["D", false, RunMode.running, ({ dbgr }) => dbgr.togglePanels, []],
+            ["P", false, RunMode.running, ({ loop }) => loop.stop, [false]],
+            ["P", false, RunMode.paused, ({ loop }) => loop.go, []],
+            ["P", false, RunMode.debugging, ({ loop }) => loop.go, []],
+            ["T", false, RunMode.running, ({ loop }) => loop.toggleFastAsPossible, []],
+            ["B", false, RunMode.running, ({ frontPanel }) => frontPanel.checkPrinterWindow, []],
+            ["W", false, RunMode.running, ({ rewindUI }) => rewindUI.open, []],
+            ["M", false, RunMode.running, ({ mediaWindow }) => mediaWindow.openFor, [0]],
+            ["M", true, RunMode.running, ({ mediaWindow }) => mediaWindow.openFor, [1]],
+            ["C", false, RunMode.running, ({ mediaWindow }) => mediaWindow.openFor, ["tape"]],
+        ];
+
+        it.each(Rows)("Alt-%s, Shift %s, while %s, calls what it should with %j", (key, shift, mode, called, args) => {
+            const parts = page();
+            parts.loop.mode = mode;
+            const expected = called(parts);
+            pageShortcuts(() => parts)
+                .find((shortcut) => shortcut.key === key)
+                .run(shift);
+            expect(expected.mock.calls).toEqual([args]);
+        });
+
+        it("has a row above for every shortcut with a key", () => {
+            expect(pageShortcuts(page).map(({ key }) => key)).toEqual([...new Set(Rows.map(([key]) => key))]);
+        });
     });
 
     it("is listed in the README, exactly and in the same words", () => {

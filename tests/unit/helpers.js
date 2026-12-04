@@ -28,10 +28,6 @@ export function domFromIndexHtml(...ids) {
     }
 }
 
-/**
- * jsdom has no ResizeObserver, and lays nothing out for one to report.
- * @returns {(element: Element, height: number) => void} reports `element` resized to `height`
- */
 /** A panel from index.html, shown, since an element inside a hidden one cannot take focus. */
 export function showFromIndexHtml(id) {
     domFromIndexHtml(id);
@@ -47,6 +43,10 @@ export function stubLoop() {
     return loop;
 }
 
+/**
+ * jsdom has no ResizeObserver, and lays nothing out for one to report.
+ * @returns {(element: Element, height: number) => void} reports `element` resized to `height`
+ */
 export function stubResizeObserver() {
     const observers = new Map();
     vi.stubGlobal(
