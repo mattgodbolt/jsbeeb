@@ -4,13 +4,8 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createZipBlob } from "../../src/archive.js";
-import { buildMachine } from "../../src/web/build-machine.js";
-import { describeRef, RecentMedia } from "../../src/web/media-catalogue.js";
-import { GamePad } from "../../src/web/gamepads.js";
-import { PanelKeys } from "../../src/web/panel-keys.js";
-import { PanelArrangement } from "../../src/web/floating-panel.js";
-import { DriveTracks } from "../../src/url-params.js";
-import { findModel } from "../../src/models.js";
+import { describeRef } from "../../src/web/media-catalogue.js";
+import { built, runningMachine, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { RepoRoot } from "../helpers/repo-files.js";
 import { stubWebAudio } from "../helpers/stub-audio-context.js";
@@ -69,17 +64,7 @@ describe("buildMachine", () => {
 
         beforeEach(() => {
             vi.stubGlobal("XMLHttpRequest", FileBackedXhr);
-            contexts = new Map();
-            vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function () {
-                if (!contexts.has(this))
-                    contexts.set(this, {
-                        fillRect() {},
-                        createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
-                        putImageData() {},
-                        drawImage: vi.fn(),
-                    });
-                return contexts.get(this);
-            });
+            contexts = stubCanvasContexts();
         });
 
         afterEach(teardownDom);
@@ -88,87 +73,27 @@ describe("buildMachine", () => {
         const pageListeners = () => {
             const live = new Set();
             const onPage = (target) => target === window || target instanceof Node;
-            const { addEventListener, removeEventListener } = EventTarget.prototype;
-            vi.spyOn(EventTarget.prototype, "addEventListener").mockImplementation(function (type, listener, options) {
-                if (onPage(this)) {
-                    const entry = { on: this, type, listener };
-                    live.add(entry);
-                    options?.signal?.addEventListener("abort", () => live.delete(entry));
-                }
-                addEventListener.call(this, type, listener, options);
-            });
-            vi.spyOn(EventTarget.prototype, "removeEventListener").mockImplementation(
-                function (type, listener, options) {
+            // Vitest's jsdom environment gives the window its own listener methods, not EventTarget's.
+            for (const owner of [EventTarget.prototype, window]) {
+                const { addEventListener, removeEventListener } = owner;
+                vi.spyOn(owner, "addEventListener").mockImplementation(function (type, listener, options) {
+                    if (onPage(this)) {
+                        const entry = { on: this, type, listener };
+                        live.add(entry);
+                        options?.signal?.addEventListener("abort", () => live.delete(entry));
+                    }
+                    addEventListener.call(this, type, listener, options);
+                });
+                vi.spyOn(owner, "removeEventListener").mockImplementation(function (type, listener, options) {
                     for (const entry of live)
                         if (entry.on === this && entry.type === type && entry.listener === listener) live.delete(entry);
                     removeEventListener.call(this, type, listener, options);
-                },
-            );
+                });
+            }
             return live;
         };
         const named = ({ on, type }) =>
             `${on === window ? "window" : on === document ? "document" : on.localName} ${type}`;
-
-        const settingsFor = (model, overrides) => ({
-            model,
-            displayMode: "rgb",
-            keyLayout: "physical",
-            tubeCpuMultiplier: 1,
-            coProcessor: false,
-            hasMusic5000: false,
-            hasTeletextAdaptor: false,
-            hasMidiInterface: false,
-            hasEconet: false,
-            set() {},
-            ...overrides,
-        });
-
-        const dbgr = {
-            setCpu() {},
-            debug() {},
-            hide() {},
-            replacingState() {},
-            toggleDebugger() {},
-            togglePanels() {},
-            showScreenByteAt: () => false,
-            offerScreenByteAt: () => false,
-        };
-
-        function built(settings = {}, callbacks = {}) {
-            const model = findModel("B-DFS1.2");
-            const target = document.body.appendChild(document.createElement("div"));
-            const canvas = target.appendChild(document.createElement("canvas"));
-            return buildMachine({
-                canvas,
-                model,
-                settings: settingsFor(model, settings),
-                parsedQuery: { glEnabled: false, noseek: true },
-                cmosStorage: () => window.localStorage,
-                recent: new RecentMedia(null),
-                keyboardTarget: target,
-                driveTracks: [DriveTracks.auto, DriveTracks.auto],
-                gamepad: new GamePad(model),
-                midiOutput: null,
-                dbgr,
-                keys: new PanelKeys(new PanelArrangement(() => window.localStorage)),
-                actions: { openRewind() {}, openPrinter() {}, openMedia() {} },
-                isSnapshotFile: () => false,
-                loadSnapshot: async () => false,
-                confirm: async () => false,
-                onNotice() {},
-                onLoadFailure() {},
-                onAudioState() {},
-                onMicrophoneStatus() {},
-                ...callbacks,
-            });
-        }
-
-        async function runningMachine(settings) {
-            const parts = built(settings);
-            await parts.machine.start({ media: parts.media, autoBoot: parts.autoBoot });
-            parts.loop.go();
-            return parts;
-        }
 
         const cyclesRun = ({ processor }) =>
             processor.cycleSeconds * processor.model.cyclesPerSecond + processor.currentCycles;
@@ -192,6 +117,8 @@ describe("buildMachine", () => {
                     "canvas mousedown",
                     "document visibilitychange",
                     "document pointerlockchange",
+                    "window blur",
+                    "window focus",
                 ]),
             );
             await runsOn(first);
@@ -210,6 +137,24 @@ describe("buildMachine", () => {
             first.display.present();
             expect(drawn).not.toHaveBeenCalled();
             second.dispose();
+        });
+
+        it("lets go of the keys and takes the unfocused audio lead when the window blurs, and back on focus", async () => {
+            stubWebAudio();
+            const parts = await runningMachine();
+            const target = parts.screenCanvas.parentElement;
+            const { sysvia } = parts.processor;
+
+            target.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA", key: "a", keyCode: 65 }));
+            expect(sysvia.hasAnyKeyDown()).toBe(true);
+            window.dispatchEvent(new Event("blur"));
+            expect(sysvia.hasAnyKeyDown()).toBe(false);
+            expect(parts.audioHandler.windowFocused).toBe(false);
+            expect(parts.loop.emulationLeadMs).toBeGreaterThan(0);
+            window.dispatchEvent(new Event("focus"));
+            expect(parts.audioHandler.windowFocused).toBe(true);
+            expect(parts.loop.emulationLeadMs).toBe(0);
+            parts.dispose();
         });
 
         it("puts nothing in and says nothing from a load still in flight when disposed", async () => {

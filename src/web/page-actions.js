@@ -8,11 +8,11 @@ const UnloadWarning =
 
 /**
  * The page around the emulator: the reset menu items and the filestore
- * upload and download, what focus and unload do to the machine, the dialogs
- * a URL can ask for, and the version stamp.
+ * upload and download, what unload does to the machine, the dialogs a URL
+ * can ask for, and the version stamp.
  */
 export class PageActions {
-    constructor({ loop, processor, keyboard, audioHandler, rewindUI, modals, parsedQuery, version }) {
+    constructor({ loop, processor, rewindUI, modals, parsedQuery, version }) {
         this.processor = processor;
         this.rewindUI = rewindUI;
         this.modals = modals;
@@ -21,16 +21,6 @@ export class PageActions {
 
         for (const el of document.querySelectorAll(".initially-hidden")) el.classList.remove("initially-hidden");
         document.getElementById("paste-form").addEventListener("submit", (event) => event.preventDefault());
-
-        window.addEventListener(
-            "blur",
-            () => {
-                keyboard.clearKeys();
-                loop.setEmulationLead(audioHandler.setWindowFocused(false));
-            },
-            { signal },
-        );
-        window.addEventListener("focus", () => loop.setEmulationLead(audioHandler.setWindowFocused(true)), { signal });
 
         window.addEventListener(
             "beforeunload",
