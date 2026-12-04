@@ -75,9 +75,7 @@ const ReportingCallbacks = [
  * @param {import("./gamepads.js").GamePad} options.gamepad
  * @param {import("./midi-output.js").MidiOutput} options.midiOutput
  * @param {object | null} [options.vdfsStore] the folder VDFS serves, if any
- * @param {import("./panel-keys.js").PanelKeys} options.keys the panels' keys, which a pause's keys join
- * @param {object} options.actions the shortcuts' actions the page owns: toggleDebugger(), toggleDebugPanels(),
- *   openRewind(), openPrinter(), openMedia(target)
+ * @param {{ key: string, run: (shift: boolean) => void }[]} [options.shortcuts] see KeyboardSetup; none by default
  * @param {(filename: string, buffer: ArrayBuffer) => boolean} options.isSnapshotFile
  * @param {(file: File, buffer: ArrayBuffer) => Promise<boolean>} options.loadSnapshot
  * @param {(message: string, yes: string, no: string) => Promise<boolean>} options.confirm asks the user a question
@@ -127,8 +125,7 @@ function assemble({
     gamepad,
     midiOutput,
     vdfsStore = null,
-    keys,
-    actions,
+    shortcuts = [],
     isSnapshotFile,
     loadSnapshot,
     confirm,
@@ -229,18 +226,16 @@ function assemble({
     };
     const keyboardSetup = new KeyboardSetup({
         actions: {
-            ...actions,
-            toggleFast: () => loop.toggleFastAsPossible(),
             paste: (text) => keyboard.sendRawKeyboard(autoBoot.stringToMachineKeys(text), true),
             onAnyKeyDown,
         },
         accessibilitySwitches,
         processor,
         loop,
-        keys,
         keyLayout,
         target: keyboardTarget,
         imeResetField,
+        shortcuts,
         onNotice,
     });
     onDispose(() => keyboardSetup.dispose());

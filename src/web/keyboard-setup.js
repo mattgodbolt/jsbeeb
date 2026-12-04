@@ -1,8 +1,6 @@
 import { Keyboard } from "./keyboard.js";
 import { NoticeEvent } from "../notice.js";
 import { keyCodes } from "../keymap.js";
-import { Shortcuts } from "./shortcuts.js";
-import { RunMode } from "./emulation-loop.js";
 
 const PasteBoxId = "paste-text";
 /** The eight accessibility switches, on the number keys. */
@@ -15,20 +13,14 @@ const TypingTargets = [
     '[contenteditable]:not([contenteditable="false"])',
     `input:not(${NotTypedIntoInputs.map((type) => `[type="${type}"]`).join(", ")})`,
 ].join(", ");
-const typingIntoField = () => !!document.activeElement?.matches(TypingTargets);
+export const typingIntoField = () => !!document.activeElement?.matches(TypingTargets);
 // Where keys are for the page, not the machine: the paste box, the media window's controls and panels' text fields.
 const KeyboardSinks = `#${PasteBoxId}, #media-panel, .panel-field`;
 // The media window's own shortcuts have to answer from inside it, or it cannot be re-aimed from
 // the keyboard at all. The paste box keeps every key, because on a Mac Alt is Option and types
 // an accented character rather than nothing.
 const ShortcutSinks = `#${PasteBoxId}`;
-const inKeyboardSink = () => !!document.activeElement?.closest(KeyboardSinks);
-
-/** A pause's own keys, beneath any panel's; see panel-keys.js for the shape. */
-export const PauseKeys = [
-    { combo: "g", key: "g", run: "go", description: "Resume" },
-    { combo: "n", key: "n", run: "step", description: "Run one frame" },
-];
+export const inKeyboardSink = () => !!document.activeElement?.closest(KeyboardSinks);
 
 // Chrome resets the input method when focus moves into a text field and out again.
 function resetInputMethodThrough(textField) {
@@ -39,33 +31,35 @@ function resetInputMethodThrough(textField) {
 }
 
 /**
- * Builds the emulated keyboard and wires the browser's shortcuts around it,
+ * Builds the emulated keyboard and wires the page's shortcuts and the accessibility switches around it,
  * exposing it as `keyboard` for whoever needs the machine's keys.
  */
 export class KeyboardSetup {
     /**
      * @param {object} opts
-     * @param {object} opts.actions what each shortcut does, supplied late-bound:
-     *   toggleFast, toggleDebugger, toggleDebugPanels, openRewind, openPrinter, openMedia, paste, onAnyKeyDown
+     * @param {{ paste: (text: string) => void, onAnyKeyDown: () => void }} opts.actions
+     * @param {{ key: string, run: (shift: boolean) => void }[]} [opts.shortcuts] each run on Alt and its `key`, a
+     *   name in keyCodes, as the key goes down
      * @param {import("./accessibility-switches.js").AccessibilitySwitches} opts.accessibilitySwitches
      * @param {import("./emulation-loop.js").EmulationLoop} opts.loop
-     * @param {import("./panel-keys.js").PanelKeys} opts.keys the panels' keys, answered while the machine is stopped
      * @param {EventTarget} opts.target where the machine's keys and pastes are listened for; an element lets go of
      *   every key when focus leaves it, other than through the IME reset field
      * @param {HTMLElement} [opts.imeResetField] a hidden text field, anywhere on the page, that focus passes through
      *   to drop a dead key the input method holds
      * @param {(notice: { message: string, title: string, quietKey?: string }) => void} opts.onNotice
      */
-    constructor({ actions, accessibilitySwitches, processor, loop, keys, keyLayout, target, imeResetField, onNotice }) {
-        this.loop = loop;
+    constructor({
+        actions,
+        accessibilitySwitches,
+        processor,
+        loop,
+        keyLayout,
+        target,
+        imeResetField,
+        shortcuts = [],
+        onNotice,
+    }) {
         this.resettingInputMethod = false;
-        this.keys = keys;
-        keys.register({
-            table: PauseKeys,
-            actions: { go: () => loop.go(), step: () => loop.step() },
-            isLive: () => loop.mode === RunMode.paused,
-            panel: null,
-        });
         const keyboard = (this.keyboard = new Keyboard({
             processor,
             inputEnabledFunction: inKeyboardSink,
@@ -76,20 +70,10 @@ export class KeyboardSetup {
         }));
         keyboard.addEventListener(NoticeEvent.type, onNotice);
 
-        const runners = {
-            toggleDebugger: () => actions.toggleDebugger(),
-            toggleDebugPanels: () => actions.toggleDebugPanels(),
-            togglePause: () => (loop.isRunning() ? loop.stop(false) : loop.go()),
-            toggleFast: () => actions.toggleFast(),
-            openPrinter: () => actions.openPrinter(),
-            openRewind: () => actions.openRewind(),
-            openMediaDrive: (shift) => actions.openMedia(shift ? 1 : 0),
-            openMediaTape: () => actions.openMedia("tape"),
-        };
-        for (const shortcut of Shortcuts) {
-            if (!shortcut.key) continue;
-            const run = runners[shortcut.run];
-            keyboard.registerAltKeyHandler(keyCodes[shortcut.key], (down, _code, shift) => {
+        for (const { key, run } of shortcuts) {
+            const code = keyCodes[key];
+            if (code === undefined) throw new Error(`Unknown shortcut key: ${key}`);
+            keyboard.registerAltKeyHandler(code, (down, _code, shift) => {
                 if (down) run(shift);
             });
         }
@@ -105,7 +89,6 @@ export class KeyboardSetup {
             actions.onAnyKeyDown();
             keyboard.keyDown(evt);
         });
-        listen("keypress", (evt) => this.keyPress(evt));
         listen("keyup", (evt) => keyboard.keyUp(evt));
         listen("paste", (evt) => {
             if (document.activeElement?.id !== PasteBoxId && typingIntoField()) return;
@@ -127,16 +110,5 @@ export class KeyboardSetup {
     dispose() {
         this.listeners.abort();
         this.keyboard.cancelPaste();
-    }
-
-    /**
-     * While the machine is stopped, the panels' keys, and a pause's, are the characters they print, not positions.
-     * While it runs every key is the machine's.
-     */
-    keyPress(evt) {
-        if (inKeyboardSink() || typingIntoField()) return;
-        const { mode } = this.loop;
-        if (mode !== RunMode.paused && mode !== RunMode.debugging) return;
-        if (this.keys.press(evt.key)) evt.preventDefault();
     }
 }

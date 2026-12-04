@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fillHelp } from "../../src/web/help.js";
-import { labelPageShortcuts, shortcutLabel, Shortcuts } from "../../src/web/shortcuts.js";
+import { labelPageShortcuts, shortcutLabel, Shortcuts, shortcutsRunning } from "../../src/web/shortcuts.js";
 import { domFromIndexHtml, teardownDom } from "./helpers.js";
 
 const readme = readFileSync("README.md", "utf8");
@@ -18,6 +18,17 @@ describe("Emulator shortcuts", () => {
             if (!shortcut.key) continue;
             expect(shortcut.run, shortcut.combo).toBeTruthy();
         }
+    });
+
+    it("runs each keyed row's runner with whether Shift is held, and refuses a row nothing runs", () => {
+        const keyed = Shortcuts.filter(({ key }) => key);
+        const runners = Object.fromEntries(keyed.map(({ run }) => [run, vi.fn()]));
+        const shortcuts = shortcutsRunning(runners);
+        for (const [index, { run }] of shortcuts.entries()) run(index % 2 === 1);
+        expect(shortcuts.map(({ key }) => key)).toEqual(keyed.map(({ key }) => key));
+        expect(keyed.map(({ run }) => runners[run].mock.calls)).toEqual(keyed.map((_, index) => [[index % 2 === 1]]));
+        delete runners.togglePause;
+        expect(() => shortcutsRunning(runners)).toThrow("Nothing runs Alt-P");
     });
 
     it("is listed in the README, exactly and in the same words", () => {
