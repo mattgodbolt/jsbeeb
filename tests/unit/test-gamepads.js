@@ -4,6 +4,7 @@ import { GamePad } from "../../src/web/gamepads.js";
 import { BBC } from "../../src/keymap.js";
 import { ATOM } from "../../src/keymap-atom.js";
 import { findModel } from "../../src/models.js";
+import { JoystickLines } from "../../src/digital-joystick.js";
 
 const bbcGamepad = () => new GamePad(findModel("B-DFS1.2"));
 
@@ -108,6 +109,35 @@ describe("GamePad", function () {
             const polled = pads.map((pressed) => pressed && pad(pressed));
             bbcGamepad().update({ keyboardInterface: {}, sysvia, config: { getGamepads: () => polled } });
             expect(sysvia.setGamepadFire).toHaveBeenCalledWith(...expected);
+        });
+    });
+
+    describe("on the Compact's joystick port", () => {
+        const { fire, left, down, up, right } = JoystickLines;
+        const compactPad = ({ buttons = {}, axes = [0, 0, 0, 0] }) => ({
+            buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: !!buttons[i] })),
+            axes,
+        });
+
+        it.each([
+            ["no gamepad", null, 0],
+            ["A for FIRE", { buttons: { 0: true } }, fire],
+            ["the D-pad", { buttons: { 12: true, 14: true } }, up | left],
+            ["the D-pad the other way", { buttons: { 13: true, 15: true } }, down | right],
+            ["the left stick", { axes: [0.9, -0.9, 0, 0] }, right | up],
+            ["the left stick, barely moved", { axes: [0.1, 0.1, 0, 0] }, 0],
+            ["the right stick, which is not the joystick's", { axes: [0, 0, 0.9, 0.9] }, 0],
+            ["FIRE1, which is the BBC's", { buttons: { 10: true } }, 0],
+        ])("holds the lines for %s, and leaves the System VIA's FIRE buttons alone", (_, pressed, expected) => {
+            const processor = {
+                keyboardInterface: { keyDownRaw: vi.fn(), keyUpRaw: vi.fn() },
+                sysvia: { setGamepadFire: vi.fn() },
+                digitalJoystick: { setLines: vi.fn() },
+                config: { getGamepads: () => [pressed && compactPad(pressed)] },
+            };
+            new GamePad(findModel("MasterCompact")).update(processor);
+            expect(processor.digitalJoystick.setLines).toHaveBeenCalledWith(expected);
+            expect(processor.sysvia.setGamepadFire).not.toHaveBeenCalled();
         });
     });
 });

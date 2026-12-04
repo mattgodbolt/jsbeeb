@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Scheduler } from "../../src/scheduler.js";
 import { UserVia } from "../../src/via.js";
 import { UserViaPanel } from "../../src/web/uservia-panel.js";
+import { findModel } from "../../src/models.js";
 import { PanelArrangement } from "../../src/web/floating-panel.js";
 import { decodedMeanings, decodedRow, teardownDom, ViaRegister } from "./helpers.js";
 
@@ -16,15 +17,17 @@ describe("UserViaPanel", () => {
     let panel;
     let userPortInputs;
 
-    beforeEach(() => {
+    const showing = (model) => {
         scheduler = new Scheduler();
         userPortInputs = 0xff;
         via = new UserVia({ interrupt: 0 }, scheduler, { read: () => userPortInputs, write: () => {} });
         panel = new UserViaPanel({
-            cpu: { uservia: via },
+            cpu: { uservia: via, model: findModel(model) },
             arrangement: new PanelArrangement(() => window.localStorage),
         });
-    });
+    };
+
+    beforeEach(() => showing("B-DFS1.2"));
 
     afterEach(teardownDom);
 
@@ -80,6 +83,21 @@ describe("UserViaPanel", () => {
             "-SR",
             "+CA1 printer ack",
             "-CA2 printer strobe",
+        ]);
+    });
+
+    it("names the Compact's joystick lines, lit while pressed, and its CB lines as the joystick port's", async () => {
+        await teardownDom();
+        showing("MasterCompact");
+        userPortInputs = 0xff & ~0x11;
+        via.write(DDRB, 0x00);
+        panel.update();
+        expect(meanings("PB")).toEqual(["+PB7", "+PB6", "+PB5", "+right", "-up", "-down", "-left", "+fire"]);
+        expect(titles("PB")[3]).toBe("PB4, active low: the joystick's right");
+        expect(titles("PB")[0]).toBe("PB7 not on the joystick port: an input, read high");
+        expect(meanings("PCR").slice(2)).toEqual([
+            "CB1 joystick port: falling edge",
+            "CB2 joystick port: falling edge",
         ]);
     });
 });

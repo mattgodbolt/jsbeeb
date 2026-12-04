@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { defaultCmos } from "../../src/cmos.js";
 import { defaultEeprom } from "../../src/pcd8572.js";
+import { JoystickLines } from "../../src/digital-joystick.js";
 import { TestMachine } from "../../src/test-machine.js";
 import { Video } from "../../src/video.js";
 import { bootedTestMachine, screenLines } from "./helpers.js";
@@ -175,6 +176,33 @@ describe.each([
         machine.loadDiscData(blankAdfsL(), "blank.adl");
         await machine.runUntilInput(10);
         expect(screenLines(machine)).toEqual(["Acorn MOS", "Acorn ADFS", "BASIC", ">"]);
+    });
+});
+
+describe("the Master Compact's joystick", () => {
+    const HoldSeconds = 1;
+
+    it("is what MOS 5.10 reads into ADVAL(0)'s switches, and steers ADVAL(1) and ADVAL(2) while held", async () => {
+        const machine = await bootedTestMachine("MasterCompact", undefined, 10);
+        const joystick = machine.processor.digitalJoystick;
+        const hold = async (lines) => {
+            joystick.setLines(lines);
+            await machine.runFor(HoldSeconds * machine.model.cyclesPerSecond);
+        };
+        const printed = async (expression) => {
+            await machine.type(`PRINT ${expression}`);
+            await machine.runUntilInput(10);
+            return screenLines(machine).at(-2).trim();
+        };
+
+        await hold(JoystickLines.right | JoystickLines.fire);
+        // ADVAL(0)'s switches run right, up, down, left from bit 7, and FIRE in bit 0.
+        expect(await printed("~ADVAL(0) AND &FF")).toBe("81");
+        await hold(JoystickLines.left | JoystickLines.up);
+        expect(await printed("~ADVAL(0) AND &FF")).toBe("50");
+        expect(await printed("ADVAL(1)>0 AND ADVAL(2)>0")).toBe("-1");
+        await hold(0);
+        expect(await printed("ADVAL(0) AND &FF")).toBe("0");
     });
 });
 

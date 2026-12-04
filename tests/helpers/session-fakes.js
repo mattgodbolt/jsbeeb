@@ -80,6 +80,7 @@ export function fakeProcessor({ cycles = 1000 } = {}) {
             cmos: new Cmos(null),
         },
         amxMouse: { hold: vi.fn() },
+        digitalJoystick: { hold: vi.fn() },
     };
     return processor;
 }

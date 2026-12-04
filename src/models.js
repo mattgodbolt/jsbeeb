@@ -35,6 +35,7 @@ class Model {
         fdcVariant,
         hasEeprom,
         hasAdc = !isAtom,
+        hasDigitalJoystick,
         takesCoProcessor = !isAtom,
         has1MHzBus = !isAtom,
         cmosOverride,
@@ -85,6 +86,8 @@ class Model {
         // The Compact keeps its settings in an EEPROM in place of the clock chip.
         this.hasEeprom = !!hasEeprom;
         this.hasAdc = hasAdc;
+        // A joystick port on the user VIA, in place of the analogue port.
+        this.hasDigitalJoystick = !!hasDigitalJoystick;
         this.takesCoProcessor = takesCoProcessor;
         // The Music 5000, the teletext adaptor and the MIDI interfaces are fitted to it.
         this.has1MHzBus = has1MHzBus;
@@ -273,6 +276,7 @@ export const allModels = [
         fdcVariant: WdFdcVariant.wd1772,
         hasEeprom: true,
         hasAdc: false,
+        hasDigitalJoystick: true,
         takesCoProcessor: false,
         // Its cartridge port gives a 2MHz bus, which is not the same.
         has1MHzBus: false,

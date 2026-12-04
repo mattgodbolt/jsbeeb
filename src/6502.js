@@ -8,6 +8,7 @@ import { Scheduler } from "./scheduler.js";
 import { TouchScreen } from "./touchscreen.js";
 import { AmxMouse } from "./amx-mouse.js";
 import { TeletextAdaptor } from "./teletext_adaptor.js";
+import { DigitalJoystick } from "./digital-joystick.js";
 import { Filestore } from "./filestore.js";
 import { VdfsHost } from "./vdfs-host.js";
 import { PortBase as VdfsPortBase, VdfsRom, inertRead } from "./vdfs-protocol.js";
@@ -893,8 +894,14 @@ export class Cpu6502 extends Base6502 {
             initialLayout: this.keyLayout,
         });
         this.amxMouse = this.config.hasAmxMouse && !this.model.isAtom ? new AmxMouse(this.scheduler) : null;
-        this.uservia = new via.UserVia(this, this.scheduler, this.amxMouse ?? this.config.userPort);
+        this.digitalJoystick = this.model.hasDigitalJoystick && !this.amxMouse ? new DigitalJoystick() : null;
+        this.uservia = new via.UserVia(
+            this,
+            this.scheduler,
+            this.amxMouse ?? this.digitalJoystick ?? this.config.userPort,
+        );
         this.amxMouse?.connect(this.uservia);
+        this.digitalJoystick?.connect(this.uservia);
         this.acia = new Acia(this, this.soundChip.toneGenerator, this.scheduler, this.relayNoise);
         this.midiAcia = this.hasMidiInterface
             ? new Midi6850(

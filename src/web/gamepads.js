@@ -1,3 +1,5 @@
+import { JoystickLines } from "../digital-joystick.js";
+
 /** Each stick direction as [axis, direction], in the browser's standard mapping. */
 const LeftStick = { up: [1, -1], down: [1, 1], left: [0, -1], right: [0, 1] };
 const RightStick = { up: [3, -1], down: [3, 1], left: [2, -1], right: [2, 1] };
@@ -37,6 +39,21 @@ const Controls = {
     LEFT3: { buttons: [3], axes: [] },
     RIGHT3: { buttons: [1], axes: [] },
 };
+
+const AButton = 0;
+const DPad = { up: 12, down: 13, left: 14, right: 15 };
+
+/** The Compact's joystick lines a pad holds: A for FIRE, and the D-pad or the left stick for the directions. */
+function joystickLines(pad, [stickX, stickY]) {
+    const held = (button) => !!pad.buttons[button]?.pressed;
+    let lines = 0;
+    if (held(AButton)) lines |= JoystickLines.fire;
+    if (held(DPad.left) || stickX < 0) lines |= JoystickLines.left;
+    if (held(DPad.right) || stickX > 0) lines |= JoystickLines.right;
+    if (held(DPad.up) || stickY < 0) lines |= JoystickLines.up;
+    if (held(DPad.down) || stickY > 0) lines |= JoystickLines.down;
+    return lines;
+}
 
 export class GamePad {
     /**
@@ -82,7 +99,8 @@ export class GamePad {
     }
 
     /**
-     * Reads the pads, once a frame: presses the keys mapped to their controls and latches the FIRE buttons.
+     * Reads the pads, once a frame: presses the keys mapped to their controls and latches the FIRE buttons, or on the
+     * Compact its joystick.
      * @param {object} processor - the emulated machine
      */
     update(processor) {
@@ -90,10 +108,11 @@ export class GamePad {
         const pads = processor.config.getGamepads();
         const pad = pads[0];
         // FIRE1 on a second pad is the second fire button.
-        processor.sysvia.setGamepadFire(
-            !!pad?.buttons[10]?.pressed,
-            !!pad && (!!pad.buttons[11]?.pressed || !!pads[1]?.buttons[10]?.pressed),
-        );
+        if (!processor.digitalJoystick)
+            processor.sysvia.setGamepadFire(
+                !!pad?.buttons[10]?.pressed,
+                !!pad && (!!pad.buttons[11]?.pressed || !!pads[1]?.buttons[10]?.pressed),
+            );
         if (pad && !this.gamepad0) {
             this.gamepadButtons = new Array(16).fill(false);
             this.gamepadAxes = [0, 0, 0, 0];
@@ -166,5 +185,6 @@ export class GamePad {
                 }
             }
         }
+        processor.digitalJoystick?.setLines(pad ? joystickLines(pad, this.gamepadAxes) : 0);
     }
 }
