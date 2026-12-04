@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reloadSnapshotMedia } from "../../src/web/snapshot-media.js";
 import { snapshotMedia } from "../../src/snapshot.js";
 import { DiscLayout } from "../../src/disc.js";
-import { MediaSlots } from "../../src/web/media-slots.js";
+import { MediaSlots, SlotInstalledEvent } from "../../src/web/media-slots.js";
 import { RecentMedia } from "../../src/web/media-catalogue.js";
 import { followMedia } from "../../src/web/media-reports.js";
 import { Drives } from "../../src/web/drives.js";
@@ -18,6 +18,7 @@ describe("reloading a snapshot's media", () => {
     let deps;
     let fdc;
     let slots;
+    let recent;
     let sent;
 
     beforeEach(() => {
@@ -33,7 +34,9 @@ describe("reloading a snapshot's media", () => {
             hasDiscDrives: true,
             driveTracks: [DriveTracks.auto, DriveTracks.auto],
         });
-        slots = new MediaSlots({ loader: deps.media, drives, processor: { fdc }, recent: new RecentMedia(null) });
+        slots = new MediaSlots({ loader: deps.media, drives, processor: { fdc } });
+        recent = new RecentMedia(null);
+        slots.addEventListener(SlotInstalledEvent.type, recent.noteInstall);
         followMedia({ slots, drives }, deps.urlState);
         deps.media.slots = slots;
     });
@@ -62,7 +65,7 @@ describe("reloading a snapshot's media", () => {
         expect(deps.media.loadDiscImage).toHaveBeenCalledWith("sth:ELITE.zip", DiscLayout.contiguous);
         expect(fdc.drives[0].disc).toBe(loaded);
         expect(deps.urlState.params).toEqual({ disc1: "sth:ELITE.zip" });
-        expect(slots.recent.entries).toEqual([]);
+        expect(recent.entries).toEqual([]);
         expect(sent("media_load")).toEqual([expect.objectContaining({ slot: "drive0", entry: "restore" })]);
         expect(toasts()).toEqual([]);
     });

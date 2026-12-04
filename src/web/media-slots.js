@@ -14,11 +14,16 @@ export const LoadResult = Object.freeze({
 export class SlotInstalledEvent extends Event {
     static type = "installed";
 
-    /** @param {Slot} slot */
-    constructor(slot) {
+    /**
+     * @param {Slot} slot
+     * @param {boolean} recent whether what went in counts as loaded recently
+     */
+    constructor(slot, recent) {
         super(SlotInstalledEvent.type);
         /** @type {Slot} */
         this.slot = slot;
+        /** @type {boolean} */
+        this.recent = recent;
     }
 }
 
@@ -121,16 +126,14 @@ export class MediaSlots extends EventTarget {
      * @param {object} deps
      * @param {object} deps.loader fetches a reference into a disc or a tape (loadDiscImage, loadTapeImage)
      * @param {import("./drives.js").Drives} deps.drives
-     * @param {import("./media-catalogue.js").RecentMedia} deps.recent keeps what was loaded recently
      * @param {(description: string, error: unknown) => void} deps.onLoadFailure told of each load that fails
      */
-    constructor({ loader, drives, processor, recent, onLoadFailure }) {
+    constructor({ loader, drives, processor, onLoadFailure }) {
         super();
         this.onLoadFailure = onLoadFailure;
         this.loader = loader;
         this.drives = drives;
         this.processor = processor;
-        this.recent = recent;
         this.driveSlots = [0, 1].map((index) => new Slot(this, "disc", index));
         this.deck = new Slot(this, "tape", 0);
         this.disposed = false;
@@ -247,8 +250,7 @@ export class MediaSlots extends EventTarget {
         else this.drives.eject(slot.index);
         slot.ref = media ? ref : undefined;
         slot.inUrl = inUrl;
-        if (recent && slot.ref) this.recent.note(slot.ref, slot.kind);
-        this.dispatchEvent(new SlotInstalledEvent(slot));
+        this.dispatchEvent(new SlotInstalledEvent(slot, recent && !!slot.ref));
         this.changed(slot);
     }
 

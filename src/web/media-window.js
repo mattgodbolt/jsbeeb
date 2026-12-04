@@ -115,13 +115,20 @@ export class MediaWindow {
         arrangement,
         urlState,
         modals,
+        recent,
+        isSnapshotFile,
+        loadSnapshot,
     }) {
         this.media = media;
+        this.recent = recent;
+        this.isSnapshotFile = isSnapshotFile;
+        this.loadSnapshot = loadSnapshot;
+        this.confirm = (...question) => modals.confirm(...question);
         this.dfsDrop = new DfsDrop({
             media,
             drives,
             choose: (...question) => modals.choose(...question),
-            confirm: (...question) => modals.confirm(...question),
+            confirm: this.confirm,
         });
         this.urlState = urlState;
         this.slots = media.slots;
@@ -318,7 +325,7 @@ export class MediaWindow {
                 await this.openFile(given[0].file, title, entry);
                 return;
             }
-            const route = await routeDrop(given, (name) => this.media.isSnapshotFile(name));
+            const route = await routeDrop(given, (name) => this.isSnapshotFile(name));
             if ("media" in route) {
                 await this.openFile(route.media, title, entry);
                 return;
@@ -350,8 +357,14 @@ export class MediaWindow {
      */
     async openFile(file, title, entry) {
         try {
+            const buffer = await file.arrayBuffer();
+            if (this.isSnapshotFile(file.name, buffer)) {
+                if (!(await this.loadSnapshot(file, buffer))) return;
+                toast(`Restored the state saved in ${file.name}.`, { title });
+                this.close();
+                return;
+            }
             const opened = await this.media.openFile(file, this.targetDrive, entry);
-            if (!opened) return;
             toast(opened.words, { title });
             if (opened.kind === "disc") this.loaded(opened.driveIndex);
             this.close();
@@ -455,7 +468,7 @@ export class MediaWindow {
         );
         section
             .querySelector(".bay-save-ssd")
-            .addEventListener("click", () => this.drives.downloadSsdOrDsd(driveIndex));
+            .addEventListener("click", () => this.drives.downloadSsdOrDsd(driveIndex, { confirm: this.confirm }));
         section.querySelector(".bay-save-hfe").addEventListener("click", () => this.drives.downloadHfe(driveIndex));
         section.querySelector(".bay-save-drive").addEventListener("click", () => this.offerCopyToDrive(driveIndex));
         bay.save.title = `Download drive ${driveIndex}'s disc as an image`;
@@ -794,7 +807,7 @@ export class MediaWindow {
 
     /** The rows that were loaded lately, newest first, each reference once. */
     recentAmong(shown) {
-        const { recent } = this.slots;
+        const { recent } = this;
         const ranked = new Map();
         for (const d of shown) {
             const rank = recent.rank(d);
@@ -945,7 +958,7 @@ export class MediaWindow {
                 boot: this.decideBoot(driveIndex, d, { shift, boot }).boots,
             }))
         ) {
-            this.slots.recent.note(d.ref, "disc");
+            this.recent.note(d.ref, "disc");
             return;
         }
         const asked = (this.asked[driveIndex] = { shift, boot });
@@ -1027,7 +1040,7 @@ export class MediaWindow {
         this.list.newDiscForm.hidden = true;
         if (copyFrom === null && where === "browser")
             return this.loadDisc(driveIndex, describeBrowserDisc(name), { boot: false, entry: "create" });
-        const copied = copyFrom === null ? null : await this.drives.sectorImage(copyFrom);
+        const copied = copyFrom === null ? null : await this.drives.sectorImage(copyFrom, { confirm: this.confirm });
         if (copyFrom !== null && !copied) return;
         const layout = this.drives.layoutForDrive(driveIndex);
         const making = { ref: undefined, kind: "disc", title: name, publisher: "", detail: "", source: "gdrive" };

@@ -46,14 +46,11 @@ export class FilesChangedEvent extends Event {
 export class MediaLoader extends EventTarget {
     /**
      * @param {object} deps
-     * @param {Function} deps.isSnapshotFile says whether a dropped file is a save state
-     * @param {Function} deps.loadSnapshot restores a dropped save state
-     * @param {import("./media-catalogue.js").RecentMedia} deps.recent keeps what was loaded recently
      * @param {(notice: { message: string, title: string }) => void} deps.onNotice
      * @param {(description: string, error: unknown) => void} deps.onLoadFailure told of each load into a slot that
      *   fails
      */
-    constructor({ processor, model, drives, isSnapshotFile, loadSnapshot, recent, onNotice, onLoadFailure }) {
+    constructor({ processor, model, drives, onNotice, onLoadFailure }) {
         super();
         this.processor = processor;
         this.model = model;
@@ -61,10 +58,8 @@ export class MediaLoader extends EventTarget {
         this.resolver = new MediaResolver();
         this.driveSource = null;
         this.browserSource = null;
-        this.isSnapshotFile = isSnapshotFile;
-        this.loadSnapshot = loadSnapshot;
         this.onNotice = onNotice;
-        this.slots = new MediaSlots({ loader: this, drives, processor, recent, onLoadFailure });
+        this.slots = new MediaSlots({ loader: this, drives, processor, onLoadFailure });
         this.listers = new Map();
         this.describers = new Map();
         /** Files opened this session, by key: the only media the URL cannot name. */
@@ -150,18 +145,13 @@ export class MediaLoader extends EventTarget {
     }
 
     /**
-     * A file from this computer, into whatever it is for: a save state is
-     * restored, a tape goes in the deck, anything else into the named drive.
+     * A disc or tape file from this computer: a tape goes in the deck, anything else into the named drive.
      *
-     * @returns {Promise<?{kind: string, name: string, ref?: string, driveIndex?: number, words: string}>}
-     *   what happened, with words for a toast; null when a restore failed and has been reported already
+     * @returns {Promise<{kind: string, name: string, ref: string, driveIndex?: number, words: string}>}
+     *   what happened, with words for a toast
      */
     async openFile(file, driveIndex = 0, entry) {
         const arrayBuffer = await file.arrayBuffer();
-        if (this.isSnapshotFile(file.name, arrayBuffer)) {
-            if (!(await this.loadSnapshot(file, arrayBuffer))) return null;
-            return { kind: "snapshot", name: file.name, words: `Restored the state saved in ${file.name}.` };
-        }
         // What a zip holds decides whether it is a tape or a disc, so it is opened first.
         const { name, data, ignored } = await openIfZip(file.name, new Uint8Array(arrayBuffer));
         this.noteIgnoredFiles(name, ignored);

@@ -6,7 +6,7 @@ import { isSnapshotFile } from "../../src/web/snapshot-ui.js";
 import { PanelArrangement } from "../../src/web/floating-panel.js";
 import { MachineRequirements, RecentMedia, describeRef, describeSessionFile } from "../../src/web/media-catalogue.js";
 import { MachineSwitch } from "../../src/web/machine-switch.js";
-import { MediaSlots } from "../../src/web/media-slots.js";
+import { MediaSlots, SlotInstalledEvent } from "../../src/web/media-slots.js";
 import { FilesChangedEvent } from "../../src/web/media-loader.js";
 import { TickEvent } from "../../src/web/emulation-loop.js";
 import { followMedia } from "../../src/web/media-reports.js";
@@ -60,6 +60,7 @@ const sessionMine = { ...elite, ref: "session:mine.ssd", title: "mine.ssd", sour
 
 describe("MediaWindow", () => {
     let deps;
+    let recent;
     let fdc;
     let tapeInterface;
     let loop;
@@ -88,7 +89,6 @@ describe("MediaWindow", () => {
             fdc,
             hasDiscDrives: true,
             driveTracks: [DriveTracks.auto, DriveTracks.auto],
-            confirm: vi.fn(),
             onNotice: notify,
         });
         const processor = { fdc, tapeInterface, hasTube: false, reset: vi.fn() };
@@ -98,16 +98,16 @@ describe("MediaWindow", () => {
             loadDiscImage: vi.fn(),
             loadTapeImage: vi.fn(),
             openFile: vi.fn(),
-            isSnapshotFile,
             loadDiscFile: vi.fn(),
         });
         media.slots = new MediaSlots({
             loader: media,
             drives,
             processor,
-            recent: new RecentMedia(() => window.localStorage),
             onLoadFailure: reportLoadFailure,
         });
+        recent = new RecentMedia(() => window.localStorage);
+        media.slots.addEventListener(SlotInstalledEvent.type, recent.noteInstall);
         followMedia({ slots: media.slots, drives }, urlState);
         vi.spyOn(urlState, "set");
         const model = { isAtom: false, hasDiscDrives: true };
@@ -130,6 +130,9 @@ describe("MediaWindow", () => {
             machineSwitch: new MachineSwitch({ model, processor, urlState, modals: { confirm } }),
             urlState,
             modals: { choose: vi.fn(), confirm },
+            recent,
+            isSnapshotFile,
+            loadSnapshot: vi.fn(),
         };
     });
 
@@ -141,7 +144,10 @@ describe("MediaWindow", () => {
     });
 
     const byId = (id) => document.getElementById(id);
-    const make = () => (made = new MediaWindow(deps));
+    const make = () => {
+        made?.dispose();
+        return (made = new MediaWindow(deps));
+    };
     const autobootChanges = () => urlState.set.mock.calls.filter(([changes]) => "autoboot" in changes);
     const panel = () => byId("media-panel");
     const bay = (driveIndex) => document.querySelector(`.bay[data-drive="${driveIndex}"]`);
@@ -381,7 +387,7 @@ describe("MediaWindow", () => {
             bay(1).querySelector(".bay-save-hfe").click();
             bay(1).querySelector(".bay-surface").click();
             bay(1).querySelector(".bay-report").click();
-            expect(ssdSave).toHaveBeenCalledWith(1);
+            expect(ssdSave).toHaveBeenCalledWith(1, { confirm: expect.any(Function) });
             expect(hfeSave).toHaveBeenCalledWith(1);
             expect(deps.visualiser.openOn).toHaveBeenCalledWith(1);
             expect(deps.visualiser.openReport).toHaveBeenCalledWith(1);
@@ -1179,17 +1185,26 @@ describe("MediaWindow", () => {
             expect(deps.media.listAll).toHaveBeenCalledTimes(2);
         });
 
-        it("stays open, with no toast, when a save state could not be restored", async () => {
-            let finishOpen;
-            deps.media.openFile.mockReturnValue(new Promise((resolve) => (finishOpen = resolve)));
-            await openWith([]);
-            pickFile("bad.snp");
-            await vi.waitFor(() => expect(deps.media.openFile).toHaveBeenCalled());
-            finishOpen(null);
-            await new Promise((resolve) => setTimeout(resolve, 0));
-            expect(panel().hidden).toBe(false);
-            expect(toasts()).toEqual([]);
-        });
+        it.each([
+            [true, true, [expect.stringContaining("Restored the state saved in state.snp.")]],
+            [false, false, []],
+        ])(
+            "restores a save state, not putting it in a drive; restored %s, it closes %s",
+            async (restored, closes, said) => {
+                let finishRestore;
+                deps.loadSnapshot.mockReturnValue(new Promise((resolve) => (finishRestore = resolve)));
+                await openWith([]);
+                pickFile("state.snp");
+                await vi.waitFor(() =>
+                    expect(deps.loadSnapshot).toHaveBeenCalledWith(expect.anything(), expect.any(ArrayBuffer)),
+                );
+                finishRestore(restored);
+                await new Promise((resolve) => setTimeout(resolve, 0));
+                expect(panel().hidden).toBe(closes);
+                expect(toasts()).toEqual(said);
+                expect(deps.media.openFile).not.toHaveBeenCalled();
+            },
+        );
 
         it.each([
             ["picked in the footer", pickFile, "mine.ssd"],
@@ -1254,7 +1269,7 @@ describe("MediaWindow", () => {
             expect(sessionStorage.getItem("jsbeeb-pending-switch")).toBe("Switched to a BBC Master 128 for Paradroid");
             expect(confirm).not.toHaveBeenCalled();
             expect(deps.media.loadDiscImage).not.toHaveBeenCalled();
-            expect(slots().recent.rank(paradroid)).toBe(0);
+            expect(recent.rank(paradroid)).toBe(0);
         });
 
         it("switches an Atom without asking on Enter, and boots the disc on the machine it switches to", async () => {
@@ -1285,7 +1300,7 @@ describe("MediaWindow", () => {
                 "Load it here",
             );
             expect(deps.media.loadDiscImage).not.toHaveBeenCalled();
-            expect(slots().recent.rank(paradroid)).toBe(0);
+            expect(recent.rank(paradroid)).toBe(0);
             shiftClick(rowMain());
             await vi.waitFor(() => expect(deps.media.loadDiscImage).toHaveBeenCalledWith(paradroid.ref, "auto"));
             await vi.waitFor(() => expect(window.isOpen).toBe(false));

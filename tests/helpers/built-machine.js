@@ -1,7 +1,6 @@
 import { vi } from "vitest";
 
 import { buildMachine } from "../../src/web/build-machine.js";
-import { RecentMedia } from "../../src/web/media-catalogue.js";
 import { GamePad } from "../../src/web/gamepads.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { findModel } from "../../src/models.js";
@@ -46,14 +45,10 @@ export function built(settings = {}, options = {}) {
         settings: settingsFor(settings),
         parsedQuery: { glEnabled: false, noseek: true },
         cmosStorage: () => window.localStorage,
-        recent: new RecentMedia(null),
         keyboardTarget: target,
         driveTracks: [DriveTracks.auto, DriveTracks.auto],
         gamepad: new GamePad(model),
         midiOutput: null,
-        isSnapshotFile: () => false,
-        loadSnapshot: async () => false,
-        confirm: async () => false,
         onNotice() {},
         onLoadFailure() {},
         onAudioState() {},
