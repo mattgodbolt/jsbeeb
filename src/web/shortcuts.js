@@ -31,15 +31,26 @@ export const Shortcuts = [
     { combo: "Alt-1 to Alt-8", description: "Hold accessibility switch 1 to 8 down (user port PB0 to PB7)" },
 ];
 
+const ShortcutRuns = {
+    toggleDebugger: ({ dbgr }) => dbgr.toggleDebugger(),
+    toggleDebugPanels: ({ dbgr }) => dbgr.togglePanels(),
+    togglePause: ({ loop }) => (loop.isRunning() ? loop.stop(false) : loop.go()),
+    toggleFast: ({ loop }) => loop.toggleFastAsPossible(),
+    openPrinter: ({ frontPanel }) => frontPanel.checkPrinterWindow(),
+    openRewind: ({ rewindUI }) => rewindUI.open(),
+    openMediaDrive: ({ mediaWindow }, shift) => mediaWindow.openFor(shift ? 1 : 0),
+    openMediaTape: ({ mediaWindow }) => mediaWindow.openFor("tape"),
+};
+
 /**
- * The machine's shortcuts for every row with a `key`, each running what `runners` holds under the row's `run`, given
- * whether Shift is held; a row nothing runs is an error.
+ * The machine's shortcuts for every row with a `key`, run on the page's parts as `page()` gives them when the key is
+ * pressed, since the machine is built before them: `{ dbgr, loop, frontPanel, rewindUI, mediaWindow }`.
  */
-export function shortcutsRunning(runners) {
-    return Shortcuts.filter(({ key }) => key).map(({ combo, key, run }) => {
-        if (!runners[run]) throw new Error(`Nothing runs ${combo}`);
-        return { key, run: (shift) => runners[run](shift) };
-    });
+export function pageShortcuts(page) {
+    return Shortcuts.filter(({ key }) => key).map(({ key, run }) => ({
+        key,
+        run: (shift) => ShortcutRuns[run](page(), shift),
+    }));
 }
 
 /** A shortcut, or text naming some, as the keyboard prints it: ⌥ and ⇧ on a Mac. */
