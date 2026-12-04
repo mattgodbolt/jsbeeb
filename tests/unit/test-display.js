@@ -114,8 +114,8 @@ describe("Display", () => {
         expect(fakeCanvas.paint).not.toHaveBeenCalled();
     });
 
-    it("puts back the canvas it was given when disposed, where WebGL failed and a 2D copy took its place", () => {
-        // An element that has handed out a WebGL context, here one that fails to set up, never hands out a 2D one.
+    // An element that has handed out a WebGL context, here one that fails to set up, never hands out a 2D one.
+    const failWebGl = () => {
         const spent = new WeakSet();
         vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (type) {
             if (type !== "2d") {
@@ -129,13 +129,21 @@ describe("Display", () => {
         vi.spyOn(console, "log").mockImplementation(() => {});
         const holder = document.body.appendChild(document.createElement("div"));
         holder.append(screenCanvas);
-        const display = new Display({
+        return holder;
+    };
+    const onFailedWebGl = (options) =>
+        new Display({
             screenCanvas,
             model: { isMaster: false, isAtom: false },
             mode: "rgb",
             fakeVideo: true,
             onNotice: () => {},
+            ...options,
         });
+
+    it("puts back the canvas it was given when disposed, where WebGL failed and a 2D copy took its place", () => {
+        const holder = failWebGl();
+        const display = onFailedWebGl({ replaceCanvas: true });
         const copy = display.screenCanvas;
         expect(copy).not.toBe(screenCanvas);
         expect(holder.firstChild).toBe(copy);
@@ -144,6 +152,12 @@ describe("Display", () => {
 
         expect(holder.firstChild).toBe(screenCanvas);
         expect(holder.childNodes).toHaveLength(1);
+    });
+
+    it("leaves the canvas in place and fails, where WebGL failed and it may not put a copy there", () => {
+        const holder = failWebGl();
+        expect(() => onFailedWebGl()).toThrow("Unable to get a 2D context");
+        expect([...holder.childNodes]).toEqual([screenCanvas]);
     });
 
     it("applies a persistence to the canvas only while the filter that declares it is in use", () => {

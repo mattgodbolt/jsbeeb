@@ -35,8 +35,8 @@ Every listed entry is one descriptor, whichever source it came from:
   `media-catalogue.js` says the whole requirement to the user, on the running model when there is
   no `model` (and so no `name`).
   `requirementOf(entry)` in `media-catalogue.js` builds it from a manifest entry's `machine`, through
-  the table `MachineRequirements`, and its `needs`, through the `neededAs` names of the entries in
-  `src/web/parameters.js`. A name in neither table counts for nothing, so an entry whose `machine`
+  the table `MachineRequirements`, and its `needs`, through the table `MediaNeeds`, whose settings are
+  entries of `src/web/parameters.js`. A name in neither table counts for nothing, so an entry whose `machine`
   is unknown and whose `needs` are known requires the fittings alone. With no `model` the
   machine switch keeps the model it has.
 
@@ -87,7 +87,7 @@ which any remote source needs, since the browser fetches them cross-origin.
 `machine` is the machine the disc needs: `Master` is the Master 128 with DFS and no Tube,
 `MasterTurbo` the same with the 65C102 co-processor. `needs`, which jsbeeb reads but the
 manifest does not carry yet, is a list of the fittings the disc needs beyond its machine, by the
-`neededAs` names in `src/web/parameters.js`: `["VideoNuLA"]` for a disc that needs a VideoNuLA.
+names in `MediaNeeds` in `src/web/media-catalogue.js`: `["VideoNuLA"]` for a disc that needs a VideoNuLA.
 Any other field we come to read, or need the manifest to gain, is documented here in the same
 change that starts reading it.
 
