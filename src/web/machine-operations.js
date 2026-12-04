@@ -1,10 +1,10 @@
 import { resetFromHost } from "../replay.js";
-import { createSnapshot, hasCoProcessor, isSameModel, restoreSnapshot } from "../snapshot.js";
+import { createSnapshot, hasCoProcessor, isSameModel, restoreSnapshot, snapshotMedia } from "../snapshot.js";
 import { LoadSD } from "../mmc.js";
 import { loadData } from "../loader.js";
 import { Boot } from "./autoboot.js";
 import { describeRef } from "./media-catalogue.js";
-import { reloadSnapshotMedia, snapshotMedia } from "./snapshot-media.js";
+import { reloadSnapshotMedia } from "./snapshot-media.js";
 import { TickEvent } from "./emulation-loop.js";
 import { fittedLights, litLights, LightsEvent } from "./lights.js";
 
@@ -144,7 +144,7 @@ export class MachineOperations extends EventTarget {
 
     /** The machine's state now, with what puts its discs back, as `createSnapshot` gives it. */
     snapshot() {
-        return createSnapshot(this.processor, this.model, snapshotMedia(this.media.slots));
+        return createSnapshot(this.processor, this.model, snapshotMedia(this.media.slots.driveSlots));
     }
 
     /** Whether `snapshot` was taken of a machine like this one; one that is not needs the page built for it. */

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MediaLoader } from "../../src/web/media-loader.js";
 import { SnapshotUI } from "../../src/web/snapshot-ui.js";
 import { MachineOperations } from "../../src/web/machine-operations.js";
-import { snapshotToJSON } from "../../src/snapshot.js";
+import { snapshotFromJSON, snapshotToJSON } from "../../src/snapshot.js";
 import { MediaWindow } from "../../src/web/media-window.js";
 import { SlotChangedEvent } from "../../src/web/media-slots.js";
 import { PanelArrangement } from "../../src/web/floating-panel.js";
@@ -20,6 +20,10 @@ import { TestMachine } from "../../src/test-machine.js";
 import { domFromIndexHtml, fakeUrlState, teardownDom } from "../unit/helpers.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { RepoRoot } from "./helpers.js";
+import { bootedSession } from "../helpers/machine-session.js";
+import { Video } from "../../src/video.js";
+import { SoundChip } from "../../src/soundchip.js";
+import { FbHeight, FbWidth } from "../helpers/frame-capturing-video.js";
 import { DfsDropAnswer } from "../../src/web/dfs-drop.js";
 
 describe("the media window against a real machine", () => {
@@ -45,8 +49,9 @@ describe("the media window against a real machine", () => {
         search = "",
         driveTracks = [DriveTracks.auto, DriveTracks.auto],
         modals = { choose: async () => null, confirm: async () => false },
+        machineOptions,
     } = {}) => {
-        const machine = new TestMachine();
+        const machine = new TestMachine(undefined, machineOptions);
         await machine.initialise();
         const urlState = fakeUrlState(search);
         const drives = new Drives({
@@ -87,6 +92,13 @@ describe("the media window against a real machine", () => {
             modals,
         });
         return { machine, urlState, drives, media, window };
+    };
+    const withOperations = ({ machine, urlState, media }, modals) => {
+        const { processor, model } = machine;
+        const loop = Object.assign(new EventTarget(), { hold: () => () => {}, replacingState: () => {} });
+        const operations = new MachineOperations({ processor, model, loop, media });
+        const ui = new SnapshotUI({ operations, processor, model, video: { paint: vi.fn() }, urlState, modals, loop });
+        return { operations, ui };
     };
     const text = (el) => el.textContent.replace(/\s+/g, " ").trim();
     const search = async (query) => {
@@ -183,12 +195,10 @@ describe("the media window against a real machine", () => {
     });
 
     it("restores a saved state's disc, URL and pitch, and leaves everything alone when it cannot", async () => {
-        const { machine, urlState, drives, media, window } = await setUp();
+        const parts = await setUp();
+        const { machine, urlState, drives, media, window } = parts;
         const modals = { showError: vi.fn() };
-        const { processor, model } = machine;
-        const loop = Object.assign(new EventTarget(), { hold: () => () => {}, replacingState: () => {} });
-        const operations = new MachineOperations({ processor, model, loop, media });
-        const ui = new SnapshotUI({ operations, processor, model, video: { paint: vi.fn() }, urlState, modals, loop });
+        const { operations, ui } = withOperations(parts, modals);
         window.open();
         await search("elite");
         document.querySelector("#media-list .media-row-main").click();
@@ -259,6 +269,87 @@ describe("the media window against a real machine", () => {
         await search("");
         await expectRowDetail("Elite", /in drive 0/);
         await expectRowDetail("Welcome", /in drive 1/);
+    });
+
+    describe("save files shared with a headless MachineSession", () => {
+        const sessions = [];
+        afterEach(() => sessions.splice(0).forEach((session) => session.destroy()));
+
+        const headless = async () => {
+            const session = await bootedSession();
+            sessions.push(session);
+            return {
+                load: {
+                    reference: (ref) => session.loadDiscImage(ref),
+                    file: (name) => session.loadDisc(path.join(RepoRoot, "public/discs", name)),
+                },
+                enter: async (line) => {
+                    await session.type(line);
+                    return (await session.runUntilPrompt(30)).screenText;
+                },
+                save: () => snapshotToJSON(session.saveSnapshot()),
+                restore: (json) => session.loadSnapshot(snapshotFromJSON(json)),
+            };
+        };
+
+        const page = async () => {
+            // The page's own video and sound chip, whose state a save file carries.
+            const parts = await setUp({
+                machineOptions: {
+                    video: new Video(false, FbWidth * FbHeight, () => {}),
+                    soundChip: new SoundChip(() => {}),
+                },
+            });
+            const { machine, media } = parts;
+            const { operations, ui } = withOperations(parts, {
+                showError: (_, error) => {
+                    throw error;
+                },
+            });
+            await machine.runUntilInput();
+            return {
+                load: {
+                    reference: (ref) => media.slots.load(media.slots.drive(0), describeRef(ref, "disc")),
+                    file: (name) => media.loadDiscFile(name, new Uint8Array(publicFile(`discs/${name}`)), 0, "drop"),
+                },
+                enter: async (line) => {
+                    const seen = [];
+                    const capture = machine.captureText((element) => seen.push(element.text));
+                    await machine.type(line);
+                    await machine.runUntilInput();
+                    capture.stop();
+                    return seen.join("\n");
+                },
+                save: () => snapshotToJSON(operations.snapshot()),
+                restore: async (json) =>
+                    expect(await ui.loadStateFromFile(null, new TextEncoder().encode(json).buffer)).toBe(true),
+            };
+        };
+
+        const ByReference = ["disc1", "disc1Crc32", "disc1Layout"];
+        const Carried = ["disc1Crc32", "disc1ImageData", "disc1Layout", "disc1Name"];
+
+        it.each([
+            ["the session", "the page", "reference", headless, page, ByReference],
+            ["the session", "the page", "file", headless, page, Carried],
+            ["the page", "the session", "reference", page, headless, ByReference],
+            ["the page", "the session", "file", page, headless, Carried],
+        ])(
+            "%s saves a disc it wrote to, %s restores it, the disc loaded by %s",
+            async (_from, _to, form, writer, reader, keys) => {
+                const from = await writer();
+                await from.load[form]("Welcome.ssd");
+                await from.enter("*SAVE MARK 1900 1910");
+                const json = from.save();
+                expect(Object.keys(snapshotFromJSON(json).media).sort()).toEqual(keys);
+
+                const to = await reader();
+                await to.load.reference("elite.ssd");
+                await to.restore(json);
+
+                expect(await to.enter("*CAT")).toContain("MARK");
+            },
+        );
     });
 
     describe("ordinary files dropped on a drive", () => {

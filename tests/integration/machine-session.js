@@ -1,11 +1,16 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { copyFile, mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
 import { MachineSession, MaxLoggedHits } from "../../src/machine-session.js";
 import { BBC, keyCodes } from "../../src/keymap.js";
 import { ATOM } from "../../src/keymap-atom.js";
 import { PageHistory } from "../../src/replay.js";
 import { RepoRoot } from "./helpers.js";
+import { snapshotFromJSON, snapshotToJSON } from "../../src/snapshot.js";
+import { DiscLayout } from "../../src/disc.js";
 import { BootTimeout, CyclesPerSecond, bootedSession } from "../helpers/machine-session.js";
 
 const CyclesPerInterlacedFrame = 40000;
@@ -925,6 +930,115 @@ describe("MachineSession snapshots", () => {
     );
 });
 
+describe("MachineSession save files", () => {
+    const WelcomePath = path.join(RepoRoot, "public/discs/Welcome.ssd");
+    let session;
+
+    beforeEach(async () => {
+        session = await bootedSession();
+    }, BootTimeout);
+
+    afterEach(() => session.destroy());
+
+    async function enter(line) {
+        await session.type(line);
+        return (await session.runUntilPrompt(30)).screenText;
+    }
+
+    it.each([
+        ["by its reference", () => session.loadDiscImage("Welcome.ssd"), { disc1: "Welcome.ssd" }],
+        ["from a path, carrying it", () => session.loadDisc(WelcomePath), { disc1Name: "Welcome.ssd" }],
+        [
+            "from a file: URL, carrying it",
+            () => session.loadDiscImage(pathToFileURL(WelcomePath).href),
+            { disc1Name: "Welcome.ssd" },
+        ],
+    ])("brings back the machine and what it wrote to a disc loaded %s", async (_, load, names) => {
+        await load();
+        await enter("*SAVE MARK 1900 1910");
+        await enter("A%=4321");
+        const saved = snapshotFromJSON(snapshotToJSON(session.saveSnapshot()));
+        expect(saved.media).toMatchObject({ ...names, disc1Layout: DiscLayout.contiguous });
+        expect(saved.media.disc1).toBe(names.disc1);
+        expect(Object.keys(saved.state.fdc.drives[0].disc.dirtyTracks)).not.toHaveLength(0);
+
+        await session.loadDiscImage("elite.ssd");
+        await enter("A%=1");
+        await session.type('PRINT "UNREAD"');
+        await session.loadSnapshot(saved);
+
+        expect(session.drainOutput().elements).toEqual([]);
+        const again = snapshotFromJSON(snapshotToJSON(session.saveSnapshot()));
+        expect(again.media).toEqual(saved.media);
+        expect(again.state).toEqual(saved.state);
+        expect(await enter("*CAT")).toContain("MARK");
+        expect(await enter("PRINT A%")).toContain("4321");
+    });
+
+    it("refuses a file from another model, leaving the drives alone", async () => {
+        await session.loadDiscImage("Welcome.ssd");
+        const saved = session.saveSnapshot();
+        const master = new MachineSession("Master");
+        await master.initialise();
+
+        try {
+            await expect(master.loadSnapshot(saved)).rejects.toThrow("Model mismatch");
+            expect(master.saveSnapshot().media).toBeUndefined();
+        } finally {
+            master.destroy();
+        }
+    });
+
+    it("refuses to save an Atom, whose headless sound chip the page could not restore", async () => {
+        const atom = new MachineSession("Atom-Tape");
+        await atom.initialise();
+        try {
+            expect(() => atom.saveSnapshot()).toThrow("no sound chip state");
+        } finally {
+            atom.destroy();
+        }
+    });
+
+    it("carries a file: disc under its file name as written, not as the URL encodes it", async () => {
+        const folder = await mkdtemp(path.join(os.tmpdir(), "save-file-"));
+        try {
+            const spaced = path.join(folder, "My Disc.ssd");
+            await copyFile(WelcomePath, spaced);
+            await session.loadDiscImage(pathToFileURL(spaced).href);
+            expect(session.saveSnapshot().media.disc1Name).toBe("My Disc.ssd");
+        } finally {
+            await rm(folder, { recursive: true });
+        }
+    });
+
+    it.each([pathToFileURL(WelcomePath).href, "../discs/Welcome.ssd", "x:../package.json", "C:..\\package.json"])(
+        "refuses a file naming %s, which no save file carries, leaving the drive alone",
+        async (ref) => {
+            await session.loadDiscImage("elite.ssd");
+            const saved = session.saveSnapshot();
+            saved.media = { ...saved.media, disc1: ref };
+
+            await expect(session.loadSnapshot(saved)).rejects.toThrow("cannot name the disc");
+            expect(session.saveSnapshot().media.disc1).toBe("elite.ssd");
+        },
+    );
+
+    it.each(["local:Welcome.ssd", "gd:abc123/Welcome.ssd", "session:1/Welcome.ssd"])(
+        "takes a page-only %s from the matching disc in the drive, and asks for it when the drive has another",
+        async (ref) => {
+            session.loadDisc(WelcomePath);
+            const saved = session.saveSnapshot();
+            saved.media = { ...saved.media, disc1: ref, disc1ImageData: undefined };
+            await session.type("*SAVE MARK 1900 1910");
+            await session.runUntilPrompt(30);
+
+            await session.loadSnapshot(saved);
+            await session.loadDiscImage("elite.ssd");
+            await expect(session.loadSnapshot(saved)).rejects.toThrow("does not hold a matching disc");
+        },
+    );
+});
+
 describe("MachineSession disc images", () => {
     let session;
 
@@ -1172,6 +1286,7 @@ describe("MachineSession history", () => {
             /past a disc change in drive 0/,
         ],
         ["a restore", () => session.restore(session.snapshot()), /nothing to step back to/],
+        ["loading a save file", () => session.loadSnapshot(session.saveSnapshot()), /nothing to step back to/],
         ["a BASIC program", () => session.loadBasic('PRINT "HI"'), /past a BASIC program going into memory/],
         ["a disc", () => session.loadDiscImage("elite.ssd", 1), /past a disc change in drive 1/],
         ["a hard reset", () => session.reset(true), /nothing to step back to/],
