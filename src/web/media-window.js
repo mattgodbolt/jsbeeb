@@ -364,7 +364,7 @@ export class MediaWindow {
                 this.close();
                 return;
             }
-            const opened = await this.media.openFile(file, this.targetDrive, entry);
+            const opened = await this.media.openFile(file.name, new Uint8Array(buffer), this.targetDrive, entry);
             toast(opened.words, { title });
             if (opened.kind === "disc") this.loaded(opened.driveIndex);
             this.close();
