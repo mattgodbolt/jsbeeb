@@ -73,7 +73,7 @@ describe("buildMachine", () => {
         const pageListeners = () => {
             const live = new Set();
             const onPage = (target) => target === window || target instanceof Node;
-            // jsdom gives the window its own listener methods, not EventTarget's.
+            // Vitest's jsdom environment gives the window its own listener methods, not EventTarget's.
             for (const owner of [EventTarget.prototype, window]) {
                 const { addEventListener, removeEventListener } = owner;
                 vi.spyOn(owner, "addEventListener").mockImplementation(function (type, listener, options) {
@@ -150,8 +150,10 @@ describe("buildMachine", () => {
             window.dispatchEvent(new Event("blur"));
             expect(sysvia.hasAnyKeyDown()).toBe(false);
             expect(parts.audioHandler.windowFocused).toBe(false);
+            expect(parts.loop.emulationLeadMs).toBeGreaterThan(0);
             window.dispatchEvent(new Event("focus"));
             expect(parts.audioHandler.windowFocused).toBe(true);
+            expect(parts.loop.emulationLeadMs).toBe(0);
             parts.dispose();
         });
 
