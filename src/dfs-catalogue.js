@@ -140,7 +140,7 @@ function nextCycle(cycle) {
 
 function writeCatalogue(side, { cycle, files }) {
     side.fill(0, DfsEntrySize, DfsSectorSize);
-    side.fill(0, DfsSectorSize + DfsEntrySize, 2 * DfsSectorSize);
+    side.fill(0, DfsSectorSize + DfsEntrySize, DfsCatalogueSectors * DfsSectorSize);
     files.forEach((file, index) => {
         const names = entryAt(index);
         for (let i = 0; i < DfsNameLength; ++i)

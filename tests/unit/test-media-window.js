@@ -1191,13 +1191,13 @@ describe("MediaWindow", () => {
         });
 
         it.each([
-            ["picked in the footer", pickFile],
-            ["dropped on the page", dropFile],
-        ])("reports a file %s that could not be opened, and stays open", async (_, open) => {
+            ["picked in the footer, whatever its name", pickFile, "mine.txt"],
+            ["dropped on the page", dropFile, "mine.ssd"],
+        ])("reports a file %s that could not be opened, and stays open", async (_, open, name) => {
             quietErrors();
             deps.media.openFile.mockRejectedValue(new Error("not a disc"));
             await openWith([]);
-            open("mine.ssd");
+            open(name);
             await vi.waitFor(() => expect(toasts()).toEqual([expect.stringContaining("not a disc")]));
             expect(panel().hidden).toBe(false);
         });

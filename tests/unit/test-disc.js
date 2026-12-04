@@ -735,9 +735,12 @@ describe("a side of a disc as its sectors", () => {
         ]);
         const written = vi.fn();
         disc.addTrackWriteListener(written);
+        const physical = expandTo80 ? 14 : 7;
+        // As an HFE can leave it: longer than the standard track the rebuild lays down.
+        disc.getTrack(isSideUpper, physical).length = IbmDiscFormat.bytesPerTrack + 100;
         side[TrackSize * 7 + SectorSize * 3 + 10] = 0x42;
         writeSectorSide(disc, isSideUpper, side);
-        const physical = expandTo80 ? 14 : 7;
+        expect(disc.getTrack(isSideUpper, physical).length).toBe(IbmDiscFormat.bytesPerTrack);
         expect(written.mock.calls.map(([upper, track]) => [upper, track])).toEqual([[isSideUpper, physical]]);
         expect(sectorSide(disc, isSideUpper)).toEqual(side);
         const offset = (7 * numSides + (isSideUpper ? 1 : 0)) * TrackSize + SectorSize * 3 + 10;

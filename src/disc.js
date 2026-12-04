@@ -709,6 +709,8 @@ export function sniffSurfaceLayout(disc, isSideUpper) {
  */
 function buildSsdTrack(disc, isSideUpper, track, trackStep, sectorData) {
     const firstSector = (SsdSectorsPerTrack - ((SsdTrackSkew * track) % SsdSectorsPerTrack)) % SsdSectorsPerTrack;
+    // A track rebuilt where an HFE put it can be any length; this layout is for a standard one.
+    disc.getTrack(isSideUpper, track * trackStep).length = IbmDiscFormat.bytesPerTrack;
     const trackBuilder = disc.buildTrack(isSideUpper, track * trackStep);
     // Sync pattern at start of track, as the index pulse starts, aka GAP 5.
     trackBuilder.appendRepeatFmByte(0xff, IbmDiscFormat.stdGap1FFs).appendRepeatFmByte(0x00, IbmDiscFormat.stdSync00s);
