@@ -9,6 +9,7 @@ import { MicrophoneEvent, MicrophoneState, ScreenClickEvent } from "../../src/we
 import { AudioStateEvent } from "../../src/web/audio-handler.js";
 import { LoadFailureEvent } from "../../src/web/machine-operations.js";
 import { NoticeEvent } from "../../src/notice.js";
+import { DefaultStationId } from "../../src/econet.js";
 import { buildMachine } from "../../src/web/build-machine.js";
 import { findModel } from "../../src/models.js";
 import { built, runningMachine, stubCanvasContexts } from "../helpers/built-machine.js";
@@ -152,6 +153,7 @@ describe("buildMachine", () => {
             [{ teletextAdaptor: true }, ({ teletextAdaptor }) => !!teletextAdaptor],
             [{ amxMouse: true }, ({ amxMouse }) => !!amxMouse],
             [{ econet: { stationId: 7 } }, ({ econet }) => econet?.stationId === 7],
+            [{ econet: {} }, ({ econet }) => econet?.stationId === DefaultStationId],
             [{ midi: {} }, ({ hasMidiInterface }) => hasMidiInterface],
         ])("fits %o, and leaves it out by default", (fittings, fitted) => {
             const fitting = built({ fittings });
@@ -289,6 +291,14 @@ describe("buildMachine", () => {
             expect(audio.contexts.map((context) => context.close.mock.calls.length)).toEqual([1]);
             expect([...live].map(named)).toEqual([]);
             expect(vi.getTimerCount()).toBe(0);
+        });
+
+        it("takes a null option as one left out", async () => {
+            const parts = built({ input: { microphoneChannel: null } });
+            const said = hearing(parts, NoticeEvent, MicrophoneEvent);
+            await Promise.resolve();
+            expect(said).toEqual([]);
+            parts.dispose();
         });
 
         it("tells a listener added after it returns what it said while being built", async () => {
