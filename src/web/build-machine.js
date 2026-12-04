@@ -15,7 +15,6 @@ import { GamePad } from "./gamepads.js";
 import { DefaultAudioOutput } from "../audio-output.js";
 import { DefaultStationId } from "../econet.js";
 import { KeyLayout } from "../keymap.js";
-import { MidiInterrupt } from "../machine-spec.js";
 import { Printer } from "../printer.js";
 import { NoticeEvent } from "../notice.js";
 import { DriveTracks } from "../url-params.js";
@@ -36,38 +35,38 @@ const OptionGroups = {
         econet: null,
         midi: null,
         vdfs: null,
-        extraRoms: [],
-        bankRoms: [],
+        extraRoms: Object.freeze([]),
+        bankRoms: Object.freeze([]),
     },
     input: {
         target: undefined,
         monitor: undefined,
         imeResetField: null,
         keyLayout: KeyLayout.physical,
-        shortcuts: [],
+        shortcuts: Object.freeze([]),
         gamepad: undefined,
         mouseJoystick: false,
         microphoneChannel: undefined,
     },
     display: { mode: DisplayMode.rgb, replaceCanvas: false },
     sound: { output: DefaultAudioOutput, speakerAmount: 1, muted: false, discNoise: true },
-    drives: { tracks: [DriveTracks.auto, DriveTracks.auto] },
+    drives: { tracks: Object.freeze([DriveTracks.auto, DriveTracks.auto]) },
     tuning: {
         cpuMultiplier: 1,
-        tubeCpuMultiplier: 1,
-        videoCyclesBatch: 0,
+        tubeCpuMultiplier: undefined,
+        videoCyclesBatch: undefined,
         gl: true,
         lowLatency: true,
         fakeVideo: false,
         frameSkip: 0,
         fastTape: false,
         audioLatencyMs: undefined,
-        audioFilter: {},
+        audioFilter: Object.freeze({}),
         statsNode: null,
     },
 };
 const EconetDefaults = { stationId: DefaultStationId };
-const MidiDefaults = { address: 0xfc00, interrupt: MidiInterrupt.none, output: null };
+const MidiDefaults = { address: undefined, interrupt: undefined, output: undefined };
 const TopLevelOptions = ["canvas", "model", "cmos", ...Object.keys(OptionGroups)];
 
 /** `given` over `defaults`, an undefined value taking the default; a key `defaults` lacks is an error. */
@@ -130,7 +129,8 @@ function resolveOptions(options) {
  * back the canvas if a 2D copy took its place; and falls silent, so a load or set-up still in flight puts nothing in
  * and says nothing. A build that throws part way releases what it had built before the error goes on.
  *
- * Only `canvas` and `model` are needed. Each group's options are optional, and a key a group does not have throws.
+ * Only `canvas` and `model` are needed. Each group's options are optional, and a key a group does not have throws. A
+ * canvas that takes the keys keeps the tabindex it is given.
  *
  * @param {object} options
  * @param {HTMLCanvasElement} options.canvas the screen

@@ -4,7 +4,9 @@ import { notify } from "./reporting.js";
 
 /**
  * The site's `buildMachine` options, less `canvas` and `model`: what `settings` and the URL's `parsedQuery` choose, and
- * what the page brings, its elements in `page` (`target`, `monitor`, `imeResetField`, `gamepad`, `shortcuts`).
+ * what the page brings: its MIDI output, VDFS folder, the URL's banked ROMs and drive switches, the audio chart's
+ * `statsNode`, the `storage` the CMOS is kept in, and in `page` the rest of `input` (`target`, `monitor`,
+ * `imeResetField`, `gamepad`, `shortcuts`).
  */
 export function machineOptions({
     settings,

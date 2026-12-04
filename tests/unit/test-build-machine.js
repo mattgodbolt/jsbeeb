@@ -129,13 +129,20 @@ describe("buildMachine", () => {
         });
 
         it.each([
-            [null, 0],
-            ["-1", -1],
-        ])("gives a canvas whose tabindex is %s the tab index %s, so it can take the keys", (attribute, tabIndex) => {
+            [null, "the canvas", "0"],
+            ["-1", "the canvas", "-1"],
+            [null, "elsewhere", null],
+        ])("gives a canvas whose tabindex is %s, taking the keys %s, the tabindex %s", (attribute, takes, tabindex) => {
             const canvas = document.body.appendChild(document.createElement("canvas"));
             if (attribute !== null) canvas.setAttribute("tabindex", attribute);
-            const parts = buildMachine({ canvas, model: findModel("B-DFS1.2"), tuning: { gl: false } });
-            expect(canvas.tabIndex).toBe(tabIndex);
+            const target = takes === "elsewhere" ? document.body : undefined;
+            const parts = buildMachine({
+                canvas,
+                model: findModel("B-DFS1.2"),
+                input: { target },
+                tuning: { gl: false },
+            });
+            expect(canvas.getAttribute("tabindex")).toBe(tabindex);
             parts.dispose();
         });
 
