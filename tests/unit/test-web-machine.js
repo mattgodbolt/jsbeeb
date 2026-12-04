@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Machine, buildEmulationConfig } from "../../src/web/machine.js";
 import { nullIo } from "../../src/machine-spec.js";
-import { findModel } from "../../src/models.js";
+import { findModel, TubeModel } from "../../src/models.js";
 import { Printer } from "../../src/printer.js";
 import { NoticeEvent } from "../../src/notice.js";
 import { ReplayHistory } from "../../src/replay.js";
@@ -14,7 +14,6 @@ import { singleStep } from "../helpers/single-step.js";
 const settings = (overrides = {}) => ({
     tubeCpuMultiplier: 1,
     coProcessor: false,
-    model: { name: "B-DFS1.2" },
     hasMusic5000: false,
     hasTeletextAdaptor: false,
     hasMidiInterface: false,
@@ -25,6 +24,7 @@ const settings = (overrides = {}) => ({
 describe("buildEmulationConfig", () => {
     const build = (overrides = {}) =>
         buildEmulationConfig({
+            model: findModel("B-DFS1.2"),
             settings: settings(),
             parsedQuery: {},
             keyLayout: "physical",
@@ -49,12 +49,19 @@ describe("buildEmulationConfig", () => {
 
     it("fits a tube only when a co-processor was asked for", () => {
         expect(build().tube).toBeNull();
-        expect(build({ settings: settings({ coProcessor: true }) }).tube).toBeTruthy();
     });
 
-    it("does not fit the BBC MIDI interface to an Atom", () => {
-        const atomSettings = settings({ hasMidiInterface: true, model: findModel("Atom-Tape") });
-        expect(build({ settings: atomSettings }).hasMidiInterface).toBe(false);
+    it.each([
+        ["B-DFS1.2", TubeModel, true],
+        ["Master", findModel("Tube65C102"), true],
+        ["Atom-Tape", TubeModel, false],
+    ])("on a %s, fits the tube and the MIDI interface the model takes", (name, tube, takesMidi) => {
+        const built = build({
+            model: findModel(name),
+            settings: settings({ coProcessor: true, hasMidiInterface: true }),
+        });
+        expect(built.tube).toBe(tube);
+        expect(built.hasMidiInterface).toBe(takesMidi);
     });
 
     it("hands the selected MIDI address to the processor", () => {
