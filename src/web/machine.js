@@ -1,6 +1,7 @@
-import { machineSpec } from "../machine-spec.js";
+import { cmosFor, machineSpec } from "../machine-spec.js";
 import { describeRef } from "./media-catalogue.js";
-import { Cmos, localStoragePersistence } from "../cmos.js";
+import { localStoragePersistence } from "../cmos.js";
+import { EepromStorageFormat } from "../pcd8572.js";
 import { Econet } from "../econet.js";
 import { LoadSD } from "../mmc.js";
 import { tubeModelFor } from "../models.js";
@@ -84,15 +85,18 @@ export class Machine {
         this.onLoadFailure = onLoadFailure;
         this.econet = settings.hasEconet ? new Econet(stationId, model.cyclesPerSecond) : null;
 
-        this.cmos = new Cmos(
-            localStoragePersistence(cmosStorage, (error) =>
-                onNotice({
-                    message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
-                    title: "Settings",
-                    quietKey: "quietCmosSave",
-                }),
+        this.cmos = cmosFor(
+            model,
+            localStoragePersistence(
+                cmosStorage,
+                (error) =>
+                    onNotice({
+                        message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
+                        title: "Settings",
+                        quietKey: "quietCmosSave",
+                    }),
+                model.hasEeprom ? EepromStorageFormat : undefined,
             ),
-            model.cmosOverride,
             this.econet,
         );
 

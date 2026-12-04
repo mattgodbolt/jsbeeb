@@ -885,6 +885,7 @@ export class Cpu6502 extends Base6502 {
             soundChip: this.soundChip,
             cmos: this.cmos,
             isMaster: this.model.isMaster,
+            hasEeprom: this.model.hasEeprom,
             initialLayout: this.keyLayout,
         });
         this.amxMouse = this.config.hasAmxMouse && !this.model.isAtom ? new AmxMouse(this.scheduler) : null;

@@ -3,6 +3,8 @@ import { IrqSource } from "../../src/6502.js";
 import { SysVia, UserVia } from "../../src/via.js";
 import { Scheduler } from "../../src/scheduler.js";
 import { BBC, keyCodes } from "../../src/keymap.js";
+import { Pcd8572, defaultEeprom } from "../../src/pcd8572.js";
+import { i2cMaster } from "../helpers/i2c-master.js";
 import { expectSnapshotRoundTrips } from "../helpers/snapshot-round-trip.js";
 import { ViaRegister } from "./helpers.js";
 
@@ -454,6 +456,53 @@ describe("SysVia fire buttons", () => {
         if (mouseButton) via.setJoystickButton(0, true);
         for (const held of holds) via.holdFireButtons(held);
         expect(via.read(ORB) & FireButtonPins).toBe(expected);
+    });
+});
+
+describe("SysVia on the Master Compact's EEPROM", () => {
+    const EepromData = 1 << 4;
+    const EepromClock = 1 << 5;
+    const EepromWriteAddress = 0xa0;
+
+    function compactSysVia() {
+        return new SysVia(makeFakeCpu(), new Scheduler(), {
+            video: makeFakeVideo(),
+            soundChip: makeFakeSoundChip(),
+            cmos: new Pcd8572(null),
+            isMaster: true,
+            hasEeprom: true,
+            initialLayout: "physical",
+        });
+    }
+
+    /** A master pulling the lines low by making them outputs of a 0, as MOS 5.10 does at the end of a transfer. */
+    function masterOn(via) {
+        via.write(ORB, 0);
+        return i2cMaster(
+            {
+                drive: (scl, sda) => via.write(DDRB, (scl ? 0 : EepromClock) | (sda ? 0 : EepromData)),
+                data: () => !!(via.read(ORB) & EepromData),
+            },
+            EepromWriteAddress,
+        );
+    }
+
+    it("reads and writes the chip through PB4 and PB5", () => {
+        const master = masterOn(compactSysVia());
+        expect(master.read(11)).toBe(defaultEeprom[11]);
+        master.write(11, 0xa3);
+        expect(master.read(11)).toBe(0xa3);
+    });
+
+    it("reads the lines, not the fire buttons, on PB4 and PB5", () => {
+        const via = compactSysVia();
+        via.setGamepadFire(true, true);
+        via.setJoystickButton(0, true);
+        expect(via.read(ORB) & (EepromData | EepromClock)).toBe(EepromData | EepromClock);
+    });
+
+    it("keeps the chip part way through a read in its snapshot", async () => {
+        await expectSnapshotRoundTrips(compactSysVia, (via) => masterOn(via).startRead(11));
     });
 });
 

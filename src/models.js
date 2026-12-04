@@ -33,6 +33,7 @@ class Model {
         romSockets,
         fdc,
         fdcVariant,
+        hasEeprom,
         cmosOverride,
         takesServiceRoms = !isAtom,
         banks,
@@ -78,6 +79,8 @@ class Model {
         // bits pick. A Model B without a sideways board decodes two bits, for four.
         this.romSockets = romSockets ?? NumRomBanks;
         this.isTest = !!isTest;
+        // Whether the machine's CMOS RAM is an I2C EEPROM on system VIA PB4 and PB5, as the Compact's is.
+        this.hasEeprom = !!hasEeprom;
         this.cmosOverride = cmosOverride;
         // MOS 0.10 takes the first ROM in the sockets for its language, whatever its type says.
         this.takesServiceRoms = takesServiceRoms;
@@ -261,6 +264,7 @@ export const allModels = [
         synonyms: ["MasterCompact"],
         os: ["compact/mos5.10"],
         fdcVariant: WdFdcVariant.wd1772,
+        hasEeprom: true,
         idleAddress: 0xe916,
     }),
     // Atom OS ROM layout: Block F (kernel), E (DOS/MMC), D (FP), C (BASIC).

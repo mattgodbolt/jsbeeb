@@ -64,6 +64,36 @@ it("the Master Compact boots MOS 5.10 from its 64K ROM, with ADFS and BASIC in t
     expect(screenLines(machine).slice(-2)).toEqual(["42", ">"]);
 });
 
+describe("the Master Compact's EEPROM", () => {
+    const OsbyteReadCmos = 0xa1;
+    const CmosSizeQuery = 0xff;
+    const ResultAddress = 0x70;
+
+    async function typeLines(machine, lines) {
+        for (const line of lines) {
+            await machine.type(line);
+            await machine.runUntilInput(10);
+        }
+        return screenLines(machine);
+    }
+
+    it("is the 128 bytes MOS 5.10 asks for, and keeps what *CONFIGURE writes for the next machine", async () => {
+        let stored = null;
+        const cmosPersistence = { load: () => stored && [...stored], save: (bytes) => (stored = [...bytes]) };
+        const machine = await bootedTestMachine("MasterCompact", { cmosPersistence }, 10);
+        const lines = await typeLines(machine, [
+            `A%=${OsbyteReadCmos}:X%=${CmosSizeQuery}:?${ResultAddress}=(USR(&FFF4) AND &FF0000) DIV &10000`,
+            "*STATUS FDRIVE",
+            "*CONFIGURE FDRIVE 1",
+        ]);
+        expect(machine.readbyte(ResultAddress)).toBe(0x7f);
+        expect(lines.slice(-3)).toEqual(["3", ">*CONFIGURE FDRIVE 1", ">"]);
+
+        const next = await bootedTestMachine("MasterCompact", { cmosPersistence }, 10);
+        expect((await typeLines(next, ["*STATUS FDRIVE"])).slice(-2)).toEqual(["1", ">"]);
+    });
+});
+
 describe("the Master Compact's ADFS on its 1772", () => {
     const SectorBytes = 256;
     const AdfsLSectors = 80 * 2 * 16;

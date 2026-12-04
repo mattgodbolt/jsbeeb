@@ -79,15 +79,17 @@ function utcView(date) {
  *   property is itself what throws when a page is refused storage, so it happens per call, inside
  *   the try.
  * @param {function(*)} onSaveFailure called with the error the first time a save fails
+ * @param {{key?: string, parse?: function(*): number[]}} [format] the storage key, and what checks a stored value and
+ *   makes it a whole chip, throwing if it cannot: the Master's CMOS unless given
  */
-export function localStoragePersistence(getStorage, onSaveFailure) {
+export function localStoragePersistence(getStorage, onSaveFailure, { key = "cmosRam", parse = fullStore } = {}) {
     let saveFailureReported = false;
     return {
         load() {
             try {
-                const stored = getStorage().cmosRam;
+                const stored = getStorage()[key];
                 if (!stored) return null;
-                return fullStore(JSON.parse(stored));
+                return parse(JSON.parse(stored));
             } catch (error) {
                 console.log(`Unable to read the stored CMOS settings: ${error?.message ?? error}`);
                 return null;
@@ -95,7 +97,7 @@ export function localStoragePersistence(getStorage, onSaveFailure) {
         },
         save(data) {
             try {
-                getStorage().cmosRam = JSON.stringify(data);
+                getStorage()[key] = JSON.stringify(data);
             } catch (error) {
                 console.log(`Unable to store the CMOS settings: ${error?.message ?? error}`);
                 if (saveFailureReported) return;

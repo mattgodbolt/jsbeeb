@@ -1,4 +1,5 @@
 import { Cmos } from "./cmos.js";
+import { Pcd8572 } from "./pcd8572.js";
 import { FakeDdNoise } from "./ddnoise.js";
 import { FakeMusic5000 } from "./music5000.js";
 import { FakeRelayNoise } from "./relaynoise.js";
@@ -52,6 +53,11 @@ export function machineSpec(overrides = {}) {
     });
 }
 
+/** The CMOS RAM `model` has, the Compact's EEPROM or else the Master's clock chip, keeping its settings in `persistence`. */
+export function cmosFor(model, persistence, econet) {
+    return model?.hasEeprom ? new Pcd8572(persistence, econet) : new Cmos(persistence, model?.cmosOverride, econet);
+}
+
 /** Peripherals that go nowhere, for a machine run headless; `econet` is fitted if given, a
  * given `model` has its CMOS override applied and the CMOS keeps its settings in `cmosPersistence` if given. */
 export function nullIo({
@@ -68,7 +74,7 @@ export function nullIo({
         ddNoise: new FakeDdNoise(),
         relayNoise: new FakeRelayNoise(),
         music5000: new FakeMusic5000(),
-        cmos: new Cmos(cmosPersistence, model?.cmosOverride, econet),
+        cmos: cmosFor(model, cmosPersistence, econet),
         econet,
     };
 }
