@@ -63,7 +63,8 @@ writeFileSync("/tmp/screen.png", png);
 - `drainOutput()` returns `{ elements, screenText }` and clears the buffer. Call between commands for clean output.
 - For multi-line programs, type each line separately with `runFor(500000)` between them.
 - `session._machine.readbyte(addr)` / `writebyte(addr, val)` for direct memory access.
-- `session.registers()` returns `{ pc, a, x, y, s, p }`.
+- `session.registers()` returns `{ pc, a, x, y, s, p }` as numbers (`p` the status byte), and `pcHex`, `aHex`, `xHex`,
+  `yHex` and `pHex` as `0x`-prefixed strings.
 - `session.inspectHardware()` reads every device's registers (the VIAs, CRTC, ULA, sound chip, FDC and the rest)
   without changing them; `session.inspectHardware("sysvia")` reads one, and an unknown name throws listing those
   the model has.

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { IrqSource } from "../../src/6502.js";
-import { machineSpec, nullIo } from "../../src/machine-spec.js";
-import { TEST_6502 } from "../../src/models.js";
+import { machineSpec, nullIo, romsForFittings } from "../../src/machine-spec.js";
+import { findModel, TEST_6502 } from "../../src/models.js";
 
 describe("a CPU fitted from a spec", () => {
     const build = (spec = machineSpec()) => new TEST_6502.Cpu(TEST_6502, { ...nullIo(), config: spec });
@@ -100,4 +100,51 @@ describe("machineSpec", () => {
         expect(Object.isFrozen(spec)).toBe(true);
         expect(Object.isFrozen(spec.extraRoms)).toBe(true);
     });
+});
+
+describe("romsForFittings", () => {
+    const anfs = "master/anfs-4.25.rom";
+    const none = { hasEconet: false, hasMusic5000: false, hasTeletextAdaptor: false };
+    const everything = { hasEconet: true, hasMusic5000: true, hasTeletextAdaptor: true };
+    const mine = "https://example.com/ats-3.0.rom?raw=1";
+    const banked = (...roms) => roms.map((rom, bank) => ({ bank, rom }));
+
+    it.each([
+        ["B-DFS1.2", none, [], [], ["user.rom"], [], ["user.rom"]],
+        ["B-DFS1.2", { ...none, hasMusic5000: true }, [], [], [], ["ample.rom"], []],
+        ["B-DFS1.2", { ...none, hasTeletextAdaptor: true }, [], [], [], ["ats-3.0.rom"], []],
+        ["B-DFS1.2", { ...none, hasEconet: true }, [], [], [], [], []],
+        ["Master", { ...none, hasEconet: true }, [], [], [], [anfs], []],
+        ["Master", everything, [], [], [], [anfs, "ample.rom", "ats-3.0.rom"], []],
+        [
+            "Master",
+            everything,
+            [],
+            [],
+            ["user.rom", mine, "anfs-4.25.rom"],
+            ["anfs-4.25.rom", "ample.rom", mine],
+            ["user.rom"],
+        ],
+        [
+            "Master",
+            everything,
+            [],
+            [],
+            ["github:me/roms/ample.rom", "local:ample.rom"],
+            [anfs, "github:me/roms/ample.rom", "ats-3.0.rom"],
+            ["local:ample.rom"],
+        ],
+        ["Master", everything, [], banked("user.rom", "local:ample.rom", anfs), [], ["ats-3.0.rom"], []],
+        ["B-DFS1.2", everything, ["BASIC.ROM", "ample.rom"], [], ["ample.rom"], ["ats-3.0.rom"], ["ample.rom"]],
+        ["B-DFS1.2", everything, [], [], ["ATS-3.0.ROM"], ["ample.rom", "ats-3.0.rom"], ["ATS-3.0.ROM"]],
+    ])(
+        "fits a %s with %o, model ROMs %o, named banks %o and extra ROMs %o with %o, leaving %o",
+        (name, fittings, modelRoms, bankRoms, extraRoms, fittedRoms, leftOver) => {
+            const model = findModel(name);
+            expect(romsForFittings({ model, ...fittings, modelRoms, bankRoms, extraRoms })).toEqual({
+                fittedRoms,
+                extraRoms: leftOver,
+            });
+        },
+    );
 });

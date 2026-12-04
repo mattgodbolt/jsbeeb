@@ -303,6 +303,7 @@ const mediaWindow = new MediaWindow({
     machineSwitch,
     arrangement: panelArrangement,
     urlState,
+    modals,
 });
 
 const layout = new Layout({

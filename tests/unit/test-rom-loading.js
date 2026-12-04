@@ -55,7 +55,7 @@ describe("Cpu6502 extra ROM loading", () => {
         });
 
         it("puts a named ROM in an AUX socket, a fitting's in the other and an extra ROM nowhere", async () => {
-            const spec = { fittedRoms: ["ats-3.0.rom"], bankRoms: [{ bank: 14, rom: "ample.rom" }] };
+            const spec = { hasTeletextAdaptor: true, bankRoms: [{ bank: 14, rom: "ample.rom" }] };
             const cpu = await loadStock([], spec);
             expect([14, 15].map((bank) => romTitle(cpu, bank))).toEqual(["AMP", "ATS"]);
             await expect(loadStock(["ample.rom"], spec)).rejects.toThrow("Too many extra ROMs");
@@ -75,7 +75,7 @@ describe("Cpu6502 ROM loading into a named bank", () => {
 
     const load = async (modelName, spec) => {
         const model = findModel(modelName);
-        const cpu = new model.Cpu(model, { ...nullIo(), config: machineSpec(spec) });
+        const cpu = fake6502(model, spec);
         await cpu.loadOs(...model.os);
         return cpu;
     };
@@ -87,11 +87,22 @@ describe("Cpu6502 ROM loading into a named bank", () => {
 
     it("loads it there, and the extra ROMs into the highest banks left after it and the fittings' ROMs", async () => {
         const cpu = await load("B-DFS1.2", {
-            fittedRoms: ["ats-3.0.rom"],
+            hasTeletextAdaptor: true,
             bankRoms: [{ bank: 12, rom: "ample.rom" }],
-            extraRoms: ["ats-3.0.rom"],
+            extraRoms: ["ample.rom"],
         });
-        expect([13, 12, 11].map((bank) => romTitle(cpu, bank))).toEqual(["ATS", "AMP", "ATS"]);
+        expect([13, 12, 11].map((bank) => romTitle(cpu, bank))).toEqual(["ATS", "AMP", "AMP"]);
+    });
+
+    it("fits the caller's copy of a fitting's ROM in the fitting's bank, and no copy for a bank they name", async () => {
+        const cpu = await load("Master", {
+            econet: true,
+            hasMusic5000: true,
+            hasTeletextAdaptor: true,
+            extraRoms: ["master/anfs-4.25.rom"],
+            bankRoms: [{ bank: 1, rom: "ats-3.0.rom" }],
+        });
+        expect([8, 3, 2, 1, 0].map((bank) => romTitle(cpu, bank))).toEqual(["Aco", "AMP", "\0\0\0", "ATS", "\0\0\0"]);
     });
 
     it("keeps a ROM in a sideways RAM bank writable, and one in a ROM bank not", async () => {
@@ -110,7 +121,7 @@ describe("Cpu6502 ROM loading into a named bank", () => {
     it.each([
         ["B-DFS1.2", 15, {}, "BASIC.ROM"],
         ["Master", 12, {}, "a ROM from roms/master/mos3.20"],
-        ["Master", 8, { fittedRoms: ["master/anfs-4.25.rom"] }, "master/anfs-4.25.rom"],
+        ["Master", 8, { econet: true }, "master/anfs-4.25.rom"],
     ])("refuses a bank the %s fills already, a fitting's ROM included", async (modelName, bank, spec, holder) => {
         await expect(load(modelName, { ...spec, bankRoms: [{ bank, rom: "ample.rom" }] })).rejects.toThrow(
             `Can't load ample.rom into ROM bank ${bank}, which already holds ${holder}`,

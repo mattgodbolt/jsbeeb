@@ -119,7 +119,6 @@ describe("buildMachine", () => {
             hasTeletextAdaptor: false,
             hasMidiInterface: false,
             hasEconet: false,
-            fittedRoms: [],
             set() {},
             ...overrides,
         });

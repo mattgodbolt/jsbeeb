@@ -20,6 +20,8 @@ import { noteFeature } from "./analytics.js";
 import { LoadResult, SlotChangedEvent } from "./media-slots.js";
 import { FilesChangedEvent } from "./media-loader.js";
 import { TickEvent } from "./emulation-loop.js";
+import { DfsDrop } from "./dfs-drop.js";
+import { readDrop, routeDrop } from "./dropped-files.js";
 
 const MinPanelSize = { w: 420, h: 240 };
 
@@ -112,8 +114,15 @@ export class MediaWindow {
         machineSwitch,
         arrangement,
         urlState,
+        modals,
     }) {
         this.media = media;
+        this.dfsDrop = new DfsDrop({
+            media,
+            drives,
+            choose: (...question) => modals.choose(...question),
+            confirm: (...question) => modals.confirm(...question),
+        });
         this.urlState = urlState;
         this.slots = media.slots;
         this.drives = drives;
@@ -207,6 +216,11 @@ export class MediaWindow {
         return !findModel(d.requires.model).isAtom;
     }
 
+    /** Whether ordinary files dropped on the page can go onto a disc: a DFS one, which the Atom's are not. */
+    get takesFiles() {
+        return this.model.hasDiscDrives && !this.model.isAtom;
+    }
+
     get defaultTarget() {
         return this.model.hasDiscDrives ? 0 : "tape";
     }
@@ -217,21 +231,23 @@ export class MediaWindow {
 
     /**
      * The whole page takes a dropped file: a disc goes into the aimed drive, a tape into the
-     * deck, a save state is restored. An overlay says so while a file is over the page. An element
+     * deck, a save state is restored, and other files go onto a DFS disc in the aimed drive where
+     * the machine has one. An overlay says so while a file is over the page. An element
      * with `data-drop-into` takes its own drops, and the overlay says what it does with them.
      */
     bindDropZone() {
         const zone = document.getElementById("drop-zone");
         const what = zone.querySelector(".drop-zone-what");
         const words = zone.querySelector(".drop-zone-into");
-        const ownWhat = what.textContent;
+        const ownWhat = this.takesFiles ? "Drop a disc, tape, save state or files" : what.textContent;
         const claimant = (e) => (e.target instanceof Element ? e.target.closest("[data-drop-into]") : null);
         const describe = (e) => {
             const claimed = claimant(e);
             what.textContent = claimed?.dataset.dropWhat ?? ownWhat;
             words.textContent =
                 claimed?.dataset.dropInto ??
-                (this.model.hasDiscDrives ? `a disc goes into ${this.targetName}` : "a tape goes in the deck");
+                (this.model.hasDiscDrives ? `a disc goes into ${this.targetName}` : "a tape goes in the deck") +
+                    (this.takesFiles ? ", and files onto a DFS disc there" : "");
         };
         // dragenter and dragleave fire for every element crossed, so the depth says when the page is left.
         let depth = 0;
@@ -277,12 +293,39 @@ export class MediaWindow {
                 depth = 0;
                 zone.hidden = true;
                 if (claimant(e)) return;
-                const file = e.dataTransfer.files[0];
-                if (!file) return;
-                await this.openFile(file, "Dropped", "drop");
+                await this.openDrop(readDrop(e.dataTransfer));
             },
             { signal },
         );
+    }
+
+    /**
+     * A disc, tape or save state dropped on its own opens as itself; other files go onto a DFS disc in the aimed drive.
+     *
+     * @param {Promise<{path: string, file: File}[]>} reading the drop's files, as readDrop gives them
+     */
+    async openDrop(reading) {
+        try {
+            const dropped = await reading;
+            if (!dropped.length) return;
+            // Without DFS drives a drop is opened as before, whatever it is: an Atom's disc images have no one name.
+            if (!this.takesFiles) {
+                await this.openFile(dropped[0].file, "Dropped", "drop");
+                return;
+            }
+            const route = await routeDrop(dropped, (name) => this.media.isSnapshotFile(name));
+            if ("media" in route) {
+                await this.openFile(route.media, "Dropped", "drop");
+                return;
+            }
+            const words = await this.dfsDrop.put(route.hostFiles, this.targetDrive);
+            if (words === null) return;
+            toast(words, { title: "Dropped" });
+            this.close();
+        } catch (error) {
+            console.error("Taking a drop failed:", error);
+            toast(errorText(error), { title: "Dropped" });
+        }
     }
 
     /** Takes the window's drop-zone listeners off the page, for a page that builds another window. */
