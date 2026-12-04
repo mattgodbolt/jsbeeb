@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.29.0](https://github.com/mattgodbolt/jsbeeb/compare/v2.28.3...v2.29.0) (2026-12-04)
+
+
+### Features
+
+* drop ordinary files onto a drive to put them on a DFS disc ([#1992](https://github.com/mattgodbolt/jsbeeb/issues/1992)) ([d485fb4](https://github.com/mattgodbolt/jsbeeb/commit/d485fb4d3931c6acbcd5e3f2e4472f0edaf08ddb))
+* list Eben Upton's Kestrelkeep among the GitHub discs ([#1998](https://github.com/mattgodbolt/jsbeeb/issues/1998)) ([320a60b](https://github.com/mattgodbolt/jsbeeb/commit/320a60b43a9fcc733a0a24ad537f53fc2119547b))
+* MachineSession saves and loads the page's snapshot files ([#1986](https://github.com/mattgodbolt/jsbeeb/issues/1986)) ([4aeb872](https://github.com/mattgodbolt/jsbeeb/commit/4aeb872e0b32b589946aefc369f42b19a5df119f))
+* open ordinary files from the media window's footer as a drop does ([#1997](https://github.com/mattgodbolt/jsbeeb/issues/1997)) ([1301969](https://github.com/mattgodbolt/jsbeeb/commit/13019692d4b1dc84eecdec15e764bbe61948906a))
+
+
+### Bug Fixes
+
+* a shared-session guest's media slots follow the blank discs its restore puts in ([#1982](https://github.com/mattgodbolt/jsbeeb/issues/1982)) ([36d850e](https://github.com/mattgodbolt/jsbeeb/commit/36d850e24931a4f58dfd320e14a2c8cff2b30d13))
+* fit the fittings' ROMs in core, for Node sessions and the Atom, and let a rom= copy replace one ([#1978](https://github.com/mattgodbolt/jsbeeb/issues/1978)) ([58ae2d2](https://github.com/mattgodbolt/jsbeeb/commit/58ae2d2cd0c4d2f154b30b14d851548e262e6431))
+* the on-screen keyboard cancels a touchstart only when it can be cancelled ([#1972](https://github.com/mattgodbolt/jsbeeb/issues/1972)) ([e3af921](https://github.com/mattgodbolt/jsbeeb/commit/e3af9215acb2d9d5cf7402b5fad127682a12fe21))
+
 ## [2.28.3](https://github.com/mattgodbolt/jsbeeb/compare/v2.28.2...v2.28.3) (2026-12-04)
 
 
