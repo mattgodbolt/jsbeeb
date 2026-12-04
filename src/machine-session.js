@@ -23,7 +23,7 @@ import { findModel } from "./models.js";
 import { PagedView, requireBank } from "./paging.js";
 import { hexbyte, hexword } from "./hex.js";
 import { copySnapshot } from "./6502.js";
-import { LandedEvent, ReplayHistory, finished, snapshotCycle } from "./replay.js";
+import { LandedEvent, ReplayHistory, finished, resetFromHost, snapshotCycle } from "./replay.js";
 import { recentInstructions } from "./instruction-trace.js";
 import { RewindBuffer } from "./rewind.js";
 import { cycleCount } from "./lockstep.js";
@@ -71,20 +71,20 @@ export class MachineSession {
      *   not booted, so follow with autoboot() to SHIFT+BREAK it
      * @param {boolean} [opts.tube] - attach a 65C02 second processor (Tube co-processor)
      * @param {number} [opts.cpuMultiplier] - run the CPU this many times faster than the peripherals
-     * @param {boolean} [opts.hasTeletextAdaptor] - fit the Acorn teletext adaptor
+     * @param {boolean} [opts.hasTeletextAdaptor] - fit the Acorn teletext adaptor, with its ATS ROM
      * @param {boolean} [opts.hasVideoNula] - fit a VideoNuLA in place of the video ULA
      * @param {boolean} [opts.econet] - fit Econet, with a file server on the network, and on a Master the ANFS
      *   ROM, as the web page does
      * @param {number} [opts.stationId=101] - the Econet station number, 1 to 253
      * @param {string[]} [opts.extraRoms] - sideways ROMs for the free banks, highest first, as the page's `rom=`
      *   takes them: a name or path under roms/, a `file:` or `http(s):` URL, or a `github:` reference; an empty
-     *   name is skipped, as the page skips it
+     *   name is skipped, as the page skips it, and one with the file name of a fitting's ROM replaces it in its bank
      * @param {string} [opts.vdfsFolder] - a folder on this machine to serve to the BBC as the VDFS filing system,
      *   selected with `*VDFS`; files saved in it are in it, and files put in it are there to load. Await
      *   flushVdfs() before looking at the folder after the BBC has written to it
      * @param {{bank: number, rom: string}[]} [opts.bankRoms] - sideways ROMs for the banks they name, as the page's
      *   `rom.N=`, skipping one with an empty name; initialise() throws for a bank the model has no socket for, one
-     *   the model or its fittings fill, or one named twice
+     *   the model or its fittings fill, or one named twice. One with the file name of a fitting's ROM replaces it
      */
     constructor(modelName = "B-DFS1.2", opts = {}) {
         this.modelName = modelName;
@@ -276,8 +276,7 @@ export class MachineSession {
      * @param {boolean} [hard=true] - true for power-on reset, false for soft reset
      */
     reset(hard = true) {
-        if (!hard) this._machine.processor.inputLog?.record({ kind: "reset" });
-        this._machine.processor.reset(hard);
+        resetFromHost(this._machine.processor, hard);
         if (hard) this._restartHistory();
         this._pendingOutput = [];
     }

@@ -21,7 +21,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   (the analytics test needs a page built or served with `GA_MEASUREMENT_ID` set, as test:e2e's own build is, so it
   fails against a plain `npm start` or `npm run build`).
   Chrome uses the machine's GPU when it has one and the software renderer otherwise, which is what CI runs;
-  `E2E_GL=software` or `E2E_GL=hardware` forces one
+  `E2E_GL=software` or `E2E_GL=hardware` forces one. `E2E_PROJECT` names another project from
+  `playwright.config.js` to run it in instead of `chrome` (README's Tests section says when `chromium` is needed)
 - `npm run build:vdfs-rom` - Assemble the VDFS ROM from `roms-src/vdfs` with Baron (`$BARON` or on the PATH) into
   `public/roms/vdfs.rom`, which is checked in; `npm run check:vdfs-rom` says whether it is what the source gives, and
   CI runs that in `.github/workflows/vdfs-rom.yml`. See `docs/vdfs.md`

@@ -1,6 +1,5 @@
 import { DefaultModel, findModel } from "../models.js";
 import { guessModelFromHostname, ParamTypes } from "../url-params.js";
-import { fittedRoms } from "./config.js";
 import { toast } from "./toast.js";
 import { keepLocally, localStore } from "./browser-storage.js";
 import { Parameters } from "./parameters.js";
@@ -101,10 +100,6 @@ export class Settings extends EventTarget {
     /** A setting's value as the menu and the URL name it: the model by its synonym, or its name if it has none. */
     value(name) {
         return name === "model" ? (this.model.synonyms[0] ?? this.model.name) : this[name];
-    }
-
-    get fittedRoms() {
-        return fittedRoms(this);
     }
 
     /** Calls `listener` with the new value whenever the setting `name` is set. */

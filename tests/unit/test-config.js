@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-import { Config, fittedRoms, needsRestart, RestartRequiredEvent, restartPending } from "../../src/web/config.js";
+import { Config, needsRestart, RestartRequiredEvent, restartPending } from "../../src/web/config.js";
 import { allModels, findModel } from "../../src/models.js";
 import { Parameters } from "../../src/web/parameters.js";
 import { Settings, SettingsChangeEvent } from "../../src/web/settings.js";
@@ -10,27 +10,6 @@ const menuText = (id) => document.getElementById(id).textContent.trim();
 const dialog = () => document.getElementById("configuration");
 const openDialog = () => dialog().dispatchEvent(new Event("show.bs.modal", { bubbles: true }));
 const closeDialog = () => dialog().dispatchEvent(new Event("hide.bs.modal", { bubbles: true }));
-
-describe("fittedRoms", () => {
-    const master = findModel("Master");
-    const none = { model: findModel("B-DFS1.2"), hasEconet: false, hasMusic5000: false, hasTeletextAdaptor: false };
-    const everything = { model: master, hasEconet: true, hasMusic5000: true, hasTeletextAdaptor: true };
-
-    it.each([
-        ["nothing when nothing is enabled", none, []],
-        ["the Music 5000 ROM", { ...none, hasMusic5000: true }, ["ample.rom"]],
-        ["the teletext ROM", { ...none, hasTeletextAdaptor: true }, ["ats-3.0.rom"]],
-        ["ANFS on a Master", { ...none, model: master, hasEconet: true }, ["master/anfs-4.25.rom"]],
-        ["no ANFS on a B", { ...none, hasEconet: true }, []],
-        ["everything in bank allocation order", everything, ["master/anfs-4.25.rom", "ample.rom", "ats-3.0.rom"]],
-    ])("fits %s", (_, fittings, roms) => {
-        expect(fittedRoms(fittings)).toEqual(roms);
-    });
-
-    it("gives the same answer however many times it is asked", () => {
-        expect(fittedRoms(everything)).toEqual(fittedRoms(everything));
-    });
-});
 
 describe("what needs a restart", () => {
     const parameters = { fitted: { field: { restart: true } }, live: { field: {} } };

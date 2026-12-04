@@ -1,5 +1,4 @@
 import { getFilterForMode, persistenceSettings } from "./canvas.js";
-import { MasterAnfsRom } from "../econet.js";
 import { findModel } from "../models.js";
 import {
     configForm,
@@ -11,20 +10,6 @@ import {
     showValue,
 } from "./config-form.js";
 import { Parameters } from "./parameters.js";
-
-/**
- * The sideways ROMs the optional fittings need, in the order they claim banks.
- *
- * @param {{model: object, hasEconet: boolean, hasMusic5000: boolean, hasTeletextAdaptor: boolean}} settings
- * @returns {string[]}
- */
-export function fittedRoms({ model, hasEconet, hasMusic5000, hasTeletextAdaptor }) {
-    return [
-        ...(hasEconet && model.isMaster ? [MasterAnfsRom] : []),
-        ...(hasMusic5000 ? ["ample.rom"] : []),
-        ...(hasTeletextAdaptor ? ["ats-3.0.rom"] : []),
-    ];
-}
 
 const restartRequired = (parameters) => Object.keys(parameters).filter((name) => parameters[name].field?.restart);
 

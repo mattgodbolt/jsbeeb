@@ -203,6 +203,9 @@ const knownDiscExtensions = {
     hfe: true,
 };
 
+/** Whether `name` is a disc or tape image's, by its extension. */
+export const isDiscOrTapeName = (name) => knownDiscExtensions[name.match(/\.([a-z]+)$/i)?.[1].toLowerCase()] === true;
+
 const knownRomExtensions = {
     rom: true,
 };
