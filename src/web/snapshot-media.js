@@ -31,7 +31,7 @@ export function snapshotMedia(slots) {
 
 /**
  * Puts back the discs `savedMedia`, a snapshot's media manifest, names into `media`'s slots, before the snapshot's
- * own state goes over them. Throws, leaving the drives as they were, when a disc cannot be put back as it was saved.
+ * own state goes over them. Throws when a disc cannot be put back as it was saved, leaving that drive as it was.
  */
 export async function reloadSnapshotMedia({ media, model, fdc }, savedMedia) {
     // A state saved by a drive-less Atom can name the page's default disc in its hidden drive 0.
@@ -46,10 +46,8 @@ export async function reloadSnapshotMedia({ media, model, fdc }, savedMedia) {
 
         let loadedDisc = null;
         if (savedMedia[discKey]) {
-            // URL-based disc — reload from source
             loadedDisc = await media.loadDiscImage(savedMedia[discKey], layout);
         } else if (savedMedia[imageDataKey]) {
-            // Locally-loaded disc — reconstruct from embedded image data
             const imageData =
                 savedMedia[imageDataKey] instanceof Uint8Array
                     ? savedMedia[imageDataKey]

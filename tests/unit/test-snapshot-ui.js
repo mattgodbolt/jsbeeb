@@ -27,7 +27,6 @@ describe("SnapshotUI", () => {
         domFromIndexHtml("save-state", "load-state");
         deps = {
             processor: {
-                fdc: { drives: [{ disc: null }, { disc: null }] },
                 hasTube: false,
                 execute: vi.fn(),
                 debugInstruction: { stopped: false },
@@ -35,7 +34,6 @@ describe("SnapshotUI", () => {
             model: { name: "B-DFS1.2", hasDiscDrives: true },
             video: { paint: vi.fn() },
             media: {
-                loadDiscImage: vi.fn(),
                 slots: { restored: vi.fn() },
             },
             urlState: { params: {}, urlWith: vi.fn() },
