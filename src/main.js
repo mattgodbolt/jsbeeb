@@ -182,6 +182,7 @@ const {
     inputs,
     printer,
     speechOutput,
+    operations,
     onAnyKeyDown,
 } = buildMachine({
     canvas: document.getElementById("screen"),
@@ -286,7 +287,7 @@ const frontPanel = new FrontPanel({ processor, model, printer, loop });
 // ------------------------------------------------------------------------
 
 const replayHistory = new ReplayHistory(processor);
-const rewindUI = new RewindUI({ loop, history: replayHistory, arrangement: panelArrangement });
+const rewindUI = new RewindUI({ loop, history: replayHistory, arrangement: panelArrangement, machine: operations });
 rewindUI.updateButtonState();
 dbgr.attachStepBack(replayHistory);
 
@@ -384,7 +385,7 @@ config.addEventListener(RestartRequiredEvent.type, async () => {
     if (restart) window.location.reload();
 });
 
-const page = new PageActions({ loop, processor, rewindUI, modals, parsedQuery, version });
+new PageActions({ loop, processor, operations, modals, parsedQuery, version });
 
 // ------------------------------------------------------------------------
 // Start it up.
@@ -471,8 +472,8 @@ electron({
     loadStateFile: snapshots.loadStateFromFile.bind(snapshots),
     panels: panelArrangement,
     actions: {
-        "soft-reset": () => page.softReset(),
-        "hard-reset": () => page.hardReset(),
+        "soft-reset": () => operations.reset(false),
+        "hard-reset": () => operations.reset(true),
         "save-state": () => snapshots.saveState(),
         media: () => mediaWindow.open(),
         rewind: () => rewindUI.open(),

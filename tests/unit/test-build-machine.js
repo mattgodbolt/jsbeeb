@@ -45,7 +45,7 @@ describe("buildMachine", () => {
         const ours = reached.filter((module) => module.startsWith("src/"));
 
         it("is the machine, not the site around it", () => {
-            expect(reached).toContain("src/web/machine.js");
+            expect(reached).toEqual(expect.arrayContaining(["src/web/machine.js", "src/web/machine-operations.js"]));
             expect(reached.filter((module) => SiteOnlyModule.test(module))).toEqual([]);
         });
 

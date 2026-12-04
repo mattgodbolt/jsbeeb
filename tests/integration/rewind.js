@@ -37,7 +37,12 @@ describe("Rewind on a real machine", () => {
         const cpu = machine.processor;
         const loop = Object.assign(new EventTarget(), { hold: () => () => {}, stop: () => {} });
         const history = new ReplayHistory(cpu);
-        const ui = new RewindUI({ loop, history, arrangement: new PanelArrangement(() => window.localStorage) });
+        const ui = new RewindUI({
+            loop,
+            history,
+            arrangement: new PanelArrangement(() => window.localStorage),
+            machine: new EventTarget(),
+        });
         for (let frame = 1; frame <= Seconds * FramesPerSecond; frame++) {
             if (frame === KeyDownFrame) machine.keyDown(keyCodes.A);
             if (frame === KeyUpFrame) machine.keyUp(keyCodes.A);
