@@ -265,10 +265,10 @@ GP.<gamepad control>=<key>
 By default the D-pad presses the "Snapper" keys (`Z`, `X`, `:`, `/`), the `A` button presses `RETURN` and `Start`
 presses `SPACE`. On the Atom the D-pad presses `Q`, `=`, `3` and `G` (up, down, left, right), `A` presses the
 `LEFT_RIGHT` cursor key (right, as it moves without shift) and `Start` presses `SPACE`; the D-pad and `A` also work
-the AtoMMC's joystick port, whichever of the two a game reads. On the Master Compact, whose joystick port is digital, the
-D-pad or the left stick and `A` also work that port, as the Atom's do; an AMX mouse fitted takes the port in its
-place. To play Superior's Space Invaders on a pad, where
-`COPY` fires:
+the AtoMMC's joystick port, whichever of the two a game reads. On the Master Compact, whose joystick port is digital,
+the left stick works that port as it works the analogue port on the other BBC models: pushed past halfway for a
+direction, and clicked for FIRE. An AMX mouse fitted takes the Compact's port in its place. To play Superior's Space
+Invaders on a pad, where `COPY` fires:
 
 [`https://bbc.xania.org/?disc1=sth:Superior/SpaceInvaders-Superior.zip&autoboot&GP.FIRE=COPY`](https://bbc.xania.org/?disc1=sth:Superior/SpaceInvaders-Superior.zip&autoboot&GP.FIRE=COPY)
 

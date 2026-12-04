@@ -40,18 +40,19 @@ const Controls = {
     RIGHT3: { buttons: [1], axes: [] },
 };
 
-const AButton = 0;
-const DPad = { up: 12, down: 13, left: 14, right: 15 };
+const LeftStickClick = 10;
+// A stick at rest can sit 0.2 off centre, which would hold a switch closed.
+const JoystickSwitchDeflection = 0.5;
 
-/** The Compact's joystick lines a pad holds: A for FIRE, and the D-pad or the left stick for the directions. */
-function joystickLines(pad, [stickX, stickY]) {
-    const held = (button) => !!pad.buttons[button]?.pressed;
+/** The Compact's joystick lines a pad holds: the left stick, and its click for FIRE, as on the BBC's analogue port. */
+function joystickLines(pad) {
+    const [x, y] = pad.axes;
     let lines = 0;
-    if (held(AButton)) lines |= JoystickLines.fire;
-    if (held(DPad.left) || stickX < 0) lines |= JoystickLines.left;
-    if (held(DPad.right) || stickX > 0) lines |= JoystickLines.right;
-    if (held(DPad.up) || stickY < 0) lines |= JoystickLines.up;
-    if (held(DPad.down) || stickY > 0) lines |= JoystickLines.down;
+    if (pad.buttons[LeftStickClick]?.pressed) lines |= JoystickLines.fire;
+    if (x <= -JoystickSwitchDeflection) lines |= JoystickLines.left;
+    if (x >= JoystickSwitchDeflection) lines |= JoystickLines.right;
+    if (y <= -JoystickSwitchDeflection) lines |= JoystickLines.up;
+    if (y >= JoystickSwitchDeflection) lines |= JoystickLines.down;
     return lines;
 }
 
@@ -185,6 +186,6 @@ export class GamePad {
                 }
             }
         }
-        processor.digitalJoystick?.setLines(pad ? joystickLines(pad, this.gamepadAxes) : 0);
+        processor.digitalJoystick?.setLines(pad ? joystickLines(pad) : 0);
     }
 }

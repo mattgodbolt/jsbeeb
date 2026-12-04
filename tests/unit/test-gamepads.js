@@ -121,13 +121,16 @@ describe("GamePad", function () {
 
         it.each([
             ["no gamepad", null, 0],
-            ["A for FIRE", { buttons: { 0: true } }, fire],
-            ["the D-pad", { buttons: { 12: true, 14: true } }, up | left],
-            ["the D-pad the other way", { buttons: { 13: true, 15: true } }, down | right],
+            ["the left stick's click for FIRE", { buttons: { 10: true } }, fire],
             ["the left stick", { axes: [0.9, -0.9, 0, 0] }, right | up],
-            ["the left stick, barely moved", { axes: [0.1, 0.1, 0, 0] }, 0],
-            ["the right stick, which is not the joystick's", { axes: [0, 0, 0.9, 0.9] }, 0],
-            ["FIRE1, which is the BBC's", { buttons: { 10: true } }, 0],
+            ["the left stick the other way", { axes: [-0.9, 0.9, 0, 0] }, left | down],
+            ["the left stick on a diagonal", { axes: [-0.7, -0.7, 0, 0] }, left | up],
+            ["the left stick resting off centre", { axes: [0.2, 0.3, 0, 0] }, 0],
+            ["the left stick pushed one way and straying the other", { axes: [0.95, 0.2, 0, 0] }, right],
+            ["the D-pad, which presses keys", { buttons: { 12: true, 14: true } }, 0],
+            ["A, which presses RETURN", { buttons: { 0: true } }, 0],
+            ["the right stick", { axes: [0, 0, 0.9, 0.9] }, 0],
+            ["the right stick's click", { buttons: { 11: true } }, 0],
         ])("holds the lines for %s, and leaves the System VIA's FIRE buttons alone", (_, pressed, expected) => {
             const processor = {
                 keyboardInterface: { keyDownRaw: vi.fn(), keyUpRaw: vi.fn() },
