@@ -132,11 +132,12 @@ describe("buildMachine", () => {
         it.each([
             [null, "the canvas", "0"],
             ["-1", "the canvas", "-1"],
+            [null, "the canvas, named", "0"],
             [null, "elsewhere", null],
         ])("gives a canvas whose tabindex is %s, taking the keys %s, the tabindex %s", (attribute, takes, tabindex) => {
             const canvas = document.body.appendChild(document.createElement("canvas"));
             if (attribute !== null) canvas.setAttribute("tabindex", attribute);
-            const target = takes === "elsewhere" ? document.body : undefined;
+            const target = { elsewhere: document.body, "the canvas, named": canvas }[takes];
             const parts = buildMachine({
                 canvas,
                 model: findModel("B-DFS1.2"),

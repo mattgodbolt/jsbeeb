@@ -90,6 +90,7 @@ describe("Machine", () => {
             fittings: {},
             keyLayout: "physical",
             cpuMultiplier: 1,
+            cmos: null,
             userPort: {},
             printer: { attach: vi.fn() },
             speechOutput: { onTransmit: vi.fn() },

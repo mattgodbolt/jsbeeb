@@ -68,7 +68,7 @@ export class Machine {
         video,
         audioHandler,
         gamepad,
-        cmos = null,
+        cmos,
         onNotice,
         build = (cpuModel, options) => new cpuModel.Cpu(cpuModel, options),
     }) {
