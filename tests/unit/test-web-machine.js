@@ -52,19 +52,26 @@ describe("buildEmulationConfig", () => {
     });
 
     it.each([
-        ["B-DFS1.2", TubeModel, true],
-        ["Master", findModel("Tube65C102"), true],
-        ["MasterCompact", null, false],
-        ["Atom-Tape", null, false],
-    ])("on a %s, fits the tube and the 1MHz bus's fittings the model takes", (name, tube, takesBus) => {
+        ["B-DFS1.2", TubeModel],
+        ["Master", findModel("Tube65C102")],
+    ])("fits a %s with the co-processor its model takes", (name, tube) => {
+        expect(build({ model: findModel(name), settings: settings({ coProcessor: true }) }).tube).toBe(tube);
+    });
+
+    it.each([
+        ["B-DFS1.2", true],
+        ["Master", true],
+        ["MasterCompact", false],
+        ["Atom-Tape", false],
+    ])("fits the co-processor and the 1MHz bus's fittings to the %s only if it takes them", (name, takes) => {
         const asked = { coProcessor: true, hasMusic5000: true, hasTeletextAdaptor: true, hasMidiInterface: true };
         const built = build({ model: findModel(name), settings: settings(asked) });
         expect({
-            tube: built.tube,
+            tube: !!built.tube,
             hasMusic5000: built.hasMusic5000,
             hasTeletextAdaptor: built.hasTeletextAdaptor,
             hasMidiInterface: built.hasMidiInterface,
-        }).toEqual({ tube, hasMusic5000: takesBus, hasTeletextAdaptor: takesBus, hasMidiInterface: takesBus });
+        }).toEqual({ tube: takes, hasMusic5000: takes, hasTeletextAdaptor: takes, hasMidiInterface: takes });
     });
 
     it("hands the selected MIDI address to the processor", () => {
