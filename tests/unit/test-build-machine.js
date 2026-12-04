@@ -209,6 +209,17 @@ describe("buildMachine", () => {
             expect(parts.processor.fdc.drives[0].disc).toBeFalsy();
         });
 
+        it("tells a listener of a load that fails, with what it was and why", async () => {
+            const parts = built();
+            const said = hearing(parts, LoadFailureEvent);
+            const { slots } = parts.media;
+            await slots.load(slots.drive(0), describeRef("data:", "disc"));
+            expect(said).toEqual([
+                expect.objectContaining({ description: expect.any(String), error: expect.any(Error) }),
+            ]);
+            parts.dispose();
+        });
+
         it("lets go of what it had built when a part fails to build", () => {
             vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
             const audio = stubWebAudio();

@@ -29,10 +29,6 @@ export class InitialisedEvent extends Event {
 
 const sameLights = (a, b) => a.size === b.size && [...a].every((light) => b.has(light));
 
-/**
- * What is done to the running machine as a whole, by the page or an embedder, with its events. `lights` is the Set
- * of lights on, of those in `fittedLights`, and a LightsEvent says when it changes.
- */
 /** Media named to the machine that could not be loaded; a failed load into a slot is also a MediaLoadEvent. */
 export class LoadFailureEvent extends Event {
     static type = "load-failure";
@@ -46,6 +42,10 @@ export class LoadFailureEvent extends Event {
     }
 }
 
+/**
+ * What is done to the running machine as a whole, by the page or an embedder, with its events. `lights` is the Set
+ * of lights on, of those in `fittedLights`, and a LightsEvent says when it changes.
+ */
 export class MachineOperations extends EventTarget {
     constructor({ machine, processor, model, loop, media, autoBoot, audioHandler, onLoadFailure }) {
         super();

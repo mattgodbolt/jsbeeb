@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { answerMicrophone, answerNotices, notify, reportLoadFailure } from "../../src/web/reporting.js";
+import { answerMicrophone, answerNotices, reportLoadFailure } from "../../src/web/reporting.js";
 import { NoticeEvent, NoticeKind } from "../../src/notice.js";
 import { MicrophoneEvent, MicrophoneState } from "../../src/web/analogue-inputs.js";
 import { teardownDom, toasts } from "./helpers.js";
@@ -24,13 +24,6 @@ describe("reporting", () => {
             const error = new Error("404");
             reportLoadFailure("disc elite.ssd", error);
             expect(console.error).toHaveBeenCalledWith("Error loading disc elite.ssd:", error);
-        });
-    });
-
-    describe("notify", () => {
-        it("toasts a component's notice event", () => {
-            notify(new NoticeEvent({ message: "Tape motor on", title: "Tape" }));
-            expect(toasts()).toEqual([expect.stringContaining("Tape motor on")]);
         });
     });
 
