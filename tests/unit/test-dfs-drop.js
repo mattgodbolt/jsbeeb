@@ -29,7 +29,7 @@ const namesOn = (side) => readDfsCatalogue(side).files.map(({ dir, name }) => `$
 describe("files dropped on a drive", () => {
     it("puts them on a new disc, without asking, in an empty drive", async () => {
         const { drop, media, choose } = setUp();
-        const words = await drop.put([hostFile("LOADER")], 0);
+        const words = await drop.put([hostFile("LOADER")], 0, "drop");
         expect(choose).not.toHaveBeenCalled();
         const [[name, image, driveIndex, entry]] = media.loadDiscFile.mock.calls;
         expect([name, driveIndex, entry]).toEqual(["LOADER.ssd", 0, "drop"]);

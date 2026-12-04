@@ -45,10 +45,11 @@ export class DfsDrop {
     /**
      * @param {{path: string, data: Uint8Array}[]} hostFiles
      * @param {number} driveIndex
+     * @param {string} entry how the files were given, for the load's report: `drop` or `file`
      * @returns {Promise<?string>} what was done, in words for a toast; null if the user called it off
      * @throws {Error} saying why, when the files cannot go on a disc in that drive
      */
-    async put(hostFiles, driveIndex) {
+    async put(hostFiles, driveIndex, entry) {
         const { files, problems } = dfsFilesFromHost(hostFiles);
         if (problems.length) throw new Error(`Nothing was written. ${problems.join(" ")}`);
         if (!files.length) throw new Error("There were no files in what was dropped.");
@@ -79,7 +80,7 @@ export class DfsDrop {
             if (!replace) return null;
         }
         this.checkUnchanged(driveIndex, drive, asked);
-        this.media.loadDiscFile(newDisc.name, newDisc.image, driveIndex, "drop");
+        this.media.loadDiscFile(newDisc.name, newDisc.image, driveIndex, entry);
         return `Put ${described(files)} on a new disc, ${newDisc.name}, in drive ${driveIndex}.`;
     }
 
