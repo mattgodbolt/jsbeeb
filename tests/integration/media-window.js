@@ -93,6 +93,13 @@ describe("the media window against a real machine", () => {
         });
         return { machine, urlState, drives, media, window };
     };
+    const withOperations = ({ machine, urlState, media }, modals) => {
+        const { processor, model } = machine;
+        const loop = Object.assign(new EventTarget(), { hold: () => () => {}, replacingState: () => {} });
+        const operations = new MachineOperations({ processor, model, loop, media });
+        const ui = new SnapshotUI({ operations, processor, model, video: { paint: vi.fn() }, urlState, modals, loop });
+        return { operations, ui };
+    };
     const text = (el) => el.textContent.replace(/\s+/g, " ").trim();
     const search = async (query) => {
         const box = document.getElementById("media-search");
@@ -188,12 +195,10 @@ describe("the media window against a real machine", () => {
     });
 
     it("restores a saved state's disc, URL and pitch, and leaves everything alone when it cannot", async () => {
-        const { machine, urlState, drives, media, window } = await setUp();
+        const parts = await setUp();
+        const { machine, urlState, drives, media, window } = parts;
         const modals = { showError: vi.fn() };
-        const { processor, model } = machine;
-        const loop = Object.assign(new EventTarget(), { hold: () => () => {}, replacingState: () => {} });
-        const operations = new MachineOperations({ processor, model, loop, media });
-        const ui = new SnapshotUI({ operations, processor, model, video: { paint: vi.fn() }, urlState, modals, loop });
+        const { operations, ui } = withOperations(parts, modals);
         window.open();
         await search("elite");
         document.querySelector("#media-list .media-row-main").click();
@@ -289,28 +294,17 @@ describe("the media window against a real machine", () => {
 
         const page = async () => {
             // The page's own video and sound chip, whose state a save file carries.
-            const { machine, urlState, media } = await setUp({
+            const parts = await setUp({
                 machineOptions: {
                     video: new Video(false, FbWidth * FbHeight, () => {}),
                     soundChip: new SoundChip(() => {}),
                 },
             });
-            const { processor, model } = machine;
-            const loop = Object.assign(new EventTarget(), { hold: () => () => {}, replacingState: () => {} });
-            const operations = new MachineOperations({ processor, model, loop, media });
-            const modals = {
+            const { machine, media } = parts;
+            const { operations, ui } = withOperations(parts, {
                 showError: (_, error) => {
                     throw error;
                 },
-            };
-            const ui = new SnapshotUI({
-                operations,
-                processor,
-                model,
-                video: { paint: vi.fn() },
-                urlState,
-                modals,
-                loop,
             });
             await machine.runUntilInput();
             return {

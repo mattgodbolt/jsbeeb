@@ -1029,6 +1029,8 @@ describe("MachineSession save files", () => {
             session.loadDisc(WelcomePath);
             const saved = session.saveSnapshot();
             saved.media = { ...saved.media, disc1: ref, disc1ImageData: undefined };
+            await session.type("*SAVE MARK 1900 1910");
+            await session.runUntilPrompt(30);
 
             await session.loadSnapshot(saved);
             await session.loadDiscImage("elite.ssd");
