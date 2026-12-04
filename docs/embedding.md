@@ -46,7 +46,7 @@ await beeb.keyboard.type("RUN\r");
 
 - `beeb`: `start`, `pause`, `reset`, `snapshot`, `restore`, `screenshot`, `focus`, `destroy`. Events: `notice`,
   `error`, `audiostate`, `lights`.
-- Facets: `keyboard`, `media`. Owlet has asked (#1958) for `registers`, `memory`, `cycles`, `debug`, `hardware`, a
+- Facets: `keyboard`, `media`. Owlet has asked (#1958) for `registers`, `memory`, `cycles`, `debug`, video state, a
   frame hook and a host-driven clock (`run(cycles)` in place of real time); they are designed with tier 1 and built as
   Owlet needs them. `MachineSession` drives the same facets, and snapshots are one format in Node and the browser.
 - Audio: an `audio` option takes an object the page owns, which several machines may share; without one the machine
@@ -98,6 +98,8 @@ await beeb.keyboard.type("RUN\r");
       gamepads, archive sources by default, `screenshot`, a promise from `keyboard.type()`), and the design of
       Owlet's facets, frame hook and host clock (#1958)
 - [ ] Owlet's facets, frame hook and host clock built, on a `MachineSession` split into a shared part and a Node shell
+- [ ] Public exports for the helpers Owlet imports from `jsbeeb/src` (BASIC, disc, models, keymap, test machine;
+      #1958), added to the kept exports
 - [ ] Types, plus a test that snapshots the public API
 - [ ] Consumer test: `npm pack` into `examples/embed-vite`, build, boot two machines, destroy one
 - [ ] Leak test: create and destroy many times
