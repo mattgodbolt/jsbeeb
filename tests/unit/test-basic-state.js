@@ -29,8 +29,7 @@ describe("basicRom", () => {
         ["BASIC.ROM", 0, 0x8ba7, 0x8bad],
         ["a01/BASIC1.rom", 0, 0x8b18, 0x8b1e],
         ["us/USBASIC.rom", 0, 0x8bc2, 0x8bc8],
-        ["compact/basic48.rom", 0, 0x8ff0, 0x8ff6],
-        ["compact/basic486.rom", 0, 0x8ff0, 0x8ff6],
+        ["compact/mos5.10", 2, 0x8ff0, 0x8ff6],
         ["master/mos3.20", 4, 0x900f, 0x9015],
     ])("finds where %s (bank %i) reads and starts each statement, and its keywords", (file, bank, read, start) => {
         const image = readFileSync(path.join(RepoRoot, "public/roms", file));
