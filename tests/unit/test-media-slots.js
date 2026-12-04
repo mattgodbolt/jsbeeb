@@ -169,16 +169,23 @@ describe("MediaSlots", () => {
             expect(slots.recent.rank(elite)).toBe(-1);
         });
 
-        it("puts media that is to hand straight in, overtaking any load in flight", async () => {
+        const dropped = ssd("dropped.ssd");
+        it.each([
+            [
+                "puts media that is to hand straight in",
+                () => slots.put(slots.drive(0), dropped, "session:dropped.ssd"),
+                dropped,
+            ],
+            ["ejects", () => slots.eject(slots.drive(0)), undefined],
+        ])("%s, overtaking any load in flight", async (_, act, left) => {
             const pending = deferred();
             loader.loadDiscImage.mockReturnValue(pending.promise);
             const loading = slots.load(slots.drive(0), elite);
-            const dropped = ssd("dropped.ssd");
-            slots.put(slots.drive(0), dropped, "session:dropped.ssd", { inUrl: false });
+            act();
             expect(slots.drive(0).busy).toBeNull();
             pending.resolve(ssd("elite.ssd"));
             expect(await loading).toBe("overtaken");
-            expect(fdc.drives[0].disc).toBe(dropped);
+            expect(fdc.drives[0].disc).toBe(left);
         });
 
         it("ejects, clearing the drive and the reference", async () => {
