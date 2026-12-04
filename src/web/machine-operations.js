@@ -17,10 +17,7 @@ export class MachineOperations extends EventTarget {
         this.processor = processor;
     }
 
-    /**
-     * BREAK, or power off and on again when `hard`. Whoever keeps the machine's history forgets it on a hard
-     * reset's ResetEvent.
-     */
+    /** BREAK, or power off and on again when `hard`. */
     reset(hard) {
         resetFromHost(this.processor, hard);
         this.dispatchEvent(new ResetEvent(hard));

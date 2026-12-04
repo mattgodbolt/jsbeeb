@@ -72,8 +72,7 @@ export class RewindUI {
      * @param {import("../replay.js").ReplayHistory} options.history - what the debugger steps back through, told of
      * every snapshot kept and when they are all forgotten, and telling of a step back that leaves the newer ones
      * a future the machine no longer has; the panel previews and goes back through it too
-     * @param {import("./machine-operations.js").MachineOperations} options.operations - whose hard reset forgets
-     * the history
+     * @param {import("./machine-operations.js").MachineOperations} options.operations
      */
     constructor({ loop, history, arrangement, operations }) {
         this.rewindBuffer = new RewindBuffer(PageHistory.seconds);
