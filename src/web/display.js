@@ -3,6 +3,23 @@ import { MaxPersistenceMs, persistenceFromMs } from "./canvas.js";
 import { FakeAtomVideo, FakeVideo, Video } from "../video.js";
 import { LineGridRows } from "../video-filters/pixel-grid.js";
 import { MasterChromaThreshold, ModelBChromaThreshold, PALCompositeFilter } from "../video-filters/pal-composite.js";
+import { NoticeKind } from "../notice.js";
+
+export const MissingVideoNulaNotice = Object.freeze({
+    kind: NoticeKind.missingVideoNula,
+    message: "This program tried to use a VideoNuLA, which isn't fitted.",
+    title: "VideoNuLA",
+    quietKey: "quietVideoNulaMissing",
+});
+
+export const NulaOverCompositeNotice = Object.freeze({
+    kind: NoticeKind.nulaOverComposite,
+    message:
+        "This program sets VideoNuLA colours that only RGB really shows. The TV picture is our best guess at " +
+        "what the BBC Micro's composite output makes of them.",
+    title: "VideoNuLA",
+    quietKey: "quietVideoNulaComposite",
+});
 
 // While running fast the state machines still run accurately, but painting is
 // the most expensive part of jsbeeb, so most frames are skipped. Odd, so that

@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createZipBlob } from "../../src/archive.js";
 import { describeRef } from "../../src/web/media-catalogue.js";
-import { ScreenClickEvent } from "../../src/web/analogue-inputs.js";
+import { MicrophoneEvent, MicrophoneState, ScreenClickEvent } from "../../src/web/analogue-inputs.js";
+import { AudioStateEvent } from "../../src/web/audio-handler.js";
+import { LoadFailureEvent } from "../../src/web/machine-operations.js";
+import { NoticeEvent } from "../../src/notice.js";
 import { built, runningMachine, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { RepoRoot } from "../helpers/repo-files.js";
@@ -96,6 +99,14 @@ describe("buildMachine", () => {
         const named = ({ on, type }) =>
             `${on === window ? "window" : on === document ? "document" : on.localName} ${type}`;
 
+        /** What the machine says on `operations` as each of `kinds` of event: a notice whole, or a state. */
+        const hearing = ({ operations }, ...kinds) => {
+            const said = [];
+            for (const kind of kinds)
+                operations.addEventListener(kind.type, (event) => said.push(event.state ?? event));
+            return said;
+        };
+
         const cyclesRun = ({ processor }) =>
             processor.cycleSeconds * processor.model.cyclesPerSecond + processor.currentCycles;
         const runsOn = async (machine) => {
@@ -179,14 +190,8 @@ describe("buildMachine", () => {
         });
 
         it("puts nothing in and says nothing from a load still in flight when disposed", async () => {
-            const said = [];
-            const parts = built(
-                {},
-                {
-                    onNotice: ({ message }) => said.push(message),
-                    onLoadFailure: (description) => said.push(description),
-                },
-            );
+            const parts = built();
+            const said = hearing(parts, NoticeEvent, LoadFailureEvent);
             const zip = await createZipBlob([
                 { name: "side1.ssd", data: ssdImage() },
                 { name: "side2.ssd", data: ssdImage() },
@@ -216,18 +221,25 @@ describe("buildMachine", () => {
             expect(vi.getTimerCount()).toBe(0);
         });
 
-        it("says nothing at its start-up times once disposed, and a second dispose does nothing more", () => {
+        it("tells a listener added after it returns what it said while being built", async () => {
+            const parts = built({ microphoneChannel: 5 });
+            const said = hearing(parts, NoticeEvent, MicrophoneEvent);
+            expect(said).toEqual([]);
+            await Promise.resolve();
+            expect(said).toEqual([expect.objectContaining({ title: "Microphone" }), MicrophoneState.noChannel]);
+            parts.dispose();
+        });
+
+        it("says nothing, of its build or at its start-up times, once disposed, and a second dispose does nothing more", async () => {
             vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
             const audio = stubWebAudio();
-            const said = [];
-            const parts = built(
-                { microphoneChannel: 0 },
-                { onAudioState: (state) => said.push(state), onMicrophoneStatus: (status) => said.push(status) },
-            );
+            const parts = built({ microphoneChannel: 0, displayMode: "pal" });
+            const said = hearing(parts, NoticeEvent, AudioStateEvent, MicrophoneEvent);
 
             parts.dispose();
             parts.dispose();
             vi.runAllTimers();
+            await Promise.resolve();
 
             expect(said).toEqual([]);
             expect(audio.contexts.map((context) => context.close.mock.calls.length)).toEqual([1]);

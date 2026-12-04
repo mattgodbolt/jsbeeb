@@ -13,7 +13,7 @@ import { attachBrowserVdfs, attachVdfsMenu } from "./web/vdfs-ui.js";
 import { ServedMessage } from "./web/vdfs-notice.js";
 import { attachDesktopVdfs, desktopVdfsStore, initialise as electron, isDesktopApp } from "./app/electron.js";
 import { AudioWarning } from "./web/audio-warning.js";
-import { notify, reportLoadFailure } from "./web/reporting.js";
+import { answerMicrophone, answerNotices, reportLoadFailure } from "./web/reporting.js";
 import { installIcons } from "./web/icons.js";
 import { QuickSettings } from "./web/quick-settings.js";
 import { toast } from "./web/toast.js";
@@ -28,8 +28,10 @@ import { DisplayMode, persistenceSettings } from "./web/canvas.js";
 import { Layout } from "./web/layout.js";
 import { LoopErrorEvent, PauseEvent, RunMode, TickEvent, TurboEvent } from "./web/emulation-loop.js";
 import { buildMachine } from "./web/build-machine.js";
-import { InitialisedEvent } from "./web/machine-operations.js";
-import { ScreenClickEvent } from "./web/analogue-inputs.js";
+import { InitialisedEvent, LoadFailureEvent } from "./web/machine-operations.js";
+import { MicrophoneEvent, ScreenClickEvent } from "./web/analogue-inputs.js";
+import { AudioStateEvent } from "./web/audio-handler.js";
+import { NoticeEvent } from "./notice.js";
 import { SlotInstalledEvent } from "./web/media-slots.js";
 import { Boot } from "./web/autoboot.js";
 import { RunControls } from "./web/run-controls.js";
@@ -202,15 +204,25 @@ const {
     midiOutput,
     vdfsStore: model.takesServiceRoms ? (desktopVdfsStore(parsedQuery) ?? browserVdfsStore(parsedQuery)) : null,
     shortcuts: pageShortcuts(() => ({ dbgr, loop, frontPanel, rewindUI, mediaWindow })),
-    onNotice: notify,
-    onLoadFailure: reportLoadFailure,
-    onAudioState: (state, reason) => audioWarning.show(state, reason),
-    onMicrophoneStatus: (status) => {
-        document.getElementById("micPermissionStatus").textContent = status;
-    },
-    onMissingVideoNula: answerMissingVideoNula({ inSession: () => !!loop.lockstep, settings }),
-    onNulaOverComposite: answerNulaOverComposite({ switchToRgb: () => settings.set({ displayMode: DisplayMode.rgb }) }),
 });
+operations.addEventListener(
+    NoticeEvent.type,
+    answerNotices({
+        missingVideoNula: answerMissingVideoNula({ inSession: () => !!loop.lockstep, settings }),
+        nulaOverComposite: answerNulaOverComposite({
+            switchToRgb: () => settings.set({ displayMode: DisplayMode.rgb }),
+        }),
+    }),
+);
+operations.addEventListener(LoadFailureEvent.type, ({ description, error }) => reportLoadFailure(description, error));
+operations.addEventListener(AudioStateEvent.type, ({ state, reason }) => audioWarning.show(state, reason));
+operations.addEventListener(
+    MicrophoneEvent.type,
+    answerMicrophone({
+        showStatus: (status) => (document.getElementById("micPermissionStatus").textContent = status),
+        turnOff: () => settings.set({ microphoneChannel: undefined }),
+    }),
+);
 panelKeys.answerWhileStopped(document, loop);
 const recentMedia = new RecentMedia(() => window.localStorage);
 media.slots.addEventListener(SlotInstalledEvent.type, recentMedia.noteInstall);
