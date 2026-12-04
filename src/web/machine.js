@@ -1,17 +1,15 @@
 import { cmosFor, machineSpec } from "../machine-spec.js";
-import { localStoragePersistence } from "../cmos.js";
-import { EepromStorageFormat } from "../pcd8572.js";
 import { Econet } from "../econet.js";
 import { tubeModelFor } from "../models.js";
-import { errorText, NoticeEvent } from "../notice.js";
+import { NoticeEvent } from "../notice.js";
 
-/** The fittings the settings ask for that `model` can take, as the CPU wants them handed over. */
-export function fittingsFor(model, { coProcessor, hasMusic5000, hasTeletextAdaptor, hasMidiInterface }) {
+/** The `fittings` asked for that `model` can take, as the CPU wants them handed over. */
+export function fittingsFor(model, { tube, music5000, teletextAdaptor, midi }) {
     return {
-        tube: coProcessor && model.takesCoProcessor ? tubeModelFor(model) : null,
-        hasMusic5000: hasMusic5000 && model.has1MHzBus,
-        hasTeletextAdaptor: hasTeletextAdaptor && model.has1MHzBus,
-        hasMidiInterface: hasMidiInterface && model.has1MHzBus,
+        tube: tube && model.takesCoProcessor ? tubeModelFor(model) : null,
+        hasMusic5000: music5000 && model.has1MHzBus,
+        hasTeletextAdaptor: teletextAdaptor && model.has1MHzBus,
+        hasMidiInterface: !!midi && model.has1MHzBus,
     };
 }
 
@@ -21,30 +19,28 @@ export function fittingsFor(model, { coProcessor, hasMusic5000, hasTeletextAdapt
  */
 export function buildEmulationConfig({
     model,
-    settings,
-    parsedQuery,
+    fittings,
     keyLayout,
     cpuMultiplier,
-    extraRoms,
-    bankRoms,
+    tubeCpuMultiplier,
+    videoCyclesBatch,
     userPort,
     printer,
-    vdfsStore,
-    midiOutput,
 }) {
+    const { midi } = fittings;
     return machineSpec({
         keyLayout,
         cpuMultiplier,
-        tubeCpuMultiplier: settings.tubeCpuMultiplier,
-        videoCyclesBatch: parsedQuery.videoCyclesBatch,
-        ...fittingsFor(model, settings),
-        hasAmxMouse: settings.hasAmxMouse,
-        vdfsStore,
-        midiAddress: settings.midiAddress,
-        midiInterrupt: settings.midiInterrupt,
-        midiOutput,
-        bankRoms,
-        extraRoms,
+        tubeCpuMultiplier,
+        videoCyclesBatch,
+        ...fittingsFor(model, fittings),
+        hasAmxMouse: fittings.amxMouse,
+        vdfsStore: fittings.vdfs,
+        midiAddress: midi?.address,
+        midiInterrupt: midi?.interrupt,
+        midiOutput: midi?.output,
+        bankRoms: fittings.bankRoms,
+        extraRoms: fittings.extraRoms,
         userPort,
         printerPort: printer,
         getGamepads: function () {
@@ -55,61 +51,40 @@ export function buildEmulationConfig({
 }
 
 /**
- * The emulated machine itself: the processor with everything bolted to it. The CMOS is kept in the storage
- * `cmosStorage()` gives, and what it has to say goes to `onNotice`.
+ * The emulated machine itself: the processor with everything bolted to it. The CMOS is kept by `cmos`, or in memory
+ * when it is null, and what the machine has to say goes to `onNotice`.
  */
 export class Machine {
     constructor({
         model,
-        settings,
-        parsedQuery,
+        fittings,
         keyLayout,
         cpuMultiplier,
-        extraRoms,
-        bankRoms,
-        stationId,
+        tubeCpuMultiplier,
+        videoCyclesBatch,
         userPort,
         printer,
-        vdfsStore = null,
         speechOutput,
-        midiOutput,
         video,
         audioHandler,
         gamepad,
-        cmosStorage,
+        cmos = null,
         onNotice,
         build = (cpuModel, options) => new cpuModel.Cpu(cpuModel, options),
     }) {
         this.speechOutput = speechOutput;
-        this.econet = settings.hasEconet ? new Econet(stationId, model.cyclesPerSecond) : null;
-
-        this.cmos = cmosFor(
-            model,
-            localStoragePersistence(
-                cmosStorage,
-                (error) =>
-                    onNotice({
-                        message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
-                        title: "Settings",
-                        quietKey: "quietCmosSave",
-                    }),
-                model.hasEeprom ? EepromStorageFormat : undefined,
-            ),
-            this.econet,
-        );
-
+        const { econet } = fittings;
+        this.econet = econet ? new Econet(econet.stationId, model.cyclesPerSecond) : null;
+        this.cmos = cmosFor(model, cmos, this.econet);
         this.spec = buildEmulationConfig({
             model,
-            settings,
-            parsedQuery,
+            fittings,
             keyLayout,
             cpuMultiplier,
-            extraRoms,
-            bankRoms,
+            tubeCpuMultiplier,
+            videoCyclesBatch,
             userPort,
             printer,
-            vdfsStore,
-            midiOutput,
         });
 
         this.processor = build(model, {
