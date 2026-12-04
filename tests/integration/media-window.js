@@ -4,7 +4,8 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MediaLoader } from "../../src/web/media-loader.js";
-import { SnapshotUI, snapshotMedia } from "../../src/web/snapshot-ui.js";
+import { SnapshotUI } from "../../src/web/snapshot-ui.js";
+import { snapshotMedia } from "../../src/web/snapshot-media.js";
 import { createSnapshot, snapshotToJSON } from "../../src/snapshot.js";
 import { MediaWindow } from "../../src/web/media-window.js";
 import { SlotChangedEvent } from "../../src/web/media-slots.js";
