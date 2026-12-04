@@ -19,7 +19,6 @@ const settings = (overrides = {}) => ({
     hasTeletextAdaptor: false,
     hasMidiInterface: false,
     hasEconet: false,
-    fittedRoms: [],
     ...overrides,
 });
 
@@ -37,14 +36,9 @@ describe("buildEmulationConfig", () => {
             ...overrides,
         });
 
-    it("hands over the fittings' ROMs apart from the URL's, those for a named bank among them", () => {
+    it("hands over the URL's ROMs, those for a named bank among them", () => {
         const bankRoms = [{ bank: 7, rom: "banked.rom" }];
-        const built = build({
-            settings: settings({ fittedRoms: ["fitted.rom"] }),
-            extraRoms: ["user.rom"],
-            bankRoms,
-        });
-        expect(built).toMatchObject({ fittedRoms: ["fitted.rom"], bankRoms, extraRoms: ["user.rom"] });
+        expect(build({ extraRoms: ["user.rom"], bankRoms })).toMatchObject({ bankRoms, extraRoms: ["user.rom"] });
     });
 
     it("hands over the VDFS store only when there is one", () => {

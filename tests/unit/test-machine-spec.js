@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { IrqSource } from "../../src/6502.js";
-import { machineSpec, nullIo } from "../../src/machine-spec.js";
-import { TEST_6502 } from "../../src/models.js";
+import { fittedRoms, machineSpec, nullIo } from "../../src/machine-spec.js";
+import { findModel, TEST_6502 } from "../../src/models.js";
 
 describe("a CPU fitted from a spec", () => {
     const build = (spec = machineSpec()) => new TEST_6502.Cpu(TEST_6502, { ...nullIo(), config: spec });
@@ -99,5 +99,25 @@ describe("machineSpec", () => {
         const spec = machineSpec();
         expect(Object.isFrozen(spec)).toBe(true);
         expect(Object.isFrozen(spec.extraRoms)).toBe(true);
+    });
+});
+
+describe("fittedRoms", () => {
+    const anfs = "master/anfs-4.25.rom";
+    const none = { hasEconet: false, hasMusic5000: false, hasTeletextAdaptor: false };
+    const everything = { hasEconet: true, hasMusic5000: true, hasTeletextAdaptor: true };
+
+    it.each([
+        ["B-DFS1.2", none, [], [], []],
+        ["B-DFS1.2", { ...none, hasMusic5000: true }, [], [], ["ample.rom"]],
+        ["B-DFS1.2", { ...none, hasTeletextAdaptor: true }, [], [], ["ats-3.0.rom"]],
+        ["B-DFS1.2", { ...none, hasEconet: true }, [], [], []],
+        ["Master", { ...none, hasEconet: true }, [], [], [anfs]],
+        ["Master", everything, [], [], [anfs, "ample.rom", "ats-3.0.rom"]],
+        ["Master", everything, [], ["user.rom", "github:someone/roms/ample.rom"], [anfs, "ats-3.0.rom"]],
+        ["Master", everything, [], ["anfs-4.25.rom", "https://example.com/ats-3.0.rom?raw=1"], ["ample.rom"]],
+        ["B-DFS1.2", everything, ["BASIC.ROM", "ample.rom"], [], ["ats-3.0.rom"]],
+    ])("fits a %s with %o, model ROMs %o and caller ROMs %o with %o", (name, fittings, modelRoms, callerRoms, roms) => {
+        expect(fittedRoms({ model: findModel(name), ...fittings, modelRoms, callerRoms })).toEqual(roms);
     });
 });

@@ -66,7 +66,7 @@ export class MachineSession {
      *   not booted, so follow with autoboot() to SHIFT+BREAK it
      * @param {boolean} [opts.tube] - attach a 65C02 second processor (Tube co-processor)
      * @param {number} [opts.cpuMultiplier] - run the CPU this many times faster than the peripherals
-     * @param {boolean} [opts.hasTeletextAdaptor] - fit the Acorn teletext adaptor
+     * @param {boolean} [opts.hasTeletextAdaptor] - fit the Acorn teletext adaptor, with its ATS ROM
      * @param {boolean} [opts.hasVideoNula] - fit a VideoNuLA in place of the video ULA
      * @param {boolean} [opts.econet] - fit Econet, with a file server on the network, and on a Master the ANFS
      *   ROM, as the web page does
