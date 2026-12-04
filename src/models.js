@@ -34,6 +34,9 @@ class Model {
         fdc,
         fdcVariant,
         hasEeprom,
+        hasAdc = !isAtom,
+        takesCoProcessor = !isAtom,
+        has1MHzBus = !isAtom,
         cmosOverride,
         takesServiceRoms = !isAtom,
         banks,
@@ -81,6 +84,10 @@ class Model {
         this.isTest = !!isTest;
         // The Compact keeps its settings in an EEPROM in place of the clock chip.
         this.hasEeprom = !!hasEeprom;
+        this.hasAdc = hasAdc;
+        this.takesCoProcessor = takesCoProcessor;
+        // The Music 5000, the teletext adaptor and the MIDI interfaces are fitted to it.
+        this.has1MHzBus = has1MHzBus;
         this.cmosOverride = cmosOverride;
         // MOS 0.10 takes the first ROM in the sockets for its language, whatever its type says.
         this.takesServiceRoms = takesServiceRoms;
@@ -265,6 +272,10 @@ export const allModels = [
         os: ["compact/mos5.10"],
         fdcVariant: WdFdcVariant.wd1772,
         hasEeprom: true,
+        hasAdc: false,
+        takesCoProcessor: false,
+        // Its cartridge port gives a 2MHz bus, which is not the same.
+        has1MHzBus: false,
         idleAddress: 0xe916,
     }),
     // Atom OS ROM layout: Block F (kernel), E (DOS/MMC), D (FP), C (BASIC).

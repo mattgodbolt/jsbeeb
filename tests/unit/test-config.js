@@ -226,6 +226,35 @@ describe("Config", () => {
         });
     });
 
+    describe("the controls for what a model may not have", () => {
+        const Controls = [
+            "coProcessor",
+            "tubeCpuMultiplier",
+            "hasMusic5000",
+            "hasTeletextAdaptor",
+            "hasMidiInterface",
+            "midiAddressDropdown",
+            "midiInterruptDropdown",
+            "microphoneChannelDropdown",
+            "mouseJoystickEnabled",
+        ];
+
+        it.each([
+            ["B-DFS1.2", true],
+            ["Master", true],
+            ["MasterCompact", false],
+            ["Atom", false],
+        ])("offers the co-processor, the 1MHz bus and the ADC's inputs on the %s only if it has them", (name, has) => {
+            openDialog();
+            document.getElementById("coProcessor").click();
+            document.getElementById("hasMidiInterface").click();
+            clickModel(name);
+            const enabled = Object.fromEntries(Controls.map((id) => [id, !document.getElementById(id).disabled]));
+            expect(enabled).toEqual(Object.fromEntries(Controls.map((id) => [id, has])));
+            expect(midiOutput.setSelectionEnabled).toHaveBeenLastCalledWith(has);
+        });
+    });
+
     describe("the co-processor controls", () => {
         it("only lets the tube speed be set while the co-processor is ticked", () => {
             openDialog();

@@ -14,7 +14,7 @@ import { singleStep } from "../helpers/single-step.js";
 const settings = (overrides = {}) => ({
     tubeCpuMultiplier: 1,
     coProcessor: false,
-    model: { name: "B-DFS1.2" },
+    model: findModel("B-DFS1.2"),
     hasMusic5000: false,
     hasTeletextAdaptor: false,
     hasMidiInterface: false,
@@ -52,9 +52,20 @@ describe("buildEmulationConfig", () => {
         expect(build({ settings: settings({ coProcessor: true }) }).tube).toBeTruthy();
     });
 
-    it("does not fit the BBC MIDI interface to an Atom", () => {
-        const atomSettings = settings({ hasMidiInterface: true, model: findModel("Atom-Tape") });
-        expect(build({ settings: atomSettings }).hasMidiInterface).toBe(false);
+    it.each([
+        ["B-DFS1.2", true],
+        ["Master", true],
+        ["MasterCompact", false],
+        ["Atom-Tape", false],
+    ])("fits the co-processor and the 1MHz bus's fittings to the %s only if it takes them", (name, takes) => {
+        const asked = { coProcessor: true, hasMusic5000: true, hasTeletextAdaptor: true, hasMidiInterface: true };
+        const built = build({ settings: settings({ ...asked, model: findModel(name) }) });
+        expect({
+            tube: !!built.tube,
+            hasMusic5000: built.hasMusic5000,
+            hasTeletextAdaptor: built.hasTeletextAdaptor,
+            hasMidiInterface: built.hasMidiInterface,
+        }).toEqual({ tube: takes, hasMusic5000: takes, hasTeletextAdaptor: takes, hasMidiInterface: takes });
     });
 
     it("hands the selected MIDI address to the processor", () => {

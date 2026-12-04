@@ -8,6 +8,16 @@ import { tubeModelFor } from "../models.js";
 import { loadData } from "../loader.js";
 import { errorText, NoticeEvent } from "../notice.js";
 
+/** The fittings the settings ask for that their model can take, as the CPU wants them handed over. */
+export function fittingsFor({ model, coProcessor, hasMusic5000, hasTeletextAdaptor, hasMidiInterface }) {
+    return {
+        tube: coProcessor && model.takesCoProcessor ? tubeModelFor(model) : null,
+        hasMusic5000: hasMusic5000 && model.has1MHzBus,
+        hasTeletextAdaptor: hasTeletextAdaptor && model.has1MHzBus,
+        hasMidiInterface: hasMidiInterface && model.has1MHzBus,
+    };
+}
+
 /**
  * The machine's fittings as the CPU wants them handed over. Pure, so the bank
  * and flag decisions are testable on their own.
@@ -29,12 +39,9 @@ export function buildEmulationConfig({
         cpuMultiplier,
         tubeCpuMultiplier: settings.tubeCpuMultiplier,
         videoCyclesBatch: parsedQuery.videoCyclesBatch,
-        tube: settings.coProcessor ? tubeModelFor(settings.model) : null,
-        hasMusic5000: settings.hasMusic5000,
-        hasTeletextAdaptor: settings.hasTeletextAdaptor,
+        ...fittingsFor(settings),
         hasAmxMouse: settings.hasAmxMouse,
         vdfsStore,
-        hasMidiInterface: settings.hasMidiInterface && !settings.model.isAtom,
         midiAddress: settings.midiAddress,
         midiInterrupt: settings.midiInterrupt,
         midiOutput,
@@ -118,7 +125,7 @@ export class Machine {
             soundChip: audioHandler.soundChip,
             ddNoise: audioHandler.ddNoise,
             relayNoise: audioHandler.relayNoise,
-            music5000: settings.hasMusic5000 ? audioHandler.music5000 : null,
+            music5000: this.spec.hasMusic5000 ? audioHandler.music5000 : null,
             cmos: this.cmos,
             econet: this.econet,
             config: this.spec,
