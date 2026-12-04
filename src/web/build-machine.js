@@ -69,13 +69,11 @@ const EconetDefaults = { stationId: DefaultStationId };
 const MidiDefaults = { address: undefined, interrupt: undefined, output: undefined };
 const TopLevelOptions = ["canvas", "model", "cmos", ...Object.keys(OptionGroups)];
 
-/** `given` over `defaults`, an undefined value taking the default; a key `defaults` lacks is an error. */
+/** `given` over `defaults`, an undefined or null value taking the default; a key `defaults` lacks is an error. */
 function withDefaults(name, given, defaults) {
     const unknown = Object.keys(given).filter((key) => !Object.hasOwn(defaults, key));
     if (unknown.length) throw new Error(`Unknown ${name} options: ${unknown.join(", ")}`);
-    return Object.fromEntries(
-        Object.entries(defaults).map(([key, value]) => [key, given[key] === undefined ? value : given[key]]),
-    );
+    return Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, given[key] ?? value]));
 }
 
 /** The options with every group filled in, a fitting with options of its own included. */
@@ -129,8 +127,8 @@ function resolveOptions(options) {
  * back the canvas if a 2D copy took its place; and falls silent, so a load or set-up still in flight puts nothing in
  * and says nothing. A build that throws part way releases what it had built before the error goes on.
  *
- * Only `canvas` and `model` are needed. Each group's options are optional, and a key a group does not have throws. A
- * canvas that takes the keys keeps the tabindex it is given.
+ * Only `canvas` and `model` are needed. Each group's options are optional, null is the same as leaving one out, and a
+ * key a group does not have throws. A canvas that takes the keys keeps the tabindex it is given.
  *
  * @param {object} options
  * @param {HTMLCanvasElement} options.canvas the screen
@@ -278,9 +276,7 @@ function assemble({
     });
     onDispose(() => loop.dispose());
 
-    // The screen may be a copy put in the given canvas's place, which is where its keys and mouse then go.
-    const onScreen = (element) => (element === undefined || element === canvas ? screenCanvas : element);
-    const keyTarget = onScreen(input.target);
+    const keyTarget = input.target ?? screenCanvas;
     if (keyTarget === screenCanvas && !screenCanvas.hasAttribute("tabindex")) screenCanvas.tabIndex = 0;
     const onAnyKeyDown = () => {
         audioHandler.tryResume();
@@ -339,7 +335,7 @@ function assemble({
     const inputs = new AnalogueInputs({
         processor,
         screenCanvas,
-        monitor: onScreen(input.monitor),
+        monitor: input.monitor ?? screenCanvas,
         getGamepads: machine.spec.getGamepads,
         audioHandler,
         onNotice,
