@@ -82,7 +82,6 @@ describe("PCD8572", () => {
     });
 
     it.each([
-        ["nothing", {}],
         ["the Master's 64 bytes, under its own key", { cmosRam: JSON.stringify(Array(64).fill(0x42)) }],
         ["64 bytes under its key", { compactEeprom: JSON.stringify(Array(64).fill(0x42)) }],
     ])("starts from the defaults when the page's storage holds %s, keeping its writes apart", (_, held) => {

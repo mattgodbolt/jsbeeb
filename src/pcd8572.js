@@ -1,6 +1,6 @@
 // The Master Compact's PCD8572: 128 bytes of I2C EEPROM, which MOS 5.x reads and writes as its CMOS RAM, bit-banged
 // on system VIA PB5 (clock) and PB4 (data). Datasheet:
-// https://github.com/bitshifters/bbc-documents/blob/master/ICs/PCD8572%201%20Kbit%20EEPROM/PCD8572-Microchip.pdf
+// https://github.com/bitshifters/bbc-documents/blob/master/ICs/PCD8572%20EEPROM%20(128%20x%208)/PCD8572-Microchip.pdf
 
 const EepromBytes = 128;
 const AddressMask = EepromBytes - 1;
