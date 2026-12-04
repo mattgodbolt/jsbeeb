@@ -499,7 +499,8 @@ The broadcast stream itself (`teletext/txtN.dat`, around 5MB a channel) is not s
 
 The FDC field is present in v2+ snapshots. When loading a v1 snapshot, `state.fdc` is absent and the FDC retains its current state.
 
-The FDC type depends on the model: Intel 8271 for BBC B models, WD1770 for Master models.
+The FDC type depends on the model: Intel 8271 for most BBC B models, and the WD1770 family for the B 1770 models,
+the Master 128 and the Master Compact (whose WD1772 has the same fields).
 
 #### Intel 8271 (`state.fdc` when model is BBC B)
 
@@ -531,7 +532,7 @@ The FDC type depends on the model: Intel 8271 for BBC B models, WD1770 for Maste
 
 `_currentDrive` is derived from `driveOut` on restore: its select bits, and none while LOAD HEAD is low.
 
-#### WD1770 (`state.fdc` when model is Master)
+#### WD1770 and WD1772 (`state.fdc` when the model has one)
 
 | Field                       | Type         | Description                                    |
 | --------------------------- | ------------ | ---------------------------------------------- |

@@ -42,16 +42,19 @@ it("will not wait for the vertical sync of an OS it does not know", async () => 
     await expect(machine.runUntilVblank()).rejects.toThrow("BBC Master 128 (DFS)");
 });
 
-it.each(["Master", "MasterADFS"])("the %s MOS boots and changes mode without touching a VideoNuLA", async (model) => {
-    const onMissingVideoNula = vi.fn();
-    const video = new Video(true, FramebufferPixels, () => {}, {
-        onMissingVideoNula,
-    });
-    const machine = await bootedTestMachine(model, { video }, 10);
-    await machine.type("MODE 2");
-    await machine.runUntilInput(10);
-    expect(onMissingVideoNula).not.toHaveBeenCalled();
-});
+it.each(["Master", "MasterADFS", "MasterCompact"])(
+    "the %s MOS boots and changes mode without touching a VideoNuLA",
+    async (model) => {
+        const onMissingVideoNula = vi.fn();
+        const video = new Video(true, FramebufferPixels, () => {}, {
+            onMissingVideoNula,
+        });
+        const machine = await bootedTestMachine(model, { video }, 10);
+        await machine.type("MODE 2");
+        await machine.runUntilInput(10);
+        expect(onMissingVideoNula).not.toHaveBeenCalled();
+    },
+);
 
 it("the Master Compact boots MOS 5.10 from its 64K ROM, with ADFS and BASIC in the banks above, and runs a line", async () => {
     const machine = await bootedTestMachine("MasterCompact", undefined, 10);
@@ -59,6 +62,73 @@ it("the Master Compact boots MOS 5.10 from its 64K ROM, with ADFS and BASIC in t
     await machine.type("PRINT 6*7");
     await machine.runUntilInput(10);
     expect(screenLines(machine).slice(-2)).toEqual(["42", ">"]);
+});
+
+describe("the Master Compact's ADFS on its 1772", () => {
+    const SectorBytes = 256;
+    const AdfsLSectors = 80 * 2 * 16;
+    const RootSector = 2;
+    const DirectorySectors = 5;
+    const MapChecksum = 0xff;
+    const MapTotalSectors = 0xfc;
+    const MapFreeListEnd = 0xfe;
+    const DirectoryName = 0x4cc;
+    const DirectoryParent = 0x4d6;
+    const DirectoryTitle = 0x4d9;
+    const DirectoryTailMarker = 0x4fb;
+    const Hugo = [..."Hugo"].map((char) => char.charCodeAt(0));
+    const Root = [..."$\r"].map((char) => char.charCodeAt(0));
+
+    // ADFS sums each map sector from byte &FE down to byte 0, adding each carry back in.
+    function mapChecksum(sector) {
+        let sum = 0xff;
+        for (let i = 0xfe; i >= 0; --i) {
+            if (sum > 0xff) sum = (sum + 1) & 0xff;
+            sum += sector[i];
+        }
+        return sum & 0xff;
+    }
+
+    function put24(bytes, offset, value) {
+        bytes.set([value & 0xff, (value >> 8) & 0xff, value >> 16], offset);
+    }
+
+    /** A freshly formatted 640K ADFS disc: the free space map, and an empty root directory. */
+    function blankAdfsL() {
+        const image = new Uint8Array(AdfsLSectors * SectorBytes);
+        const [starts, lengths] = [0, 1].map((n) => image.subarray(n * SectorBytes, (n + 1) * SectorBytes));
+        const firstFree = RootSector + DirectorySectors;
+        put24(starts, 0, firstFree);
+        put24(starts, MapTotalSectors, AdfsLSectors);
+        put24(lengths, 0, AdfsLSectors - firstFree);
+        lengths[MapFreeListEnd] = 3;
+        starts[MapChecksum] = mapChecksum(starts);
+        lengths[MapChecksum] = mapChecksum(lengths);
+        const root = image.subarray(RootSector * SectorBytes, firstFree * SectorBytes);
+        root.set(Hugo, 1);
+        root.set(Root, DirectoryName);
+        put24(root, DirectoryParent, RootSector);
+        root.set(Root, DirectoryTitle);
+        root.set(Hugo, DirectoryTailMarker);
+        return image;
+    }
+
+    it("catalogues a blank disc, then saves a program to it and loads it back", async () => {
+        const machine = await bootedTestMachine("MasterCompact", undefined, 10);
+        machine.loadDiscData(blankAdfsL(), "blank.adl");
+        for (const line of ["*CAT", '10 PRINT "SAVED"', 'SAVE "PROG"', "NEW", 'LOAD "PROG"', "RUN"]) {
+            await machine.type(line);
+            await machine.runUntilInput(10);
+        }
+        const lines = screenLines(machine);
+        expect(lines.slice(4, 8)).toEqual([
+            "$                   (00)",
+            "Drive:0             Option 00 (Off )",
+            'Dir. "Unset"        Lib. "Unset"',
+            '>10 PRINT "SAVED"',
+        ]);
+        expect(lines.slice(-2)).toEqual(["SAVED", ">"]);
+    });
 });
 
 describe("the Master's TIME$", () => {

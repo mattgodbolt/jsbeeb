@@ -233,9 +233,10 @@ export class TestMachine {
     /**
      * Load a disc image from raw data (Uint8Array or Buffer).
      * @param {Uint8Array|Buffer} data - raw disc image bytes
+     * @param {string} [name] - a file name whose extension says the image's format, as `fdc.discFor` reads it
      */
-    loadDiscData(data) {
-        this.processor.fdc.loadDisc(0, fdc.discFor("", data));
+    loadDiscData(data, name = "") {
+        this.processor.fdc.loadDisc(0, fdc.discFor(name, data));
     }
 
     /**
