@@ -34,9 +34,9 @@ const OptionGroups = {
         videoNula: false,
         econet: null,
         midi: null,
-        vdfs: null,
-        extraRoms: Object.freeze([]),
-        bankRoms: Object.freeze([]),
+        vdfs: undefined,
+        extraRoms: undefined,
+        bankRoms: undefined,
     },
     input: {
         target: undefined,
@@ -145,8 +145,8 @@ function resolveOptions(options) {
  *   `gamepad`, a GamePad (one of its own); `mouseJoystick` (off); `microphoneChannel`, 0 to 3 (none)
  * @param {object} [options.display] `mode`, a DisplayMode (rgb); `replaceCanvas`, whether a 2D fallback may draw on a
  *   copy put in the canvas's place (no)
- * @param {object} [options.sound] `output`, an AudioOutputs (the speaker); `speakerAmount` (1); `muted` (no context is
- *   made); `discNoise` (on)
+ * @param {object} [options.sound] `output`, an AudioOutputs (the speaker); `speakerAmount` (1); `muted`, making no
+ *   audio context (no); `discNoise` (on)
  * @param {object} [options.drives] `tracks`, each drive's 40/80 switch, a DriveTracks (auto)
  * @param {{ load: () => object | null, save: (store: object) => void } | null} [options.cmos] where the CMOS is kept;
  *   in memory by default
@@ -277,7 +277,9 @@ function assemble({
     });
     onDispose(() => loop.dispose());
 
-    const keyTarget = input.target ?? screenCanvas;
+    // The screen may be a copy put in the given canvas's place, which is where its keys and mouse then go.
+    const onScreen = (element) => (element === undefined || element === canvas ? screenCanvas : element);
+    const keyTarget = onScreen(input.target);
     if (keyTarget === screenCanvas && !screenCanvas.hasAttribute("tabindex")) screenCanvas.tabIndex = 0;
     const onAnyKeyDown = () => {
         audioHandler.tryResume();
@@ -336,7 +338,7 @@ function assemble({
     const inputs = new AnalogueInputs({
         processor,
         screenCanvas,
-        monitor: input.monitor ?? screenCanvas,
+        monitor: onScreen(input.monitor),
         getGamepads: machine.spec.getGamepads,
         audioHandler,
         onNotice,

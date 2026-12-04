@@ -213,7 +213,15 @@ describe("the media catalogue", () => {
         });
 
         it("ignore a name the table does not give, and a list that is not one", () => {
-            for (const needs of [["Chameleon"], ["constructor"], [undefined], "VideoNuLA", 7, undefined])
+            for (const needs of [
+                ["Chameleon"],
+                ["constructor"],
+                [undefined],
+                [["VideoNuLA"]],
+                "VideoNuLA",
+                7,
+                undefined,
+            ])
                 expect(requirementOf({ needs })).toBeUndefined();
             expect(requirementOf({ machine: "Master", needs: ["Chameleon"] })).toBe(MachineRequirements.Master);
         });

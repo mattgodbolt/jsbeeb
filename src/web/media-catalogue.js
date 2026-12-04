@@ -131,7 +131,8 @@ const machineRequirement = (machine) =>
 /** The fittings a manifest entry's `needs` may name, each with the setting that fits it. */
 export const MediaNeeds = Object.freeze({ VideoNuLA: "hasVideoNula" });
 
-const settingNeededAs = (name) => (Object.hasOwn(MediaNeeds, name) ? MediaNeeds[name] : undefined);
+const settingNeededAs = (name) =>
+    typeof name === "string" && Object.hasOwn(MediaNeeds, name) ? MediaNeeds[name] : undefined;
 
 /**
  * A descriptor's `requires` for a manifest entry's `machine` and the fittings it `needs`, or undefined for neither; a
