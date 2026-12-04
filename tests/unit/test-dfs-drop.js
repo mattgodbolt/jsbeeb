@@ -1,0 +1,115 @@
+import { describe, expect, it, vi } from "vitest";
+import * as fs from "node:fs";
+
+import { DfsDrop, DfsDropAnswer } from "../../src/web/dfs-drop.js";
+import { discFor } from "../../src/fdc.js";
+import { readDfsCatalogue } from "../../src/dfs-catalogue.js";
+import { sectorSide } from "../../src/disc.js";
+import { DriveTracks } from "../../src/url-params.js";
+
+const elite = () => discFor("elite.ssd", new Uint8Array(fs.readFileSync("public/discs/elite.ssd")));
+const hostFile = (path, length = 10) => ({ path, data: new Uint8Array(length) });
+
+function setUp({ disc = undefined, spinning = false, answer = DfsDropAnswer.add, confirmed = true, tracks } = {}) {
+    const drive = { disc, spinning };
+    const slot = {
+        get media() {
+            return drive.disc;
+        },
+    };
+    const slots = { drive: () => slot, rewrite: vi.fn((_, change) => change()) };
+    const media = { slots, loadDiscFile: vi.fn() };
+    const drives = { fdc: { drives: [drive] }, driveTracks: [tracks ?? DriveTracks.auto] };
+    const choose = vi.fn(async () => answer);
+    const confirm = vi.fn(async () => confirmed);
+    return { drop: new DfsDrop({ media, drives, choose, confirm }), drive, media, choose, confirm };
+}
+const namesOn = (side) => readDfsCatalogue(side).files.map(({ dir, name }) => `${dir}.${name}`);
+
+describe("files dropped on a drive", () => {
+    it("puts them on a new disc, without asking, in an empty drive", async () => {
+        const { drop, media, choose } = setUp();
+        const words = await drop.put([hostFile("LOADER")], 0);
+        expect(choose).not.toHaveBeenCalled();
+        const [[name, image, driveIndex, entry]] = media.loadDiscFile.mock.calls;
+        expect([name, driveIndex, entry]).toEqual(["LOADER.ssd", 0, "drop"]);
+        expect(readDfsCatalogue(image)).toMatchObject({ title: "LOADER", sectors: 800 });
+        expect(namesOn(image)).toEqual(["$.LOADER"]);
+        expect(words).toBe("Put $.LOADER (no .inf, so load and exec are 0) on a new disc, LOADER.ssd, in drive 0.");
+    });
+
+    it("makes a 40 track disc for a drive set to 40 tracks", async () => {
+        const { drop, media } = setUp({ tracks: DriveTracks.forty });
+        await drop.put([hostFile("LOADER")], 0);
+        expect(readDfsCatalogue(media.loadDiscFile.mock.calls[0][1]).sectors).toBe(400);
+    });
+
+    it("adds them to the DFS disc in the drive when asked to, through the slot", async () => {
+        const disc = elite();
+        const { drop, media, choose } = setUp({ disc });
+        const words = await drop.put([hostFile("NEW")], 0);
+        expect(choose.mock.calls[0]).toEqual([
+            'Add $.NEW to "Elite" in drive 0, or put them on a new disc in its place?',
+            ["Add to this disc", "New disc"],
+            "Cancel",
+        ]);
+        expect(media.slots.rewrite).toHaveBeenCalledTimes(1);
+        expect(namesOn(sectorSide(disc, false))).toContain("$.NEW");
+        expect(media.loadDiscFile).not.toHaveBeenCalled();
+        expect(words).toBe("Added $.NEW (no .inf, so load and exec are 0) to the disc in drive 0.");
+    });
+
+    it("puts them on a new disc in place of the one in the drive when asked to", async () => {
+        const disc = elite();
+        const before = sectorSide(disc, false);
+        const { drop, media } = setUp({ disc, answer: DfsDropAnswer.newDisc });
+        await drop.put([hostFile("NEW")], 0);
+        expect(media.loadDiscFile).toHaveBeenCalledTimes(1);
+        expect(sectorSide(disc, false)).toEqual(before);
+    });
+
+    it("leaves everything alone when the question is cancelled", async () => {
+        const disc = elite();
+        const { drop, media } = setUp({ disc, answer: null });
+        expect(await drop.put([hostFile("NEW")], 0)).toBeNull();
+        expect(media.slots.rewrite).not.toHaveBeenCalled();
+        expect(media.loadDiscFile).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])("asks before replacing a file already there, replacing it %s", async (confirmed) => {
+        const disc = elite();
+        const { drop, confirm, media } = setUp({ disc, confirmed });
+        const words = await drop.put([hostFile("T.CODE", 3)], 0);
+        expect(confirm.mock.calls[0]).toEqual(["Replace T.CODE on the disc?", "Replace", "Cancel"]);
+        expect(media.slots.rewrite).toHaveBeenCalledTimes(confirmed ? 1 : 0);
+        expect(words === null).toBe(!confirmed);
+        const code = readDfsCatalogue(sectorSide(disc, false)).files.find(
+            ({ dir, name }) => dir === "T" && name === "CODE",
+        );
+        expect(code.length).toBe(confirmed ? 3 : 0x4e1d);
+    });
+
+    it("offers only a new disc in place of one it cannot add to, saying why", async () => {
+        const disc = elite();
+        disc.isWriteable = false;
+        const { drop, choose, confirm, media } = setUp({ disc });
+        await drop.put([hostFile("NEW")], 0);
+        expect(choose).not.toHaveBeenCalled();
+        expect(confirm.mock.calls[0][0]).toBe(
+            "$.NEW cannot be added to the disc in drive 0: it is write protected. Put them on a new disc in its place?",
+        );
+        expect(media.loadDiscFile).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ["a drive that is turning", { spinning: true }, [hostFile("NEW")], "Drive 0 is busy"],
+        ["a file DFS cannot name", {}, [hostFile("much too long")], "Nothing was written."],
+        ["no files at all", {}, [hostFile(".DS_Store")], "There were no files"],
+        ["a full disc", { disc: elite() }, [hostFile("HUGE", 200 * 1024)], "There is no room for $.HUGE"],
+    ])("refuses %s, saying why", async (_, state, files, message) => {
+        const { drop, media } = setUp(state);
+        await expect(drop.put(files, 0)).rejects.toThrow(message);
+        expect(media.slots.rewrite).not.toHaveBeenCalled();
+        expect(media.loadDiscFile).not.toHaveBeenCalled();
+    });
+});

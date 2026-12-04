@@ -19,6 +19,7 @@ import { TestMachine } from "../../src/test-machine.js";
 import { domFromIndexHtml, fakeUrlState, teardownDom } from "../unit/helpers.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { RepoRoot } from "./helpers.js";
+import { DfsDropAnswer } from "../../src/web/dfs-drop.js";
 
 describe("the media window against a real machine", () => {
     beforeEach(() => {
@@ -39,7 +40,11 @@ describe("the media window against a real machine", () => {
 
     afterEach(teardownDom);
 
-    const setUp = async ({ search = "", driveTracks = [DriveTracks.auto, DriveTracks.auto] } = {}) => {
+    const setUp = async ({
+        search = "",
+        driveTracks = [DriveTracks.auto, DriveTracks.auto],
+        modals = { choose: async () => null, confirm: async () => false },
+    } = {}) => {
         const machine = new TestMachine();
         await machine.initialise();
         const urlState = fakeUrlState(search);
@@ -78,6 +83,7 @@ describe("the media window against a real machine", () => {
                 modals: { confirm: async () => false },
             }),
             urlState,
+            modals,
         });
         return { machine, urlState, drives, media, window };
     };
@@ -98,9 +104,11 @@ describe("the media window against a real machine", () => {
     const expectRowDetail = (title, matcher) =>
         vi.waitFor(() => expect(text(rowDetail(title) ?? { textContent: "(no row)" })).toMatch(matcher));
     const publicFile = (relative) => readFileSync(path.join(RepoRoot, "public", relative));
-    const dropOnPage = (name, bytes) => {
+    const dropOnPage = (name, bytes) => dropFilesOnPage([[name, bytes]]);
+    const dropFilesOnPage = (files) => {
         const event = new Event("drop", { bubbles: true, cancelable: true });
-        Object.defineProperty(event, "dataTransfer", { value: { types: ["Files"], files: [new File([bytes], name)] } });
+        const dropped = files.map(([name, bytes]) => new File([bytes], name));
+        Object.defineProperty(event, "dataTransfer", { value: { types: ["Files"], files: dropped } });
         document.body.dispatchEvent(event);
     };
 
@@ -255,5 +263,55 @@ describe("the media window against a real machine", () => {
         await search("");
         await expectRowDetail("Elite", /in drive 0/);
         await expectRowDetail("Welcome", /in drive 1/);
+    });
+
+    describe("ordinary files dropped on a drive", () => {
+        const latin1 = (text) => Uint8Array.from(text, (char) => char.charCodeAt(0));
+        const helloProgram = latin1('\r\x00\x0a\x0e \xf1 "hello"\r\xff');
+        const droppedFiles = [
+            ["HELLO", helloProgram],
+            ["DATA", latin1("SOME DATA")],
+            ["DATA.inf", latin1("W.DATA  00001234 00005678 00000009 L\n")],
+        ];
+        const typed = async (machine, command) => {
+            const seen = [];
+            machine.captureText((element) => seen.push(element.text));
+            await machine.type(command);
+            await machine.runUntilInput();
+            return seen.join("\n");
+        };
+        const expectDfsReads = async (machine) => {
+            const info = await typed(machine, "*INFO *.*");
+            expect(info).toMatch(/\$\.HELLO\s+FF1900 FF8023 000010/);
+            expect(info).toMatch(/W\.DATA\s+L\s+001234 005678 000009/);
+            expect(await typed(machine, 'CHAIN "HELLO"')).toContain("hello");
+        };
+
+        it("go onto a new disc in an empty drive, which DFS reads", async () => {
+            const { machine } = await setUp();
+            await machine.runUntilInput();
+            dropFilesOnPage(droppedFiles);
+            await vi.waitFor(() => expect(machine.processor.fdc.drives[0].disc?.name).toBe("HELLO.ssd"));
+            await expectDfsReads(machine);
+        });
+
+        it("join the files on the disc in the drive when asked to, leaving them where they were", async () => {
+            const choose = vi.fn(async () => DfsDropAnswer.add);
+            const { machine } = await setUp({ modals: { choose, confirm: async () => true } });
+            dropOnPage("elite.ssd", publicFile("discs/elite.ssd"));
+            await vi.waitFor(() => expect(machine.processor.fdc.drives[0].disc?.name).toBe("elite.ssd"));
+            await machine.runUntilInput();
+            dropFilesOnPage(droppedFiles);
+            await vi.waitFor(() => expect(choose).toHaveBeenCalled());
+            expect(choose.mock.calls[0][0]).toBe(
+                'Add $.HELLO, W.DATA to "Elite" in drive 0, or put them on a new disc in its place?',
+            );
+            await vi.waitFor(() =>
+                expect(text(document.querySelector('.bay[data-drive="0"] .bay-dfs'))).toBe("Elite (06)"),
+            );
+            expect(machine.processor.fdc.drives[0].disc.name).toBe("elite.ssd");
+            await expectDfsReads(machine);
+            expect(await typed(machine, "*INFO $.EltCode")).toMatch(/\$\.EltCode\s+L\s+001128 001128 0050E8 15A/);
+        });
     });
 });

@@ -69,31 +69,46 @@ export class Modals {
     }
 
     /** @returns {Promise<boolean>} true for the yes button; false for any other way out of the dialog */
-    confirm(message, yesText, noText) {
-        const yesButton = this.aysEl.querySelector(".ays-yes");
+    async confirm(message, yesText, noText) {
+        return (await this.choose(message, [yesText], noText)) === 0;
+    }
+
+    /**
+     * Asks a question with one or two answers besides no, the first on the primary button.
+     *
+     * @param {string} message
+     * @param {string[]} answers
+     * @param {string} noText
+     * @returns {Promise<?number>} the index of the answer chosen; null for no, or any other way out of the dialog
+     */
+    choose(message, answers, noText) {
+        const buttons = [this.aysEl.querySelector(".ays-yes"), this.aysEl.querySelector(".ays-other")];
         return new Promise((resolve) => {
-            let confirmed = false;
-            const onYes = () => {
-                confirmed = true;
+            let chosen = null;
+            const onClicks = buttons.map((button, index) => () => {
+                chosen = index;
                 this.aysModal.hide();
-            };
+            });
             // The "no" button, Escape and a click outside raise no event of their own: they only hide the modal.
             const onHidden = () => {
-                yesButton.removeEventListener("click", onYes);
-                resolve(confirmed);
+                buttons.forEach((button, index) => button.removeEventListener("click", onClicks[index]));
+                resolve(chosen);
             };
             // Asked from the show, not now, so a previous opening's late hidden cannot answer this question.
             const ask = () => {
                 this.dropUnaskedQuestion = null;
                 this.aysEl.querySelector(".context").textContent = message;
                 this.aysEl.querySelector(".ays-no").textContent = noText;
-                yesButton.textContent = yesText;
-                yesButton.addEventListener("click", onYes, { once: true });
+                buttons.forEach((button, index) => {
+                    button.hidden = index >= answers.length;
+                    button.textContent = answers[index] ?? "";
+                    if (!button.hidden) button.addEventListener("click", onClicks[index], { once: true });
+                });
                 this.aysEl.addEventListener("hidden.bs.modal", onHidden, { once: true });
             };
             const unask = () => {
                 this.aysEl.removeEventListener("show.bs.modal", ask);
-                resolve(false);
+                resolve(null);
             };
             this.aysEl.addEventListener("show.bs.modal", ask, { once: true });
             // A question still held back while a modal closes gives way to this one.

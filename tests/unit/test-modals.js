@@ -162,6 +162,31 @@ describe("Modals", () => {
             await expect(third).resolves.toBe(true);
         });
 
+        it.each([
+            [".ays-yes", 0],
+            [".ays-other", 1],
+            [".ays-no", null],
+        ])("offers a second answer, and %s gives %s", async (button, answer) => {
+            const chosen = modals.choose("Add them to this disc?", ["Add", "New disc"], "Cancel");
+            await vi.runAllTimersAsync();
+            expect(dialog().querySelector(".ays-other").hidden).toBe(false);
+            expect(dialog().querySelector(".ays-other").textContent).toBe("New disc");
+            dialog().querySelector(button).click();
+            await vi.runAllTimersAsync();
+            await expect(chosen).resolves.toBe(answer);
+        });
+
+        it("hides the second answer from a question that has one", async () => {
+            const first = modals.choose("Add them to this disc?", ["Add", "New disc"], "Cancel");
+            await vi.runAllTimersAsync();
+            dialog().querySelector(".ays-other").click();
+            await vi.runAllTimersAsync();
+            await first;
+            modals.confirm("Restart now?", "Restart", "Later");
+            await vi.runAllTimersAsync();
+            expect(dialog().querySelector(".ays-other").hidden).toBe(true);
+        });
+
         it("answers no at once to a question asked while another is up, leaving that one on screen", async () => {
             const first = modals.confirm("Restart now?", "Restart", "Later");
             await vi.runAllTimersAsync();

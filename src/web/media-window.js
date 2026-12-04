@@ -20,6 +20,8 @@ import { noteFeature } from "./analytics.js";
 import { LoadResult, SlotChangedEvent } from "./media-slots.js";
 import { FilesChangedEvent } from "./media-loader.js";
 import { TickEvent } from "./emulation-loop.js";
+import { DfsDrop } from "./dfs-drop.js";
+import { readDrop, routeDrop } from "./dropped-files.js";
 
 const MinPanelSize = { w: 420, h: 240 };
 
@@ -112,8 +114,15 @@ export class MediaWindow {
         machineSwitch,
         arrangement,
         urlState,
+        modals,
     }) {
         this.media = media;
+        this.dfsDrop = new DfsDrop({
+            media,
+            drives,
+            choose: (...question) => modals.choose(...question),
+            confirm: (...question) => modals.confirm(...question),
+        });
         this.urlState = urlState;
         this.slots = media.slots;
         this.drives = drives;
@@ -277,12 +286,36 @@ export class MediaWindow {
                 depth = 0;
                 zone.hidden = true;
                 if (claimant(e)) return;
-                const file = e.dataTransfer.files[0];
-                if (!file) return;
-                await this.openFile(file, "Dropped", "drop");
+                await this.openDrop(readDrop(e.dataTransfer));
             },
             { signal },
         );
+    }
+
+    /**
+     * A disc, tape or save state dropped on its own opens as itself; other files go onto a DFS disc in the aimed drive.
+     *
+     * @param {Promise<{path: string, file: File}[]>} reading the drop's files, as readDrop gives them
+     */
+    async openDrop(reading) {
+        try {
+            const dropped = await reading;
+            if (!dropped.length) return;
+            const route = await routeDrop(dropped, (name) => this.media.isSnapshotFile(name));
+            if ("media" in route) {
+                await this.openFile(route.media, "Dropped", "drop");
+                return;
+            }
+            if (!this.model.hasDiscDrives || this.model.isAtom)
+                throw new Error("Files can only go onto a DFS disc, and this machine has no DFS drive to put one in.");
+            const words = await this.dfsDrop.put(route.hostFiles, this.targetDrive);
+            if (words === null) return;
+            toast(words, { title: "Dropped" });
+            this.close();
+        } catch (error) {
+            console.error("Taking a drop failed:", error);
+            toast(errorText(error), { title: "Dropped" });
+        }
     }
 
     /** Takes the window's drop-zone listeners off the page, for a page that builds another window. */

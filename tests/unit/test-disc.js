@@ -9,8 +9,10 @@ import {
     numberRuns,
     DiscLayout,
     loadAdf,
+    sectorSide,
     sniffDfsLayout,
     toSsdOrDsd,
+    writeSectorSide,
 } from "../../src/disc.js";
 import { IbmDiscFormat } from "../../src/disc-format.js";
 import * as fs from "node:fs";
@@ -711,5 +713,35 @@ describe("a disc's snapshot", () => {
         disc.setOriginalImage(image);
         expect(disc.originalImageData).toBe(image);
         expect(disc.originalImageCrc32).toBe(crc32(image));
+    });
+});
+
+describe("a side of a disc as its sectors", () => {
+    it.each([
+        ["an 80 track SSD", 80, 1, false],
+        ["a 40 track SSD on an 80 track surface", 40, 1, true],
+        ["a DSD's upper side", 80, 2, false],
+    ])("reads and rewrites %s, changing only the tracks that differ", (_, tracks, numSides, expandTo80) => {
+        const image = numberedImage(tracks, numSides);
+        const saved = [];
+        const disc = ssdDisc(image, { expandTo80, isDsd: numSides === 2, onChange: (data) => saved.push(data) });
+        const isSideUpper = numSides === 2;
+        const side = sectorSide(disc, isSideUpper);
+        expect(side.length).toBe(tracks * TrackSize);
+        expect([...side.subarray(TrackSize * 7 + SectorSize * 3, TrackSize * 7 + SectorSize * 3 + 3)]).toEqual([
+            7,
+            3,
+            numSides - 1,
+        ]);
+        const written = vi.fn();
+        disc.addTrackWriteListener(written);
+        side[TrackSize * 7 + SectorSize * 3 + 10] = 0x42;
+        writeSectorSide(disc, isSideUpper, side);
+        const physical = expandTo80 ? 14 : 7;
+        expect(written.mock.calls.map(([upper, track]) => [upper, track])).toEqual([[isSideUpper, physical]]);
+        expect(sectorSide(disc, isSideUpper)).toEqual(side);
+        const offset = (7 * numSides + (isSideUpper ? 1 : 0)) * TrackSize + SectorSize * 3 + 10;
+        expect(saved.at(-1)[offset]).toBe(0x42);
+        expect([...toSsdOrDsd(disc)].filter((byte, i) => byte !== image[i])).toEqual([0x42]);
     });
 });
