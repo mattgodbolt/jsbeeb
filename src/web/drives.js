@@ -24,13 +24,12 @@ export class TracksChangedEvent extends Event {
  * each drive's 40/80 track switch, and downloading what a drive holds.
  */
 export class Drives extends EventTarget {
-    constructor({ fdc, hasDiscDrives, driveTracks, confirm, onNotice }) {
+    constructor({ fdc, hasDiscDrives, driveTracks, onNotice }) {
         super();
         this.onNotice = onNotice;
         this.fdc = fdc;
         this.hasDiscDrives = hasDiscDrives;
-        this.driveTracks = driveTracks;
-        this.confirm = confirm;
+        this.driveTracks = [...driveTracks];
         this.saidWritesAreNotKept = false;
 
         for (const driveIndex of [0, 1]) {
@@ -47,25 +46,27 @@ export class Drives extends EventTarget {
     }
 
     /**
-     * A drive's disc as a sector image, asking first when a track would not fit one.
+     * A drive's disc as a sector image, asking `confirm` first when a track would not fit one.
      *
+     * @param {number} driveIndex
+     * @param {{ confirm: (message: string, yes: string, no: string) => Promise<boolean> }} asking
      * @returns {Promise<Uint8Array|null>} the image, or null when there is none to give
      */
-    async sectorImage(driveIndex) {
+    async sectorImage(driveIndex, { confirm }) {
         const disc = this.discToDownload(driveIndex);
         if (!disc) return null;
         try {
             return toSsdOrDsd(disc);
         } catch (e) {
-            if (await this.confirm(`${e.message} Save anyway, losing what will not fit?`, "Save anyway", "Cancel"))
+            if (await confirm(`${e.message} Save anyway, losing what will not fit?`, "Save anyway", "Cancel"))
                 return toSsdOrDsd(disc, { force: true });
             return null;
         }
     }
 
-    /** Downloads a drive's disc as a sector image, asking first if a flux-only track would be lost. */
-    async downloadSsdOrDsd(driveIndex) {
-        const image = await this.sectorImage(driveIndex);
+    /** Downloads a drive's disc as a sector image, asking as sectorImage does if a flux-only track would be lost. */
+    async downloadSsdOrDsd(driveIndex, asking) {
+        const image = await this.sectorImage(driveIndex, asking);
         if (!image) return;
         const disc = this.fdc.drives[driveIndex].disc;
         downloadDriveData(image, disc.name, disc.isDoubleSided ? ".dsd" : ".ssd");

@@ -6,6 +6,7 @@ import { DiscLayout } from "../../src/disc.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { discFor } from "../../src/fdc.js";
 import { fakeFdc, ssdImage, teardownDom } from "./helpers.js";
+import { fmDiscWithSector } from "../helpers/disc-builders.js";
 
 function fakeDisc({ name = "game.ssd", savesChanges = false, is40Track = false } = {}) {
     const disc = { name, savesChanges, is40Track, onFirstWrite: null };
@@ -32,7 +33,6 @@ describe("Drives", () => {
             fdc,
             hasDiscDrives: true,
             driveTracks,
-            confirm,
             onNotice: ({ message }) => notices.push(message),
         });
 
@@ -137,7 +137,7 @@ describe("Drives", () => {
     describe("downloads", () => {
         it("say so instead of saving when the drive is empty", async () => {
             const drives = make();
-            await drives.downloadSsdOrDsd(0);
+            await drives.downloadSsdOrDsd(0, { confirm });
             drives.downloadHfe(1);
             expect(notices).toEqual([
                 expect.stringContaining("no disc in drive 0"),
@@ -148,15 +148,32 @@ describe("Drives", () => {
 
         it("give a drive's disc as a sector image, and nothing for an empty drive", async () => {
             const drives = make();
-            expect(await drives.sectorImage(1)).toBeNull();
+            expect(await drives.sectorImage(1, { confirm })).toBeNull();
             drives.putDiscIn(0, discFor("a.ssd", ssdImage()));
-            const image = await drives.sectorImage(0);
+            const image = await drives.sectorImage(0, { confirm });
             expect(image.length).toBe(ssdImage().length);
             expect(confirm).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            [true, true],
+            [false, false],
+        ])("ask the confirm they are given before saving what fits; answered %s, they save %s", async (yes, saves) => {
+            const drives = make();
+            drives.putDiscIn(0, fmDiscWithSector({ sector: 12 }));
+            const asked = vi.fn().mockResolvedValue(yes);
+            expect(!!(await drives.sectorImage(0, { confirm: asked }))).toBe(saves);
+            expect(asked).toHaveBeenCalledWith(expect.stringContaining("Save anyway"), "Save anyway", "Cancel");
         });
     });
 
     describe("the 40/80 switch", () => {
+        it("leaves the settings it was built from alone", () => {
+            const driveTracks = [DriveTracks.auto, DriveTracks.auto];
+            make(driveTracks).setTracksPerStep(1, 2);
+            expect(driveTracks).toEqual([DriveTracks.auto, DriveTracks.auto]);
+        });
+
         it("moves the drive's switch, pins the drive there, and says so", () => {
             const drives = make();
             const seen = [];
