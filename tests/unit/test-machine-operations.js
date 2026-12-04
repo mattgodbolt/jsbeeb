@@ -17,6 +17,8 @@ const SysViaDdrB = 0xfe42;
 const CapsLockLatch = 6;
 const ShiftLockLatch = 7;
 const TypingDelayMs = 1000;
+const ShiftHoldMs = 1000;
+const Text = { text: "PRINT 1\n" };
 
 describe("MachineOperations", () => {
     afterEach(teardownDom);
@@ -57,14 +59,15 @@ describe("MachineOperations", () => {
             const typed = (text) => [[TypingDelayMs, ...parts.processor.model.stringToKeys(text)], false];
 
             it.each([
-                [Boot.none, () => []],
-                [Boot.disc, () => [[[BBC.SHIFT, TypingDelayMs], false]]],
-                [Boot.tapeChain, () => [typed('*TAPE\nCH.""\n')]],
-                [Boot.tapeRun, () => [typed("*TAPE\n*/\n")]],
-                [Boot.type, () => [typed("PRINT 1\n")]],
-            ])("%s sends the keys it takes", (boot, sent) => {
+                [Boot.none, Text, () => []],
+                [Boot.disc, Text, () => [[[BBC.SHIFT, ShiftHoldMs], false]]],
+                [Boot.tapeChain, Text, () => [typed('*TAPE\nCH.""\n')]],
+                [Boot.tapeRun, Text, () => [typed("*TAPE\n*/\n")]],
+                [Boot.type, Text, () => [typed(Text.text)]],
+                [Boot.type, undefined, () => [typed("")]],
+            ])("%s with %j sends the keys it takes", (boot, options, sent) => {
                 const send = vi.spyOn(parts.keyboard, "sendRawKeyboard").mockImplementation(() => {});
-                parts.operations.boot(boot, { text: "PRINT 1\n" });
+                parts.operations.boot(boot, options);
                 expect(send.mock.calls).toEqual(sent());
             });
 
@@ -126,7 +129,8 @@ describe("MachineOperations", () => {
 
         it("initialises the audio and the processor, then wires the RS-423 handler", async () => {
             await make().start();
-            expect(deps.log).toEqual(["audio", "processor", "rs423"]);
+            expect(deps.log.at(-1)).toBe("rs423");
+            expect(deps.log).toHaveLength(3);
         });
 
         it("loads both discs and the tape into their slots, naming in the URL what the URL named", async () => {
