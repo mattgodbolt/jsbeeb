@@ -235,13 +235,13 @@ describe("buildMachine", () => {
             stubWebAudio();
             const output = { beginBatch: vi.fn(), sendByte: vi.fn() };
             const parts = await runningMachine({ fittings: { midi: { output } } });
+            const before = performance.now();
             await vi.waitFor(() => expect(output.beginBatch).toHaveBeenCalled());
-            expect(output.beginBatch).toHaveBeenLastCalledWith(
-                expect.any(Number),
-                expect.any(Number),
-                parts.processor.model.cyclesPerSecond,
-                false,
-            );
+            const [epoch, startMs, cyclesPerSecond, speedy] = output.beginBatch.mock.lastCall;
+            expect(epoch).toBeLessThanOrEqual(parts.processor.scheduler.epoch);
+            expect(startMs).toBeGreaterThanOrEqual(before);
+            expect(startMs).toBeLessThanOrEqual(performance.now());
+            expect([cyclesPerSecond, speedy]).toEqual([parts.processor.model.cyclesPerSecond, false]);
             parts.dispose();
         });
 

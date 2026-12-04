@@ -278,7 +278,7 @@ function assemble({
     });
     onDispose(() => loop.dispose());
     const midiOutput = fittings.midi?.output;
-    if (processor.hasMidiInterface && midiOutput)
+    if (midiOutput)
         loop.addEventListener(TickEvent.type, () =>
             midiOutput.beginBatch(processor.scheduler.epoch, performance.now(), cpuSpeed, loop.isSpeedy()),
         );
