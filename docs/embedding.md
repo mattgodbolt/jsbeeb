@@ -46,16 +46,18 @@ await beeb.keyboard.type("RUN\r");
 
 - `beeb`: `start`, `pause`, `reset`, `snapshot`, `restore`, `screenshot`, `focus`, `destroy`. Events: `notice`,
   `error`, `audiostate`, `lights`.
-- Facets: `keyboard`, `media`; later `memory`, `debug`, `hardware`, as asked for. `MachineSession` drives the same
-  facets.
+- Facets: `keyboard`, `media`. Owlet has asked (#1958) for `registers`, `memory`, `cycles`, `debug`, `hardware`, a
+  frame hook and a host-driven clock (`run(cycles)` in place of real time); they are designed with tier 1 and built as
+  Owlet needs them. `MachineSession` drives the same facets, and snapshots are one format in Node and the browser.
+- Audio is one object the page owns, which several machines may share.
 - Needs only the canvas: no stylesheet, markup or element ids. It sets the drawing size; the page may set the displayed
   size. The monitor picture, toasts and lights bar belong to the full site; the library reports through
   its events.
 - Touches no storage, URL, service worker or analytics. Listens only on the element it is given.
-- Several machines per page; `destroy()` leaves nothing behind.
+- Several machines per page; `destroy()` leaves nothing behind but the audio object, which the page closes.
 - Assets resolve via `import.meta.url`; `assets` overrides.
 - Ships types and a prebuilt bundle (no bundler needed). The on-screen keyboard is a separate reusable part.
-- `beeb.processor` is an escape hatch with no promise. Owlet is the first consumer.
+- `beeb.processor` is an escape hatch with no promise, until the facets cover what Owlet reads.
 
 ### Guarantees
 
@@ -83,14 +85,15 @@ await beeb.keyboard.type("RUN\r");
   - [x] One function builds the running machine, with `dispose()` (#1948)
 - [x] Audit of the API boundary between the machine's web layer, the site and embedders (#1956, findings in its
       comments)
-- [ ] Fittings bring their ROMs in core, so Node and the browser fit the same machine
-- [ ] Machine operations move out of site modules: snapshot and restore (one format for Node and the browser), reset,
-      the boot sequence, lights, and the focus wiring the audio latency depends on
+- [ ] Fittings bring their ROMs in core, so a fitting brings the same ROM in Node and the browser
+- [ ] Machine operations move from site modules into the web layer: snapshot and restore, reset, the boot sequence,
+      lights, and the focus wiring the audio latency depends on
 - [ ] `buildMachine` pared down to what an embedder must decide (`canvas`, `model`), with grouped options and defaults
-      for the rest; site-only options become the site's own listeners
-- [ ] A `jsbeeb/web` entry with no Node or bundler-only imports
-- [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, one audio object machines can share,
-      `MachineSession` on the same facets, with Owlet's host-driven loop, frame hook and facets designed in (#1958)
+      for the rest; site-only options move to the site, and callbacks become events
+- [ ] A `jsbeeb/web` entry with no Node imports
+- [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, shared audio, one snapshot format,
+      `MachineSession` on the same facets, and the rest of #1956's list for tier 1 (per-machine keymap and gamepads,
+      archive sources by default)
 - [ ] Types, plus a test that snapshots the public API
 - [ ] Consumer test: `npm pack` into `examples/embed-vite`, build, boot two machines, destroy one
 - [ ] Leak test: create and destroy many times
