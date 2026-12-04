@@ -7,6 +7,7 @@
 
 import { readFileSync } from "fs";
 import { basename } from "path";
+import { fileURLToPath } from "url";
 import { TestMachine } from "./test-machine.js";
 import { VduTextCapture } from "./vdu-capture.js";
 import { InstrumentedSoundChip, FakeSoundChip } from "./soundchip.js";
@@ -52,7 +53,7 @@ const StillTyping = "Text from type() is still being typed, which a replay canno
 const BackstopSecondsPerFrame = 0.1;
 
 const BootDrive = 0;
-// The browser's own storage, Google Drive and the page's session files, none of which this session's resolver reaches.
+// The browser's storage, Google Drive and the page's session files, none of which this session's resolver reaches.
 const PageOnlyRoutes = new Set(["browser", "drive", "session"]);
 // Drive 0 starts 2 frames after a soft autoboot on the DFS models, and 15 (B) to 36 (Master) after a power-on one;
 // four times the slowest leaves room for slower boot ROMs.
@@ -424,8 +425,9 @@ export class MachineSession {
      * satisfied by a matching disc already in the drive, and one no save file carries (`file:`, or a path out of the
      * built-in folder) is refused, so a file cannot read this computer's files into a drive. Throws, changing
      * nothing, for a snapshot from another model or co-processor fitting; throws for a disc that cannot be put back
-     * as saved, leaving any drive reloaded before it changed. The history restarts and breakpoints are left alone, as restore() does. Pending output is dropped and
-     * text capture starts afresh, as if in MODE 7 at the top left, until the program next changes mode.
+     * as saved, leaving any drive reloaded before it changed. The history restarts and breakpoints are left alone,
+     * as restore() does. Pending output is dropped and text capture starts afresh, as if in MODE 7 at the top left,
+     * until the program next changes mode.
      * @param {object} snapshot
      */
     async loadSnapshot(snapshot) {
@@ -434,7 +436,8 @@ export class MachineSession {
         await reloadSnapshotDiscs(model, snapshot.media, {
             load: async (ref, layout) => {
                 if (PageOnlyRoutes.has(routeOf(ref))) return null;
-                if (splitImage(ref).schema === "file" || ref.split(/[/\\]/).includes("..")) {
+                const { schema, image } = splitImage(ref);
+                if (schema === "file" || image.split(/[/\\]/).includes("..")) {
                     throw new Error(`A save file cannot name the disc "${ref}", which is not one it would carry`);
                 }
                 return (await this._resolveDisc(ref, layout)).disc;
@@ -887,11 +890,16 @@ export class MachineSession {
     }
 
     async _resolveDisc(ref, layout) {
-        const { name, data, ignored } = await this.mediaResolver().resolve("disc", ref);
+        const resolved = await this.mediaResolver().resolve("disc", ref);
+        const { data, ignored } = resolved;
+        const isHostFile = splitImage(ref).schema === "file";
+        // The resolver names a file by its URL's last segment, still percent-encoded; a zip's image keeps its own name.
+        const urlNamed = isHostFile && resolved.name === new URL(ref).pathname.split("/").pop();
+        const name = urlNamed ? basename(fileURLToPath(ref)) : resolved.name;
         const disc = fdc.discFor(name, data, undefined, layout);
         // A file on this computer means nothing to the page, so a save file carries its bytes, copied out of the
         // Buffer the resolver gives, whose own toJSON would win over snapshotToJSON's encoding.
-        if (splitImage(ref).schema === "file") disc.setOriginalImage(new Uint8Array(data));
+        if (isHostFile) disc.setOriginalImage(new Uint8Array(data));
         return { disc, name, ignored };
     }
 

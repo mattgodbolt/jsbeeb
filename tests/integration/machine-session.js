@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } 
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { copyFile, mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
 import { MachineSession, MaxLoggedHits } from "../../src/machine-session.js";
 import { BBC, keyCodes } from "../../src/keymap.js";
 import { ATOM } from "../../src/keymap-atom.js";
@@ -997,7 +999,19 @@ describe("MachineSession save files", () => {
         }
     });
 
-    it.each([pathToFileURL(WelcomePath).href, "../discs/Welcome.ssd"])(
+    it("carries a file: disc under its file name as written, not as the URL encodes it", async () => {
+        const folder = await mkdtemp(path.join(os.tmpdir(), "save-file-"));
+        try {
+            const spaced = path.join(folder, "My Disc.ssd");
+            await copyFile(WelcomePath, spaced);
+            await session.loadDiscImage(pathToFileURL(spaced).href);
+            expect(session.saveSnapshot().media.disc1Name).toBe("My Disc.ssd");
+        } finally {
+            await rm(folder, { recursive: true });
+        }
+    });
+
+    it.each([pathToFileURL(WelcomePath).href, "../discs/Welcome.ssd", "x:../package.json", "C:..\\package.json"])(
         "refuses a file naming %s, which no save file carries, leaving the drive alone",
         async (ref) => {
             await session.loadDiscImage("elite.ssd");
