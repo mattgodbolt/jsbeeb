@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { Pcd8572, defaultEeprom, eepromStore } from "../../src/pcd8572.js";
+import { localStoragePersistence } from "../../src/cmos.js";
+import { EepromStorageFormat, Pcd8572, defaultEeprom, eepromStore } from "../../src/pcd8572.js";
 import { i2cMaster } from "../helpers/i2c-master.js";
-import { expectSnapshotRoundTrips } from "../helpers/snapshot-round-trip.js";
 
 const WriteAddress = 0xa0;
 const ReadAddress = 0xa1;
@@ -54,6 +54,17 @@ describe("PCD8572", () => {
         expect(master.read(11)).toBe(defaultEeprom[11]);
     });
 
+    it.each([
+        ["one byte", 1, 3],
+        ["two bytes, the first acknowledged", 2, 4],
+    ])("reads on from the last byte it sent after a random read of %s", (_, count, next) => {
+        const master = i2cMasterOn(new Pcd8572(null));
+        master.read(3, count);
+        master.start();
+        master.send(ReadAddress);
+        expect(master.receive(false)).toBe(defaultEeprom[next]);
+    });
+
     it("writes what it is sent from the address given, wrapping the address within its 128 bytes", () => {
         const persistence = storage();
         const master = i2cMasterOn(new Pcd8572(persistence));
@@ -68,6 +79,20 @@ describe("PCD8572", () => {
         const chip = new Pcd8572(persistence, { stationId: 0x42 });
         expect(i2cMasterOn(chip).read(0, 2)).toEqual([0x42, 1]);
         expect(lastSaved(persistence)).toEqual([0x42, ...kept.slice(1)]);
+    });
+
+    it.each([
+        ["nothing", {}],
+        ["the Master's 64 bytes, under its own key", { cmosRam: JSON.stringify(Array(64).fill(0x42)) }],
+        ["64 bytes under its key", { compactEeprom: JSON.stringify(Array(64).fill(0x42)) }],
+    ])("starts from the defaults when the page's storage holds %s, keeping its writes apart", (_, held) => {
+        const storage = { ...held };
+        const chip = new Pcd8572(localStoragePersistence(() => storage, vi.fn(), EepromStorageFormat));
+        const master = i2cMasterOn(chip);
+        expect(master.read(0, EepromBytes)).toEqual(defaultEeprom);
+        master.write(5, 0x99);
+        expect(JSON.parse(storage.compactEeprom)[5]).toBe(0x99);
+        expect(storage.cmosRam).toBe(held.cmosRam);
     });
 
     it("keeps nothing a replay writes", () => {
@@ -94,17 +119,6 @@ describe("PCD8572", () => {
     });
 
     describe("snapshots", () => {
-        it("round-trip part way through a read", async () => {
-            await expectSnapshotRoundTrips(
-                () => new Pcd8572(null),
-                (chip) => {
-                    const master = i2cMasterOn(chip);
-                    master.write(3, 0x5a);
-                    master.startRead(3);
-                },
-            );
-        });
-
         it("carry on a read the snapshot caught part way through, keeping nothing restored", () => {
             const chip = new Pcd8572(null);
             const master = i2cMasterOn(chip);

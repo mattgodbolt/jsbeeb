@@ -30,12 +30,13 @@ describe("SysViaPanel", () => {
     let panel;
     let arrangement;
 
-    const makeVia = (isMaster) =>
+    const makeVia = (isMaster, hasEeprom = false) =>
         new SysVia(cpu, scheduler, {
             video: { setScreenHwScroll: () => {} },
             soundChip: { updateSlowDataBus: () => {} },
-            cmos: { writeControl: () => {}, read: () => 0xff },
+            cmos: hasEeprom ? { setLines: () => {}, sdaOut: true } : { writeControl: () => {}, read: () => 0xff },
             isMaster,
+            hasEeprom,
             initialLayout: "physical",
         });
 
@@ -105,6 +106,17 @@ describe("SysViaPanel", () => {
             expect(meanings("IC32").slice(1, 3)).toEqual(["+RTC read", "-RTC data"]);
             expect(meanings("PB")).toEqual(["latch B1 = 1", "-fire 1", "-fire 2", "+RTC enable", "-RTC address"]);
             expect(chipWidths()).toEqual(onB);
+        });
+
+        it("names the Compact's EEPROM lines on PB4 and PB5, and no clock chip", () => {
+            panel.floating.panel.remove();
+            via = makeVia(true, true);
+            panel = new SysViaPanel({ cpu: { sysvia: via }, arrangement });
+            via.write(DDRB, PortBLatchLines);
+            via.write(ORB, 1 | LatchSet);
+            panel.update();
+            expect(meanings("PB")).toEqual(["latch B1 = 1", "+EEPROM data", "+EEPROM clock"]);
+            expect(meanings("IC32").filter((meaning) => /RTC|speech/.test(meaning))).toEqual([]);
         });
 
         it("spells out port B's lines and the PCR's roles with their wiring", () => {

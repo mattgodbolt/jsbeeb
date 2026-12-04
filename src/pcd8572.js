@@ -57,16 +57,9 @@ export class Pcd8572 {
         this.store = persistence?.load() ?? [...defaultEeprom];
         this.persistence = persistence;
         if (econet) this.store[EconetStationByte] = econet.stationId;
-        // A replay repeats writes the machine made, or makes some it never will (a rewind preview), so it keeps none.
+        // As in Cmos: a replay keeps no writes, and `kept` is what the next page loads.
         this.replaying = () => false;
         this.beforeSession = null;
-        this._resetBus();
-        // What the machine has written, which a restore leaves alone: the settings a page loads next.
-        this.kept = [...this.store];
-        this.persistence?.save(this.kept);
-    }
-
-    _resetBus() {
         this.scl = true;
         this.sda = true;
         // The chip's own pull on the data line: true leaves it to the pull-up.
@@ -76,6 +69,8 @@ export class Pcd8572 {
         this.shift = 0;
         this.address = 0;
         this.masterAcked = false;
+        this.kept = [...this.store];
+        this.persistence?.save(this.kept);
     }
 
     /** Takes up the clock and data lines as port B leaves them, acting on each edge and START or STOP between. */
@@ -104,14 +99,10 @@ export class Pcd8572 {
         this.sdaOut = true;
     }
 
-    _receiving() {
-        return this.phase === Phase.deviceAddress || this.phase === Phase.wordAddress || this.phase === Phase.writeData;
-    }
-
     _rise(sda) {
-        if (this.phase === Phase.idle || this.clocks === AckClock) return;
+        if (this.phase === Phase.idle) return;
         if (this.clocks < BitsPerByte) {
-            if (this._receiving()) this.shift = ((this.shift << 1) | (sda ? 1 : 0)) & 0xff;
+            if (this.phase !== Phase.readData) this.shift = ((this.shift << 1) | (sda ? 1 : 0)) & 0xff;
         } else if (this.phase === Phase.readData) {
             this.masterAcked = !sda;
         }
@@ -126,7 +117,7 @@ export class Pcd8572 {
             this.clocks = 0;
             this.sdaOut = true;
             this._afterAck();
-        } else if (this.phase === Phase.readData && this.clocks > 0) {
+        } else if (this.phase === Phase.readData) {
             this.sdaOut = !!(this.shift & (0x80 >> this.clocks));
         }
     }
@@ -158,9 +149,13 @@ export class Pcd8572 {
                 this.phase = Phase.writeData;
                 break;
             case Phase.readData:
-                this.address = (this.address + 1) & AddressMask;
-                if (this.masterAcked) this._send();
-                else this.phase = Phase.idle;
+                // The datasheet's address pointer moves on only for a byte the master acknowledges.
+                if (this.masterAcked) {
+                    this.address = (this.address + 1) & AddressMask;
+                    this._send();
+                } else {
+                    this.phase = Phase.idle;
+                }
                 break;
         }
     }

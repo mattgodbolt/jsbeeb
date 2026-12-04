@@ -79,7 +79,7 @@ class Model {
         // bits pick. A Model B without a sideways board decodes two bits, for four.
         this.romSockets = romSockets ?? NumRomBanks;
         this.isTest = !!isTest;
-        // Whether the machine's CMOS RAM is an I2C EEPROM on system VIA PB4 and PB5, as the Compact's is.
+        // The Compact keeps its settings in an EEPROM in place of the clock chip.
         this.hasEeprom = !!hasEeprom;
         this.cmosOverride = cmosOverride;
         // MOS 0.10 takes the first ROM in the sockets for its language, whatever its type says.

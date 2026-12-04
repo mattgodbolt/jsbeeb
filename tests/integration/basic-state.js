@@ -140,7 +140,8 @@ const BbcModels = [
     "MasterANFS",
     "MasterCompact",
 ];
-// Those whose filing system waits for ever for an empty drive; ADFS and ANFS report an error at once.
+// Those whose filing system waits for ever for an empty drive; ADFS, set to NODIR as it is by default, and ANFS report
+// an error at once.
 const DfsModels = new Set(["B-DFS1.2", "B-DFS0.9", "B1770", "B-stock", "B-US", "B-German", "Master"]);
 
 describe.each(BbcModels)("readWait on every model: %s", (model) => {

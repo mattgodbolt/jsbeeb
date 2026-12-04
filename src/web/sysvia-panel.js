@@ -101,21 +101,26 @@ function keyboardSelection(portA) {
     return { column: portA & 0xf, row: (portA >>> 4) & 7 };
 }
 
-function decodeIc32(ic32, { isMaster }) {
+function decodeIc32(ic32, { isMaster, hasEeprom }) {
     const scroll = (ic32 >>> 4) & 3;
     const wrapTo = ScreenEnd - HwScrollSubtract[scroll] * HwScrollUnit;
+    const speechOrClock = hasEeprom
+        ? []
+        : [
+              wiredAs(
+                  isMaster,
+                  ["speech read", "B1, active low: the speech processor's read select", !(ic32 & 2)],
+                  ["RTC read", "B1: the real-time clock's read/write line, high to read", ic32 & 2],
+              ),
+              wiredAs(
+                  isMaster,
+                  ["speech write", "B2, active low: the speech processor's write select", !(ic32 & 4)],
+                  ["RTC data", "B2: the real-time clock's data strobe", ic32 & 4],
+              ),
+          ];
     return [
         lit("sound write", "B0, active low: the sound chip takes the slow data bus", !(ic32 & 1)),
-        wiredAs(
-            isMaster,
-            ["speech read", "B1, active low: the speech processor's read select", !(ic32 & 2)],
-            ["RTC read", "B1: the real-time clock's read/write line, high to read", ic32 & 2],
-        ),
-        wiredAs(
-            isMaster,
-            ["speech write", "B2, active low: the speech processor's write select", !(ic32 & 4)],
-            ["RTC data", "B2: the real-time clock's data strobe", ic32 & 4],
-        ),
+        ...speechOrClock,
         spelt(
             KeyboardModes[ic32 & 8 ? 0 : 1],
             "B3, the keyboard's write enable: high, the keyboard scans itself and raises CA2 for a key held; " +
@@ -146,12 +151,19 @@ function decodePortA(pins, { ic32 }) {
     ];
 }
 
-function decodePortB(pins, { isMaster }) {
+function decodePortB(pins, { isMaster, hasEeprom }) {
+    const latch = fixed(
+        `latch B${pins & 7} = ${(pins >>> 3) & 1}`,
+        "PB0-PB2 address an IC32 latch bit and PB3 is the level written to it",
+    );
+    if (hasEeprom)
+        return [
+            latch,
+            lit("EEPROM data", "PB4: the settings EEPROM's I2C data line", pins & 0x10),
+            lit("EEPROM clock", "PB5: the settings EEPROM's I2C clock", pins & 0x20),
+        ];
     return [
-        fixed(
-            `latch B${pins & 7} = ${(pins >>> 3) & 1}`,
-            "PB0-PB2 address an IC32 latch bit and PB3 is the level written to it",
-        ),
+        latch,
         lit("fire 1", "PB4, active low: joystick 1's fire button", !(pins & 0x10)),
         lit("fire 2", "PB5, active low: joystick 2's fire button", !(pins & 0x20)),
         wiredAs(

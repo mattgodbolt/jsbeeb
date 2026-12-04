@@ -58,8 +58,9 @@ export function cmosFor(model, persistence, econet) {
     return model?.hasEeprom ? new Pcd8572(persistence, econet) : new Cmos(persistence, model?.cmosOverride, econet);
 }
 
-/** Peripherals that go nowhere, for a machine run headless; `econet` is fitted if given, a
- * given `model` has its CMOS override applied and the CMOS keeps its settings in `cmosPersistence` if given. */
+/** Peripherals that go nowhere, for a machine run headless; `econet` is fitted if given. `model` picks the CMOS RAM,
+ * so a Compact needs it for its EEPROM, and applies its CMOS override; the chip keeps its settings in
+ * `cmosPersistence` if given. */
 export function nullIo({
     video = new FakeVideo(),
     soundChip = new FakeSoundChip(),

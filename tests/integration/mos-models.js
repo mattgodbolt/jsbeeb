@@ -8,6 +8,15 @@ import { bootedTestMachine, screenLines } from "./helpers.js";
 
 const FramebufferPixels = 1024 * 1024;
 
+/** Types each line and runs to the next prompt, then gives the screen's lines. */
+async function typeLines(machine, lines) {
+    for (const line of lines) {
+        await machine.type(line);
+        await machine.runUntilInput(10);
+    }
+    return screenLines(machine);
+}
+
 describe.each([
     { model: "B-DFS1.2", startup: ["BBC Computer 32K", "Acorn DFS", "BASIC", ">"], vsyncAddress: 0xdd15 },
     { model: "B-US", startup: ["Acorn OS", "Acorn DFS", "BASIC", ">"], vsyncAddress: 0xdcec },
@@ -70,14 +79,6 @@ describe("the Master Compact's EEPROM", () => {
     const OsbyteReadCmos = 0xa1;
     const CmosSizeQuery = 0xff;
     const ResultAddress = 0x70;
-
-    async function typeLines(machine, lines) {
-        for (const line of lines) {
-            await machine.type(line);
-            await machine.runUntilInput(10);
-        }
-        return screenLines(machine);
-    }
 
     it("is the 128 bytes MOS 5.10 asks for, and keeps what *CONFIGURE writes for the next machine", async () => {
         let stored = null;
@@ -145,12 +146,18 @@ function blankAdfsL() {
     return image;
 }
 
+// MOS 5.10's EEPROM is the Master 128's CMOS from byte 14, after the clock's registers.
+const Defaults1 = 11;
+const MasterClockRegisters = 14;
+
 describe.each([
-    { model: "MasterADFS", settings: defaultCmos, defaults1: 0x19 },
-    { model: "MasterCompact", settings: defaultEeprom, defaults1: 11 },
+    { model: "MasterADFS", settings: defaultCmos, defaults1: MasterClockRegisters + Defaults1 },
+    { model: "MasterCompact", settings: defaultEeprom, defaults1: Defaults1 },
 ])("the $model, with *CONFIGURE DIR and no disc", ({ model, settings, defaults1 }) => {
     const NoDirBit = 0x40;
     const NoDiscSeconds = 3;
+    const StatusMotorOn = 0x80;
+    const StatusBusy = 0x01;
 
     it("waits for a disc, as a Master 128's 5.25in drive does, and boots once one goes in", async () => {
         const stored = [...settings];
@@ -159,6 +166,11 @@ describe.each([
         const machine = new TestMachine(model, { cmosPersistence });
         await machine.initialise();
         await expect(machine.runUntilInput(NoDiscSeconds)).rejects.toThrow("did not hit appropriate breakpoint");
+        const { status, selectedDrive } = machine.processor.fdc.inspect();
+        expect({ status: status & (StatusMotorOn | StatusBusy), selectedDrive }).toEqual({
+            status: StatusMotorOn | StatusBusy,
+            selectedDrive: 0,
+        });
 
         machine.loadDiscData(blankAdfsL(), "blank.adl");
         await machine.runUntilInput(10);
@@ -170,11 +182,14 @@ describe("the Master Compact's ADFS on its 1772", () => {
     it("catalogues a blank disc, then saves a program to it and loads it back", async () => {
         const machine = await bootedTestMachine("MasterCompact", undefined, 10);
         machine.loadDiscData(blankAdfsL(), "blank.adl");
-        for (const line of ["*CAT", '10 PRINT "SAVED"', 'SAVE "PROG"', "NEW", 'LOAD "PROG"', "RUN"]) {
-            await machine.type(line);
-            await machine.runUntilInput(10);
-        }
-        const lines = screenLines(machine);
+        const lines = await typeLines(machine, [
+            "*CAT",
+            '10 PRINT "SAVED"',
+            'SAVE "PROG"',
+            "NEW",
+            'LOAD "PROG"',
+            "RUN",
+        ]);
         expect(lines.slice(4, 8)).toEqual([
             "$                   (00)",
             "Drive:0             Option 00 (Off )",

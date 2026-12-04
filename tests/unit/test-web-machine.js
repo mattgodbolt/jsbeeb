@@ -132,6 +132,18 @@ describe("Machine", () => {
         expect(fakeProcessor.atommc.attachGamepad).toHaveBeenCalledWith(deps.gamepad);
     });
 
+    it("gives a Master and a Compact each their own settings from the page's storage", () => {
+        const MasterSettingsRegister = 0x30;
+        const masterBytes = Array.from({ length: 64 }, (_, address) => address);
+        const compactBytes = Array.from({ length: 128 }, (_, address) => 0xff - address);
+        const storage = { cmosRam: JSON.stringify(masterBytes), compactEeprom: JSON.stringify(compactBytes) };
+        deps.cmosStorage = () => storage;
+        deps.model = findModel("MasterCompact");
+        expect(make().cmos.inspect().bytes).toEqual(compactBytes);
+        deps.model = findModel("Master");
+        expect(make().cmos.inspect().registers[MasterSettingsRegister]).toBe(masterBytes[MasterSettingsRegister]);
+    });
+
     it("fits an Econet only when asked", () => {
         expect(make().econet).toBeNull();
         deps.settings = settings({ hasEconet: true });

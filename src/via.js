@@ -850,8 +850,6 @@ export class SysVia extends WithKeyMatrix(Via) {
         this.cmos = cmos;
         cmos.replaying = () => cpu.replaying;
         this.isMaster = isMaster;
-        // The CMOS RAM is the Master 128's clock chip on port A, IC32 and PB6 and PB7, or the Compact's EEPROM on PB4
-        // and PB5; a Model B has neither.
         this.hasEeprom = !!hasEeprom;
         this.hasClockChip = !!isMaster && !hasEeprom;
         this.keyScanTask = this.scheduler.newTask(() => this.scanPassesHeldKey());
@@ -909,6 +907,7 @@ export class SysVia extends WithKeyMatrix(Via) {
             keys: this.keys.slice(0, KeyboardColumns).map((rows) => Array.from(rows.subarray(0, KeyboardRows))),
             scanColumn: this.scanColumn(),
             isMaster: !!this.isMaster,
+            hasEeprom: this.hasEeprom,
         };
     }
 
@@ -1046,7 +1045,7 @@ export class SysVia extends WithKeyMatrix(Via) {
         this.video.setScreenHwScroll((this.IC32 >> 4) & 3);
 
         if (this.hasClockChip) this.cmos.writeControl(portbpins, this.portapins, this.IC32);
-        else if (this.hasEeprom) this.clockEeprom();
+        else if (this.hasEeprom) this.cmos.setLines(!!(portbpins & EepromClock), !!(portbpins & EepromData));
 
         // Updating IC32 may have enabled peripherals attached to port A.
         this.recalculatePortAPins();
@@ -1061,10 +1060,6 @@ export class SysVia extends WithKeyMatrix(Via) {
         if (this.hasClockChip) busval &= this.cmos.read(this.IC32);
         this.portapins &= busval;
         this.updateKeys();
-    }
-
-    clockEeprom() {
-        this.cmos.setLines(!!(this.portbpins & EepromClock), !!(this.portbpins & EepromData));
     }
 
     drivePortB() {
