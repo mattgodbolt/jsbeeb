@@ -29,11 +29,19 @@ function folder(name, children) {
 const fileEntry = (name) => ({ name, isFile: true, file: (resolve) => resolve(file(name)) });
 
 describe("what a drop carries", () => {
-    it("reads the files out of dropped folders, at every depth", async () => {
+    it("reads the files out of dropped folders at every depth, and files that have no entry", async () => {
         const game = folder("game", [fileEntry("ELITE"), fileEntry("ELITE.inf"), folder("more", [fileEntry("A")])]);
-        const transfer = { items: [{ webkitGetAsEntry: () => game }, { webkitGetAsEntry: () => fileEntry("B") }] };
+        const virtual = file("C");
+        const transfer = {
+            items: [
+                { kind: "file", webkitGetAsEntry: () => game },
+                { kind: "file", webkitGetAsEntry: () => fileEntry("B") },
+                { kind: "file", webkitGetAsEntry: () => null, getAsFile: () => virtual },
+                { kind: "string", webkitGetAsEntry: () => null, getAsFile: () => null },
+            ],
+        };
         const dropped = await readDrop(transfer);
-        expect(dropped.map(({ path }) => path)).toEqual(["game/ELITE", "game/ELITE.inf", "game/more/A", "B"]);
+        expect(dropped.map(({ path }) => path)).toEqual(["game/ELITE", "game/ELITE.inf", "game/more/A", "B", "C"]);
         expect(dropped[0].file).toBeInstanceOf(File);
     });
 

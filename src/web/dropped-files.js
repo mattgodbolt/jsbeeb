@@ -28,9 +28,12 @@ async function filesUnder(entry, prefix = "") {
  * @returns {Promise<{path: string, file: File}[]>}
  */
 export function readDrop(transfer) {
-    const entries = [...(transfer.items ?? [])].map((item) => item.webkitGetAsEntry?.()).filter(Boolean);
-    if (!entries.length) return Promise.resolve([...transfer.files].map((file) => ({ path: file.name, file })));
-    return Promise.all(entries.map((entry) => filesUnder(entry))).then((found) => found.flat());
+    const items = [...(transfer.items ?? [])].filter((item) => item.kind === "file");
+    if (!items.length) return Promise.resolve([...transfer.files].map((file) => ({ path: file.name, file })));
+    // An item with no file system entry, as some file managers' virtual files are, is still a file.
+    const read = items.map((item) => item.webkitGetAsEntry?.() ?? item.getAsFile());
+    const filesOf = (got) => (got instanceof File ? [{ path: got.name, file: got }] : filesUnder(got));
+    return Promise.all(read.filter(Boolean).map(filesOf)).then((found) => found.flat());
 }
 
 /**
