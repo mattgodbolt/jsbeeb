@@ -90,8 +90,9 @@ await beeb.keyboard.type("RUN\r");
 - [x] Fittings bring their ROMs in core, so a fitting brings the same ROM in Node and the browser (#1978)
 - [x] Machine operations move from site modules into the web layer: snapshot and restore, reset, the boot sequence,
       lights, and the focus wiring the audio latency depends on (the stack from #1979)
-- [ ] `buildMachine` pared down to what an embedder must decide (`canvas`, `model`), with grouped options and defaults
-      for the rest; site-only options move to the site, and callbacks become events
+- [x] `buildMachine` pared down to what an embedder must decide (`canvas`, `model`), with grouped options and defaults
+      for the rest; site-only options move to the site, and callbacks become events (the stack from #1999); which
+      focused elements keep their keys from the machine is still the site's selectors in `KeyboardSetup`, for tier 1
 - [ ] A `jsbeeb/web` entry with no Node imports
 - [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, shared audio, one snapshot format,
       `MachineSession` on the same facets, the rest of #1956's list for tier 1 (including per-machine keymap and
