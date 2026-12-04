@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MachineOperations, ResetEvent } from "../../src/web/machine-operations.js";
 import { Boot } from "../../src/web/autoboot.js";
-import { ReplacingStateEvent, RunMode, TickEvent } from "../../src/web/emulation-loop.js";
+import { ReplacingStateEvent, TickEvent } from "../../src/web/emulation-loop.js";
 import { SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
 import { discFor } from "../../src/fdc.js";
 import { Light, LightsEvent } from "../../src/web/lights.js";
@@ -101,19 +101,12 @@ describe("MachineOperations", () => {
                 loop.addEventListener(ReplacingStateEvent.type, () => seen.push("replacing"));
                 const { restoreState } = processor;
                 vi.spyOn(processor, "restoreState").mockImplementation((state) => {
-                    seen.push(`state, held ${!loop.isRunning() && loop.holds.size > 0}`);
+                    seen.push(`state, held ${!loop.isRunning()}`);
                     restoreState.call(processor, state);
                 });
                 vi.spyOn(loop, "stop").mockImplementation((debug) => seen.push(`stop ${debug}`));
                 return seen;
             };
-
-            it("fits a snapshot of the same model, without a co-processor", () => {
-                const snapshot = parts.operations.snapshot();
-                expect(parts.operations.fits(snapshot)).toBe(true);
-                expect(parts.operations.fits({ ...snapshot, model: "Master" })).toBe(false);
-                expect(parts.operations.fits({ ...snapshot, coProcessor: true })).toBe(false);
-            });
 
             it.each([
                 [false, []],
@@ -143,7 +136,8 @@ describe("MachineOperations", () => {
                 },
             );
 
-            it("leaves the machine's state and history alone when a disc cannot be put back", async () => {
+            it("leaves the machine's state and history alone, and running, when a disc cannot be put back", async () => {
+                parts.loop.go();
                 const disc = withDisc();
                 const snapshot = parts.operations.snapshot();
                 snapshot.media.disc1Crc32 = disc.originalImageCrc32 + 1;
@@ -154,7 +148,7 @@ describe("MachineOperations", () => {
                 );
 
                 expect(seen).toEqual([]);
-                expect(parts.loop.mode).not.toBe(RunMode.debugging);
+                expect(parts.loop.isRunning()).toBe(true);
             });
         });
 

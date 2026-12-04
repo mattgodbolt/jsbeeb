@@ -169,13 +169,12 @@ export class MachineOperations extends EventTarget {
 
     /**
      * Replaces the machine's state by `apply()`, telling everything that kept what came before (the debugger's run
-     * to a stop, the rewind history, the slots' view of the drives) and stopping in the debugger if the new state
+     * to a stop, the rewind history, the slots' view of the drives' pitch and the recorder's latch) and stopping in the debugger if the new state
      * was saved stopped there.
      */
     async replaceState(apply) {
         this.loop.replacingState();
         await apply();
-        // The drives' pitch and the recorder's latch came back with the state, behind the slots' backs.
         this.media.slots.restored();
         if (this.processor.debugInstruction.stopped) this.loop.stop(true);
     }

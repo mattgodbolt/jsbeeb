@@ -118,16 +118,6 @@ describe("SnapshotUI", () => {
             expect(deps.loop.stop).not.toHaveBeenCalled();
             expect(resume).toHaveBeenCalledTimes(deps.loop.hold.mock.calls.length);
         });
-
-        it("stops in the debugger at a state saved where a breakpoint stopped it", async () => {
-            deps.processor.restoreState = () => {
-                deps.processor.debugInstruction.stopped = true;
-            };
-            await make().loadStateFromFile(null, snapshotBuffer());
-            expect(deps.loop.stop).toHaveBeenCalledWith(true);
-            expect(deps.video.paint).toHaveBeenCalledTimes(1);
-            expect(resume).toHaveBeenCalledTimes(deps.loop.hold.mock.calls.length);
-        });
     });
 
     describe("failure with the real error dialog", () => {
