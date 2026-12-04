@@ -502,7 +502,7 @@ The FDC field is present in v2+ snapshots. When loading a v1 snapshot, `state.fd
 The FDC type depends on the model: Intel 8271 for most BBC B models, and the WD1770 family for the B 1770 models,
 the Master 128 and the Master Compact (whose WD1772 has the same fields).
 
-#### Intel 8271 (`state.fdc` when model is BBC B)
+#### Intel 8271 (`state.fdc` when the model has one)
 
 | Field                | Type         | Description                                                     |
 | -------------------- | ------------ | --------------------------------------------------------------- |

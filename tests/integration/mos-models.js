@@ -72,6 +72,7 @@ describe("the Master Compact's ADFS on its 1772", () => {
     const MapChecksum = 0xff;
     const MapTotalSectors = 0xfc;
     const MapFreeListEnd = 0xfe;
+    const MapEntryBytes = 3;
     const DirectoryName = 0x4cc;
     const DirectoryParent = 0x4d6;
     const DirectoryTitle = 0x4d9;
@@ -101,7 +102,7 @@ describe("the Master Compact's ADFS on its 1772", () => {
         put24(starts, 0, firstFree);
         put24(starts, MapTotalSectors, AdfsLSectors);
         put24(lengths, 0, AdfsLSectors - firstFree);
-        lengths[MapFreeListEnd] = 3;
+        lengths[MapFreeListEnd] = MapEntryBytes;
         starts[MapChecksum] = mapChecksum(starts);
         lengths[MapChecksum] = mapChecksum(lengths);
         const root = image.subarray(RootSector * SectorBytes, firstFree * SectorBytes);
