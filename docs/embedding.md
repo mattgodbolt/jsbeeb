@@ -81,12 +81,16 @@ await beeb.keyboard.type("RUN\r");
   - [x] Analytics, URL and storage left to the site (#1947)
   - [x] Our own events are exported classes (#1953)
   - [x] One function builds the running machine, with `dispose()` (#1948)
-- [ ] Audit of the API boundary between the machine's web layer, the site and embedders (#1956). `buildMachine`
-      traded main.js's set-up against the page's elements for a long list of interdependent options with few
-      defaults (`parsedQuery`, `cmosStorage`, `recent` and many callbacks among them); the audit proposes how to pare
-      that down to what an embedder must decide, with defaults for the rest
-- [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, nothing Node-only in the browser path,
-      `MachineSession` on the same facets
+- [x] Audit of the API boundary between the machine's web layer, the site and embedders (#1956, findings in its
+      comments)
+- [ ] Fittings bring their ROMs in core, so Node and the browser fit the same machine
+- [ ] Machine operations move out of site modules: snapshot and restore (one format for Node and the browser), reset,
+      the boot sequence, lights, and the focus wiring the audio latency depends on
+- [ ] `buildMachine` pared down to what an embedder must decide (`canvas`, `model`), with grouped options and defaults
+      for the rest; site-only options become the site's own listeners
+- [ ] A `jsbeeb/web` entry with no Node or bundler-only imports
+- [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, one audio object machines can share,
+      `MachineSession` on the same facets, with Owlet's host-driven loop, frame hook and facets designed in (#1958)
 - [ ] Types, plus a test that snapshots the public API
 - [ ] Consumer test: `npm pack` into `examples/embed-vite`, build, boot two machines, destroy one
 - [ ] Leak test: create and destroy many times
