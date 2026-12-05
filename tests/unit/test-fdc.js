@@ -42,7 +42,10 @@ describe("loading a disc image", () => {
         expect(larger.loadNotes).toEqual([
             { text: "80 track, as it holds data past an ADFS S disc's 40 tracks", isOdd: false },
         ]);
-        expect(blankImage(guessDiscTypeFromName("blank.ads"), "blank").length).toBe(adfsSmall.length);
+    });
+
+    it("makes a blank ADS image the size of an ADFS S disc", () => {
+        expect(blankImage(guessDiscTypeFromName("blank.ads"), "blank").length).toBe(40 * 16 * SectorSize);
     });
 
     it(
