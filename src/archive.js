@@ -198,6 +198,7 @@ const knownDiscExtensions = {
     ssd: true,
     dsd: true,
     adf: true,
+    ads: true,
     adm: true,
     adl: true,
     hfe: true,
