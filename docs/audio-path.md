@@ -18,12 +18,15 @@ The outputs, chosen on the top bar, in the settings dialog or with `audioOutput=
   (7234 Hz, Q 0.696; `audiofilterfreq` and `audiofilterq` override it, and `audiofilterfreq=0` turns
   the whole path off) and three first-order high-passes from the coupling capacitors: C10 100nF into
   the LM386's 50K (32 Hz), C79 330nF into 4K7 + 1K (85 Hz), and C18 47µF into the 8 Ω speaker
-  (423 Hz).
+  (423 Hz). The Master Compact has a board of its own (below): a low-pass at 8286 Hz, Q 0.491, which
+  `audiofilterfreq` and `audiofilterq` override in the same way, and high-passes at 32 Hz and 212 Hz.
+  The model says which board it has (`audioBoard`, one of `AudioBoards` in `src/audio-output.js`).
 - **speaker**, the default: the board stages and then the internal speaker and case, fitted to the
   microphone measurements below as five biquads (a second-order high-pass at 550 Hz, Q 1.56; a
   peak of +16.5 dB at 460 Hz, Q 3.5; a peak of +13.9 dB at 2750 Hz, Q 0.5; a high shelf of
   -16.7 dB from 5600 Hz, Q 1.3; a low-pass at 11.7 kHz, Q 1.7), then scaled so the chain peaks at
-  unity, which leaves it about 10 dB quieter than the board output at 1 kHz. Replayed headlessly
+  unity, which leaves it about 10 dB quieter than the board output at 1 kHz. The Compact gets the
+  same fit on top of its own board: its speaker (16 Ω, 40 mm) has not been measured. Replayed headlessly
   and compared with the four microphone takes, it is within 3 dB at every step from 173 Hz to
   7.8 kHz except the three interference dips on which the takes disagree among themselves.
   `speakerAmount` (the slider beside the output on the top bar) scales the fit toward flat, 1
@@ -57,6 +60,44 @@ document; the B+ manual says 8 Ω, the Compact's parts list says 16R.
 So above 500 Hz the shipped model is the right one for a Master, and the two high-passes
 below it (C79 and C18) are a straight addition to the defaults once a line-level capture
 confirms them.
+
+## The Master Compact output stage
+
+From Acorn drawing 0158,000/C "BB Main PCB Circuit Diagram", the Compact's board
+(`MasterCompact/circcompact.tif` in [bitshifters/bbc-documents](https://github.com/bitshifters/bbc-documents)),
+cross-checked against the parts list in the
+[Compact Service Manual](https://chrisacorns.computinghistory.org.uk/docs/Acorn/Manuals/Acorn_MasterCompact_SM.pdf).
+As with the Master, the manual refers to an "Audio Circuitry" section that does not exist.
+
+The Compact has no mixer, no peak detector and no op-amp: the chip drives a passive RC ladder
+straight into the LM386.
+
+| Stage            | Parts                                                                              | Effect                    |
+| ---------------- | ---------------------------------------------------------------------------------- | ------------------------- |
+| Volume           | VR1, not fitted; a track joins the chip's output to the wiper                      | none                      |
+| RC ladder        | C3 47nF and R2 27K in series, C4 1nF to ground, R4 68K in series, C5 2n2 to ground | see below                 |
+| Into the LM386   | R3 12K to ground, beside the LM386's own 50K                                       | 9K68 to ground            |
+| LM386            | pin 2 to ground, pins 1, 7 and 8 open                                              | gain 20                   |
+| Into the speaker | C6 47µF                                                                            | high-pass, 212 Hz at 16 Ω |
+| Zobel            | R5 10R, C7 47nF                                                                    | far above audio           |
+
+The ladder has one zero, at DC, and three real poles, at 32 Hz, 6861 Hz and 10007 Hz. The first
+is C3's coupling, a first-order high-pass; the other two make a second-order low-pass of
+f0 = sqrt(p2 p3) = 8286 Hz and Q = sqrt(p2 p3) / (p2 + p3) = 0.491, overdamped. So the
+model's stages are the circuit's (within 0.1 dB, from the rounding): -3 dB at 5.3 kHz, -5.7 dB at
+8 kHz and -16.6 dB at 20 kHz. That is duller than the Master from 3 kHz to about 12 kHz, where the
+two cross, and the Master falls faster above. The passband gain is 0.09 into the LM386,
+1.8 in all, against about 12 on the Master; jsbeeb does not model the level.
+
+`SoundChip`'s DC blocker, the B's and Master's peak detector, runs on the Compact as well; C3
+blocks DC there at ten times its corner, so it changes nothing that can be heard.
+
+The parts list gives the speaker as 16R 0.2W 40 mm. The manual's links section mentions optional
+further filtering, L1 and L2, fitted by cutting tracks; jsbeeb models the board as built.
+
+No Compact has been measured. `tools/audio-sweep.js reference --model MasterCompact` runs the
+Compact's board, but its test disc is DFS and the Compact has only ADFS, so measuring one would
+need the disc built as ADFS.
 
 ## The sweep tool
 

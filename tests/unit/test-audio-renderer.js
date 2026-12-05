@@ -162,6 +162,12 @@ describe("SoundChipProcessor rendering", () => {
         expect(spectralLine({}, writes, harmonic)).toBeLessThan(unfiltered / 4);
     });
 
+    it("should shape the sound with the machine's own board", () => {
+        const writes = toneWrites(HighTonePeriod);
+        const bbc = spectralLine({}, writes, HighToneHz);
+        expect(spectralLine({ audioBoard: "compact" }, writes, HighToneHz)).toBeLessThan(bbc * 0.9);
+    });
+
     it("should switch outputs on request, and run the speaker's shaping on top of the board's", () => {
         const writes = toneWrites(HighTonePeriod);
         const harmonic = 3 * HighToneHz;

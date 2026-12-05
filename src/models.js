@@ -4,6 +4,7 @@ import * as opcodes from "./6502.opcodes.js";
 import { AtomCpu6502, Cpu6502, NumRomBanks } from "./6502.js";
 import { BBC, BbcGamepadKeys, bbcKeyForCharacter, compactKeyForCharacter, stringToBBCKeys } from "./keymap.js";
 import { ATOM, AtomGamepadKeys, atomKeyForCharacter, stringToATOMKeys } from "./keymap-atom.js";
+import { DefaultAudioBoard } from "./audio-output.js";
 
 const CpuModel = Object.freeze({
     MOS6502: 0,
@@ -37,6 +38,7 @@ class Model {
         hasAdc = !isAtom,
         hasDigitalJoystick,
         hasCompactKeyboard,
+        audioBoard = DefaultAudioBoard,
         takesCoProcessor = !isAtom,
         has1MHzBus = !isAtom,
         cmosOverride,
@@ -94,6 +96,8 @@ class Model {
         this.hasAdc = hasAdc;
         // A joystick port on the user VIA, in place of the analogue port.
         this.hasDigitalJoystick = !!hasDigitalJoystick;
+        // Which of AudioBoards shapes its sound.
+        this.audioBoard = audioBoard;
         this.takesCoProcessor = takesCoProcessor;
         // The Music 5000, the teletext adaptor and the MIDI interfaces are fitted to it.
         this.has1MHzBus = has1MHzBus;
@@ -289,6 +293,7 @@ export const allModels = [
         hasAdc: false,
         hasDigitalJoystick: true,
         hasCompactKeyboard: true,
+        audioBoard: "compact",
         takesCoProcessor: false,
         // Its cartridge port gives a 2MHz bus, which is not the same.
         has1MHzBus: false,

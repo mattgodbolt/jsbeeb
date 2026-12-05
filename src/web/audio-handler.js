@@ -44,11 +44,13 @@ export class AudioHandler {
         noSeek,
         cpuSpeed,
         isAtom,
+        audioBoard,
         hasMusic5000,
         muted = false,
     }) {
         this.cpuSpeed = cpuSpeed;
         this.isAtom = isAtom;
+        this.audioBoard = audioBoard;
         this.audioLatencyMs = audioLatencyMs ?? DefaultTargetLatencyMs;
         this.windowFocused = document.hasFocus();
         this.onAudioState = onAudioState;
@@ -175,6 +177,7 @@ export class AudioHandler {
                 targetLatencyMs: this._targetLatencyMs(),
                 isAtom: this.isAtom,
                 cpuSpeed: this.cpuSpeed,
+                audioBoard: this.audioBoard,
                 audioOutput,
                 audioFilterFreq,
                 audioFilterQ,
