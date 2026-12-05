@@ -68,14 +68,16 @@ export class Drives extends EventTarget {
         const image = await this.sectorImage(driveIndex);
         if (!image) return;
         const disc = this.fdc.drives[driveIndex].disc;
-        downloadDriveData(image, disc.name, disc.isDoubleSided ? ".dsd" : ".ssd");
+        const downloadName = disc.name || `disc${driveIndex}`;
+        downloadDriveData(image, downloadName, disc.isDoubleSided ? ".dsd" : ".ssd");
     }
 
     /** Downloads a drive's disc as HFE, the format that keeps every flux transition. */
     downloadHfe(driveIndex) {
         const disc = this.discToDownload(driveIndex);
         if (!disc) return;
-        downloadDriveData(toHfe(disc), disc.name, ".hfe");
+        const downloadName = disc.name || `disc${driveIndex}`;
+        downloadDriveData(toHfe(disc), downloadName, ".hfe");
     }
 
     /** @returns {string} the DiscLayout to load an image for this drive with */
