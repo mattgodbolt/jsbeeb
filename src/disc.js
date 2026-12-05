@@ -810,18 +810,21 @@ export function loadAdf(disc, data, isDsd) {
     if (data.length % AdfSectorSize !== 0) {
         throw new Error("ADF file size is not a multiple of sector size");
     }
-    const maxSize = AdfSectorSize * AdfSectorsPerTrack * AdfTracksPerDisc * numSides;
+    disc.is40Track = disc.config.expandTo80;
+    const trackStep = disc.is40Track ? 2 : 1;
+    const numTracks = AdfTracksPerDisc / trackStep;
+    const maxSize = AdfSectorSize * AdfSectorsPerTrack * numTracks * numSides;
     if (data.length > maxSize) {
-        throw new Error("ADF file is too large");
+        throw new Error(`ADFS image is too large for ${numTracks} tracks`);
     }
 
     let offset = 0;
-    for (let track = 0; track < AdfTracksPerDisc; ++track) {
+    for (let track = 0; track < numTracks; ++track) {
         if (offset >= data.length) break;
 
         for (let side = 0; side < numSides; ++side) {
             // Using recommended values from the 177x datasheet.
-            const trackBuilder = disc.buildTrack(side === 1, track);
+            const trackBuilder = disc.buildTrack(side === 1, track * trackStep);
             trackBuilder.appendRepeatMfmByte(0x4e, MfmGap1_4Es);
             for (let sector = 0; sector < AdfSectorsPerTrack; ++sector) {
                 trackBuilder.appendMfmSector({

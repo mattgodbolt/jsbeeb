@@ -29,6 +29,14 @@ describe("loading a disc image", () => {
         expect(discFor("test.ssd", ssdImage(800)).is40Track).toBe(false);
     });
 
+    it("lays an ADS image out as the 40 track disc ADFS S is, unless it holds more than one", () => {
+        const adfsSmall = new Uint8Array(40 * 16 * SectorSize);
+        const small = discFor("test.ads", adfsSmall);
+        expect(small.is40Track).toBe(true);
+        expect(small.loadNotes).toEqual([{ text: "40 track, as an ADS image holds an ADFS S disc", isOdd: false }]);
+        expect(discFor("test.ads", new Uint8Array(adfsSmall.length * 2)).is40Track).toBe(false);
+    });
+
     it(
         "notes what a flux image's surface says of its layout ahead of the image's own notes",
         { timeout: 30000 },
@@ -52,7 +60,7 @@ describe("loading a disc image", () => {
     it("knows which formats hold a catalogue name", () => {
         expect(guessDiscTypeFromName("test.ssd").setDiscName).not.toBeNull();
         expect(guessDiscTypeFromName("test.dsd").setDiscName).not.toBeNull();
-        for (const name of ["test.adf", "test.adl", "test.hfe"])
+        for (const name of ["test.adf", "test.ads", "test.adl", "test.hfe"])
             expect(guessDiscTypeFromName(name).setDiscName).toBeNull();
     });
 });

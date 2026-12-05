@@ -25,7 +25,7 @@ the 1770 ask for a track and the drive decides how far to move.
 
 ## The three kinds of evidence
 
-An image is either a list of sectors (SSD, DSD, ADF, ADM, ADL) or a picture of the surface (HFE),
+An image is either a list of sectors (SSD, DSD, ADF, ADM, ADS, ADL) or a picture of the surface (HFE),
 and the two are asked different questions. All of it happens once, in `discFor`, which every load
 path goes through, and the answer and its reason are kept in the disc's `loadNotes`, which the media window's
 drive bay shows.
@@ -45,7 +45,8 @@ called both of them 40 track and been wrong about the first.
 
 **An ADFS sector image (ADF, ADM, ADL) is not asked anything**, and is always laid out
 contiguously. ADFS comes in three sizes: S is 40 tracks on one side, M is 80 on one, L is 80 on
-both, and only S is double spaced. The free space map would say which, holding the disc's total
+both, and only S is double spaced. An ADS image is named for S, so it is laid out double spaced
+unless it holds more than an S disc's 160K. The free space map would say which, holding the disc's total
 sectors at offset 0xFC of sector 0 as three bytes, little endian, where 640 means S. Nothing reads
 it, because no S turned up to test a rule against: of the 23 ADFS images in the Stairway to Hell
 archive, 22 are M and one is L. An ADFS disc held in a flux image is covered anyway, since the

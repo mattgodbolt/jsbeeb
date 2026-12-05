@@ -288,6 +288,9 @@ describe("telling a 40 track image from an 80 track one", () => {
 });
 
 describe("ADF loader tests", function () {
+    const AdfTrackSize = 16 * 256;
+    const fortyTrackConfig = () => Object.assign(new DiscConfig(), { expandTo80: true });
+
     it("should load a somewhat blank ADFS disc", () => {
         const data = new Uint8Array(327680);
         const disc = new Disc(true, new DiscConfig(), "test.adf");
@@ -299,6 +302,30 @@ describe("ADF loader tests", function () {
             expect(sector.hasHeaderCrcError).toBe(false);
             expect(sector.hasDataCrcError).toBe(false);
         }
+    });
+
+    it("puts a 40 track disc's tracks on every other physical track", () => {
+        const disc = new Disc(true, fortyTrackConfig(), "test.ads");
+        loadAdf(disc, new Uint8Array(40 * AdfTrackSize), false);
+        expect(disc.is40Track).toBe(true);
+        expect(disc.tracksUsed).toBe(79);
+        for (const [logical, physical] of [
+            [0, 0],
+            [1, 2],
+            [39, 78],
+        ]) {
+            const sectors = disc.getTrack(false, physical).findSectors();
+            expect(sectors.length).toBe(16);
+            for (const sector of sectors) expect(sector.trackNumber).toBe(logical);
+        }
+        for (const physical of [1, 3, 77]) expect(disc.getTrack(false, physical).findSectors()).toEqual([]);
+    });
+
+    it("refuses more than 40 tracks of a 40 track disc", () => {
+        const disc = new Disc(true, fortyTrackConfig(), "test.ads");
+        expect(() => loadAdf(disc, new Uint8Array(41 * AdfTrackSize), false)).toThrow(
+            "ADFS image is too large for 40 tracks",
+        );
     });
 });
 

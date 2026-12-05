@@ -106,7 +106,8 @@ export class DiscController {
 const SsdByteSize = 80 * 10 * 256; // 80 tracks, 10 sectors, 256 bytes/sector
 const DsdByteSize = SsdByteSize * 2; // Double-sided
 // ADFS comes in three sizes: S is 40 tracks on one side, M is 80 on one, L is 80 on both.
-const AdfsMediumByteSize = 80 * 16 * 256;
+const AdfsSmallByteSize = 40 * 16 * 256;
+const AdfsMediumByteSize = AdfsSmallByteSize * 2;
 const AdfsLargeByteSize = AdfsMediumByteSize * 2;
 
 /**
@@ -161,6 +162,23 @@ const adfDiscType = Object.freeze({
 });
 
 /** @type {DiscType} */
+const adsDiscType = Object.freeze({
+    extension: ".ads",
+    // TODO(#822) handle onChange
+    loader: (disc, data, _onChange) => loadAdf(disc, data, false),
+    saver: (_disc) => {
+        throw new Error("ADS unsupported");
+    },
+    byteSize: AdfsSmallByteSize,
+    isFluxImage: false,
+    setDiscName: null,
+    sniffLayout: (data) =>
+        data.length > AdfsSmallByteSize
+            ? { is40Track: false, reason: "it holds more than an ADFS S disc" }
+            : { is40Track: true, reason: "an ADS image holds an ADFS S disc" },
+});
+
+/** @type {DiscType} */
 const dsdDiscType = Object.freeze({
     extension: ".dsd",
     loader: (disc, data, onChange) => loadSsd(disc, data, true, onChange),
@@ -191,6 +209,7 @@ export function guessDiscTypeFromName(name) {
     const lowerName = name.toLowerCase();
     if (lowerName.endsWith(".hfe")) return hfeDiscType;
     if (lowerName.endsWith(".adl")) return adlDiscType;
+    if (lowerName.endsWith(".ads")) return adsDiscType;
     if (lowerName.endsWith(".adf") || lowerName.endsWith(".adm")) return adfDiscType;
     if (lowerName.endsWith(".dsd")) return dsdDiscType;
     return ssdDiscType;
