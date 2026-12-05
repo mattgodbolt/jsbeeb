@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import * as fs from "node:fs";
 
-import { discFor, guessDiscTypeFromName } from "../../src/fdc.js";
+import { blankImage, discFor, guessDiscTypeFromName } from "../../src/fdc.js";
 import { DiscLayout } from "../../src/disc.js";
 import { IntelFdc } from "../../src/intel-fdc.js";
 import { Scheduler } from "../../src/scheduler.js";
@@ -29,12 +29,20 @@ describe("loading a disc image", () => {
         expect(discFor("test.ssd", ssdImage(800)).is40Track).toBe(false);
     });
 
-    it("lays an ADS image out as the 40 track disc ADFS S is, unless it holds more than one", () => {
+    it("lays an ADS image out as the 40 track disc ADFS S is, unless it holds data past 40 tracks", () => {
         const adfsSmall = new Uint8Array(40 * 16 * SectorSize);
         const small = discFor("test.ads", adfsSmall);
         expect(small.is40Track).toBe(true);
         expect(small.loadNotes).toEqual([{ text: "40 track, as an ADS image holds an ADFS S disc", isOdd: false }]);
-        expect(discFor("test.ads", new Uint8Array(adfsSmall.length * 2)).is40Track).toBe(false);
+        const padded = new Uint8Array(adfsSmall.length * 2);
+        expect(discFor("test.ads", padded).is40Track).toBe(true);
+        padded[adfsSmall.length] = 1;
+        const larger = discFor("test.ads", padded);
+        expect(larger.is40Track).toBe(false);
+        expect(larger.loadNotes).toEqual([
+            { text: "80 track, as it holds data past an ADFS S disc's 40 tracks", isOdd: false },
+        ]);
+        expect(blankImage(guessDiscTypeFromName("blank.ads"), "blank").length).toBe(adfsSmall.length);
     });
 
     it(

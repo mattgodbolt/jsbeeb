@@ -321,10 +321,12 @@ describe("ADF loader tests", function () {
         for (const physical of [1, 3, 77]) expect(disc.getTrack(false, physical).findSectors()).toEqual([]);
     });
 
-    it("refuses more than 40 tracks of a 40 track disc", () => {
-        const disc = new Disc(true, fortyTrackConfig(), "test.ads");
-        expect(() => loadAdf(disc, new Uint8Array(41 * AdfTrackSize), false)).toThrow(
-            "ADFS image is too large for 40 tracks",
+    it("ignores padding past a 40 track disc's tracks, but refuses data there", () => {
+        const padded = new Uint8Array(80 * AdfTrackSize);
+        expect(loadAdf(new Disc(true, fortyTrackConfig(), "test.ads"), padded, false).tracksUsed).toBe(79);
+        padded[40 * AdfTrackSize] = 1;
+        expect(() => loadAdf(new Disc(true, fortyTrackConfig(), "test.ads"), padded, false)).toThrow(
+            "ADFS image holds data past its 40 tracks",
         );
     });
 });

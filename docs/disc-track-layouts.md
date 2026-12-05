@@ -46,7 +46,8 @@ called both of them 40 track and been wrong about the first.
 **An ADFS sector image (ADF, ADM, ADL) is not asked anything**, and is always laid out
 contiguously. ADFS comes in three sizes: S is 40 tracks on one side, M is 80 on one, L is 80 on
 both, and only S is double spaced. An ADS image is named for S, so it is laid out double spaced
-unless it holds more than an S disc's 160K. The free space map would say which, holding the disc's total
+unless it holds data past where 40 tracks reach, the DFS rule's check; padding past them is
+ignored. The free space map would say which, holding the disc's total
 sectors at offset 0xFC of sector 0 as three bytes, little endian, where 640 means S. Nothing reads
 it, because no S turned up to test a rule against: of the 23 ADFS images in the Stairway to Hell
 archive, 22 are M and one is L. An ADFS disc held in a flux image is covered anyway, since the

@@ -173,8 +173,8 @@ const adsDiscType = Object.freeze({
     isFluxImage: false,
     setDiscName: null,
     sniffLayout: (data) =>
-        data.length > AdfsSmallByteSize
-            ? { is40Track: false, reason: "it holds more than an ADFS S disc" }
+        data.subarray(AdfsSmallByteSize).some((byte) => byte !== 0)
+            ? { is40Track: false, reason: "it holds data past an ADFS S disc's 40 tracks" }
             : { is40Track: true, reason: "an ADS image holds an ADFS S disc" },
 });
 

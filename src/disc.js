@@ -814,8 +814,8 @@ export function loadAdf(disc, data, isDsd) {
     const trackStep = disc.is40Track ? 2 : 1;
     const numTracks = AdfTracksPerDisc / trackStep;
     const maxSize = AdfSectorSize * AdfSectorsPerTrack * numTracks * numSides;
-    if (data.length > maxSize) {
-        throw new Error(`ADFS image is too large for ${numTracks} tracks`);
+    if (data.subarray(maxSize).some((byte) => byte !== 0)) {
+        throw new Error(`ADFS image holds data past its ${numTracks} tracks`);
     }
 
     let offset = 0;
