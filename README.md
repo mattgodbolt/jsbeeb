@@ -250,10 +250,12 @@ jsbeeb supports both USB/Bluetooth gamepads and mouse-based analogue joystick em
 - Y-axis: Up = 65535, Down = 0
 
 An AMX mouse on the user port is fitted with `hasAmxMouse=true`, or from the Settings dialog, in place of the switch
-interface (`Alt-1` to `Alt-8`). A left click on the screen locks the pointer to it (the browser lets it go on `Esc`), as
-the mouse moves by how far the host's pointer moves rather than where it is; the left, middle and right buttons are
-the AMX mouse's. The AMX's own ROM is not included; [J.G. Harston's mouse
-driver](https://mdfs.net/Info/Comp/BBC/Mouse) works with it.
+interface (`Alt-1` to `Alt-8`). On the Master Compact the same setting fits the Compact's own mouse to its joystick
+port, in place of the joystick: the same kind of mouse, wired to other lines. A left click on the screen locks the
+pointer to it (the browser lets it go on `Esc`), as the mouse moves by how far the host's pointer moves rather than
+where it is; the left, middle and right buttons are the mouse's. The AMX's own ROM is not included; [J.G. Harston's
+mouse driver](https://mdfs.net/Info/Comp/BBC/Mouse) works with it, and with the Compact's if turned on with `*MOUSE D`
+(its `*MOUSE ON` takes the Compact for a BBC).
 
 A gamepad presses the emulated machine's keys, and which key each control presses can be changed from the URL in the
 same way as [remapping the keyboard](#remapping-keys):
@@ -267,7 +269,7 @@ presses `SPACE`. On the Atom the D-pad presses `Q`, `=`, `3` and `G` (up, down, 
 `LEFT_RIGHT` cursor key (right, as it moves without shift) and `Start` presses `SPACE`; the D-pad and `A` also work
 the AtoMMC's joystick port, whichever of the two a game reads. On the Master Compact, whose joystick port is digital,
 the left stick works that port as it works the analogue port on the other BBC models: pushed past halfway for a
-direction, and clicked for FIRE. An AMX mouse fitted takes the Compact's port in its place. To play Superior's Space
+direction, and clicked for FIRE. A mouse fitted takes the Compact's port in its place. To play Superior's Space
 Invaders on a pad, where `COPY` fires:
 
 [`https://bbc.xania.org/?disc1=sth:Superior/SpaceInvaders-Superior.zip&autoboot&GP.FIRE=COPY`](https://bbc.xania.org/?disc1=sth:Superior/SpaceInvaders-Superior.zip&autoboot&GP.FIRE=COPY)

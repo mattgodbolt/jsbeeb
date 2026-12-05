@@ -488,7 +488,7 @@ describe("the Settings form", () => {
             },
             {
                 id: "hasAmxMouse",
-                label: "Fit an AMX mouse to the user port",
+                label: "Fit a mouse: an AMX mouse to the user port, or the Compact's to its joystick port",
                 type: "checkbox",
                 value: true,
                 disabled: false,

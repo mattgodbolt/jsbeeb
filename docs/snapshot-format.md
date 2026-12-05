@@ -453,7 +453,7 @@ The pointer position and button state are not saved: like the keyboard, they are
 
 ### AMX mouse (`state.amxMouse`)
 
-Present only when the AMX mouse was fitted. Absent means a fitted mouse drops any movement it had still to make.
+Present only when the AMX mouse, or on the Master Compact its own mouse, was fitted. Absent means a fitted mouse drops any movement it had still to make.
 
 | Field            | Type                               | Description                                                                                                                    |
 | ---------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |

@@ -6,7 +6,7 @@ import { Tube } from "./tube.js";
 import { Adc } from "./adc.js";
 import { Scheduler } from "./scheduler.js";
 import { TouchScreen } from "./touchscreen.js";
-import { AmxMouse } from "./amx-mouse.js";
+import { AmxMouse, AmxWiring, CompactMouseWiring } from "./amx-mouse.js";
 import { TeletextAdaptor } from "./teletext_adaptor.js";
 import { DigitalJoystick } from "./digital-joystick.js";
 import { Filestore } from "./filestore.js";
@@ -893,7 +893,10 @@ export class Cpu6502 extends Base6502 {
             hasEeprom: this.model.hasEeprom,
             initialLayout: this.keyLayout,
         });
-        this.amxMouse = this.config.hasAmxMouse && !this.model.isAtom ? new AmxMouse(this.scheduler) : null;
+        this.amxMouse =
+            this.config.hasAmxMouse && !this.model.isAtom
+                ? new AmxMouse(this.scheduler, this.model.hasDigitalJoystick ? CompactMouseWiring : AmxWiring)
+                : null;
         this.digitalJoystick = this.model.hasDigitalJoystick && !this.amxMouse ? new DigitalJoystick() : null;
         this.uservia = new via.UserVia(
             this,

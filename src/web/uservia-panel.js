@@ -42,11 +42,13 @@ function portLine(pins, ddrb, bit, where) {
     return lit(`PB${bit}`, `PB${bit} ${where}: ${direction} ${level}`, pins & mask);
 }
 
-/** Each of the user port's lines, most significant first, lit while high. */
-function decodeUserPort(pins, { ddrb }) {
-    const lines = [];
-    for (let bit = PortLines - 1; bit >= 0; --bit) lines.push(portLine(pins, ddrb, bit, "on the user port"));
-    return lines;
+/** Each of port B's lines, most significant first, lit while high. */
+function decodePortLines(where) {
+    return (pins, { ddrb }) => {
+        const lines = [];
+        for (let bit = PortLines - 1; bit >= 0; --bit) lines.push(portLine(pins, ddrb, bit, where));
+        return lines;
+    };
 }
 
 /** The Compact's joystick lines, most significant first, lit while pressed, and the lines above them lit while high. */
@@ -61,14 +63,14 @@ function decodeJoystickPort(pins, { ddrb }) {
     return lines;
 }
 
-function sections(hasDigitalJoystick) {
-    const port = hasDigitalJoystick ? "joystick port" : "user port";
+function sections({ model, digitalJoystick }) {
+    const port = model.hasDigitalJoystick ? "joystick port" : "user port";
     return {
         ports: portsSection({
             a: { title: "Port A's lines: the printer's data", decode: decodePrinterData },
             b: {
                 title: `Port B's lines: the ${port}`,
-                decode: hasDigitalJoystick ? decodeJoystickPort : decodeUserPort,
+                decode: digitalJoystick ? decodeJoystickPort : decodePortLines(`on the ${port}`),
             },
         }),
         control: controlSection(wiring(port)),
@@ -77,7 +79,7 @@ function sections(hasDigitalJoystick) {
 
 /**
  * A floating panel showing the user VIA decoded: the printer on port A, and on port B the user port, or the Compact's
- * joystick port.
+ * joystick port (its joystick's lines named, or a mouse's shown as plain lines).
  */
 export class UserViaPanel {
     /** Whether the machine has a user VIA to show: the Atom's CPU carries one it never wires up. */
@@ -103,7 +105,7 @@ export class UserViaPanel {
         });
         this.floating = floating;
         body.innerHTML = `<div class="uservia-ports"></div><div class="uservia-control"></div>`;
-        const { ports, control } = sections(cpu.model.hasDigitalJoystick);
+        const { ports, control } = sections(cpu);
         this._registers = [
             new DecodedRegisters(part("uservia-ports"), [ports, TimersSection]),
             new DecodedRegisters(part("uservia-control"), [control]),

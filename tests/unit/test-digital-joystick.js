@@ -46,7 +46,7 @@ describe("DigitalJoystick", () => {
         ]);
     });
 
-    it("is fitted to the Compact alone, and an AMX mouse takes its place", () => {
+    it("is fitted to the Compact alone, and a mouse takes its place", () => {
         const fitted = (model, options) => fake6502(findModel(model), options).digitalJoystick !== null;
         expect(["B-DFS1.2", "Master", "Atom", "MasterCompact"].map((model) => fitted(model))).toEqual([
             false,

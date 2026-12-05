@@ -142,5 +142,16 @@ describe("GamePad", function () {
             expect(processor.digitalJoystick.setLines).toHaveBeenCalledWith(expected);
             expect(processor.sysvia.setGamepadFire).not.toHaveBeenCalled();
         });
+
+        it("leaves the System VIA's FIRE buttons alone with a mouse in the joystick's place", () => {
+            const processor = {
+                keyboardInterface: { keyDownRaw: vi.fn(), keyUpRaw: vi.fn() },
+                sysvia: { setGamepadFire: vi.fn() },
+                digitalJoystick: null,
+                config: { getGamepads: () => [compactPad({ buttons: { 10: true, 11: true } })] },
+            };
+            new GamePad(findModel("MasterCompact")).update(processor);
+            expect(processor.sysvia.setGamepadFire).not.toHaveBeenCalled();
+        });
     });
 });

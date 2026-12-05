@@ -63,6 +63,7 @@ export class GamePad {
     constructor(model) {
         this.gamepad0 = null;
         this.keys = model.keys;
+        this.hasDigitalJoystick = model.hasDigitalJoystick;
         this.gamepadMapping = Object.assign([], model.gamepadKeys);
 
         // Gamepad joysticks
@@ -109,7 +110,7 @@ export class GamePad {
         const pads = processor.config.getGamepads();
         const pad = pads[0];
         // FIRE1 on a second pad is the second fire button.
-        if (!processor.digitalJoystick)
+        if (!this.hasDigitalJoystick)
             processor.sysvia.setGamepadFire(
                 !!pad?.buttons[10]?.pressed,
                 !!pad && (!!pad.buttons[11]?.pressed || !!pads[1]?.buttons[10]?.pressed),

@@ -320,9 +320,9 @@ export const Parameters = {
         field: {
             type: "check",
             section: "mouse",
-            heading: "AMX mouse",
-            label: "Fit an AMX mouse to the user port",
-            hint: "In place of the switch interface. Click the screen to capture the pointer",
+            heading: "Mouse",
+            label: "Fit a mouse: an AMX mouse to the user port, or the Compact's to its joystick port",
+            hint: "In place of the switch interface, or the Compact's joystick. Click the screen to capture the pointer",
             restart: true,
             enabledWhen: ({ model }) => !findModel(model).isAtom,
         },

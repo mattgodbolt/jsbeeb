@@ -17,12 +17,12 @@ describe("UserViaPanel", () => {
     let panel;
     let userPortInputs;
 
-    const showing = (model) => {
+    const showing = (model, { hasJoystick = findModel(model).hasDigitalJoystick } = {}) => {
         scheduler = new Scheduler();
         userPortInputs = 0xff;
         via = new UserVia({ interrupt: 0 }, scheduler, { read: () => userPortInputs, write: () => {} });
         panel = new UserViaPanel({
-            cpu: { uservia: via, model: findModel(model) },
+            cpu: { uservia: via, model: findModel(model), digitalJoystick: hasJoystick ? {} : null },
             arrangement: new PanelArrangement(() => window.localStorage),
         });
     };
@@ -99,5 +99,15 @@ describe("UserViaPanel", () => {
             "CB1 joystick port: falling edge",
             "CB2 joystick port: falling edge",
         ]);
+    });
+
+    it("shows the Compact's port lines plainly with a mouse in its joystick's place", async () => {
+        await teardownDom();
+        showing("MasterCompact", { hasJoystick: false });
+        userPortInputs = 0xff & ~0x11;
+        via.write(DDRB, 0x00);
+        panel.update();
+        expect(meanings("PB")).toEqual(["+PB7", "+PB6", "+PB5", "-PB4", "+PB3", "+PB2", "+PB1", "-PB0"]);
+        expect(titles("PB")[7]).toBe("PB0 on the joystick port: an input, read low");
     });
 });

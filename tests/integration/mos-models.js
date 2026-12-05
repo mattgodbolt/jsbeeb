@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { AmxButtons } from "../../src/amx-mouse.js";
 import { defaultCmos } from "../../src/cmos.js";
 import { defaultEeprom } from "../../src/pcd8572.js";
 import { JoystickLines } from "../../src/digital-joystick.js";
@@ -203,6 +204,28 @@ describe("the Master Compact's joystick", () => {
         expect(await printed("ADVAL(1)>0 AND ADVAL(2)>0")).toBe("-1");
         await hold(0);
         expect(await printed("ADVAL(0) AND &FF")).toBe("0");
+    });
+});
+
+describe("the Master Compact's mouse", () => {
+    // ADVAL(0)'s FIRE, left and down: the joystick's lines on PB0 to PB2. The mouse's X2 and Y2 are on up and right.
+    const FireLeftDown = 0x31;
+
+    it("is in its joystick's place, its buttons the joystick's lines on the same pins to MOS 5.10", async () => {
+        const machine = await bootedTestMachine("MasterCompact", { hasAmxMouse: true }, 10);
+        const read = async (buttons) => {
+            machine.processor.amxMouse.setButtons(buttons);
+            await machine.type(`PRINT ~ADVAL(0) AND &${FireLeftDown.toString(16)}`);
+            await machine.runUntilInput(10);
+            return screenLines(machine).at(-2).trim();
+        };
+        expect(machine.processor.digitalJoystick).toBeNull();
+        expect([
+            await read(AmxButtons.left),
+            await read(AmxButtons.middle),
+            await read(AmxButtons.right),
+            await read(0),
+        ]).toEqual(["1", "10", "20", "0"]);
     });
 });
 
