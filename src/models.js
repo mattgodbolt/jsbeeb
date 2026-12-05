@@ -2,8 +2,8 @@ import { NoiseAwareWdFdc, WdFdcVariant } from "./wd-fdc.js";
 import { NoiseAwareIntelFdc } from "./intel-fdc.js";
 import * as opcodes from "./6502.opcodes.js";
 import { AtomCpu6502, Cpu6502, NumRomBanks } from "./6502.js";
-import { BBC, BbcGamepadKeys, stringToBBCKeys } from "./keymap.js";
-import { ATOM, AtomGamepadKeys, stringToATOMKeys } from "./keymap-atom.js";
+import { BBC, BbcGamepadKeys, bbcKeyForCharacter, compactKeyForCharacter, stringToBBCKeys } from "./keymap.js";
+import { ATOM, AtomGamepadKeys, atomKeyForCharacter, stringToATOMKeys } from "./keymap-atom.js";
 
 const CpuModel = Object.freeze({
     MOS6502: 0,
@@ -36,6 +36,7 @@ class Model {
         hasEeprom,
         hasAdc = !isAtom,
         hasDigitalJoystick,
+        hasCompactKeyboard,
         takesCoProcessor = !isAtom,
         has1MHzBus = !isAtom,
         cmosOverride,
@@ -60,7 +61,12 @@ class Model {
         this.Cpu = this.isAtom ? AtomCpu6502 : Cpu6502;
         this.keys = this.isAtom ? ATOM : BBC;
         this.gamepadKeys = this.isAtom ? AtomGamepadKeys : BbcGamepadKeys;
-        this.stringToKeys = this.isAtom ? stringToATOMKeys : stringToBBCKeys;
+        this.hasCompactKeyboard = !!hasCompactKeyboard;
+        this.keyForCharacter = this.isAtom
+            ? atomKeyForCharacter
+            : this.hasCompactKeyboard
+              ? compactKeyForCharacter
+              : bbcKeyForCharacter;
         // The OS write-character vector, watched to capture what the machine prints.
         this.wrchvAddress = this.isAtom ? 0x0208 : 0x020e;
         // Where the machine sits waiting for a key: BASIC's read loop, or on the Atom the kernel's
@@ -94,6 +100,11 @@ class Model {
         this.cmosOverride = cmosOverride;
         // MOS 0.10 takes the first ROM in the sockets for its language, whatever its type says.
         this.takesServiceRoms = takesServiceRoms;
+    }
+
+    /** The keys to press, in order, to type `str` on this machine's keyboard. */
+    stringToKeys(str) {
+        return this.isAtom ? stringToATOMKeys(str) : stringToBBCKeys(str, this.keyForCharacter);
     }
 
     /**
@@ -277,6 +288,7 @@ export const allModels = [
         hasEeprom: true,
         hasAdc: false,
         hasDigitalJoystick: true,
+        hasCompactKeyboard: true,
         takesCoProcessor: false,
         // Its cartridge port gives a 2MHz bus, which is not the same.
         has1MHzBus: false,

@@ -146,6 +146,11 @@ The Atom's natural layout works the same way, except that the Atom has a backtic
 so the backtick key gives one rather than a `£`. The Atom has no `£` at all, so typing one does
 nothing, and caps lock is the Atom's `LOCK`.
 
+The Master Compact prints `@` on shift and `0`, so a `@` presses those, in this layout and in a paste. Where the BBC
+has `@` the Compact has a blank key, which types nothing: pressed with `SHIFT` and `CTRL` held, it sets the top bit of
+the next key's character. The natural layout leaves it out; the physical and gaming layouts have it where they put the
+BBC's `@`.
+
 **Gaming** moves the BBC keys that a PC keyboard handles badly. Its main job is the BBC's `CAPS LOCK`
 and `CTRL`, which sit side by side and which many games use for left and right: Zalaga and Hunchback
 both do. On a PC those two are a row apart and diagonal, so this layout puts them on the left `Ctrl`

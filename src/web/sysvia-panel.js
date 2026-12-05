@@ -85,6 +85,9 @@ const KeysByPlace = new Map(
     ]),
 );
 
+/** The Compact's keyboard has a blank key where the BBC's has `@`. */
+const CompactKeysByPlace = new Map([...KeysByPlace, [BBC.AT.join(","), { label: "\u25a1", title: "blank" }]]);
+
 /** A line the B and Master wire differently, in a slot that fits either, so the panel lays out alike on both. */
 function wiredAs(isMaster, [bText, bTitle, onB], [masterText, masterTitle, onMaster]) {
     const width = widest([bText, masterText]);
@@ -194,7 +197,7 @@ const Sections = {
 
 /** The keyboard's matrix of keys, with those held and the column being scanned or read marked. */
 class KeyMatrix {
-    constructor(container, status) {
+    constructor(container, status, keysByPlace) {
         this._status = status;
         status.style.width = `${widest(StatusForms)}ch`;
         const table = document.createElement("table");
@@ -216,7 +219,7 @@ class KeyMatrix {
             tr.append(th);
             for (let column = 0; column < MatrixColumns; ++column) {
                 const cell = tr.insertCell();
-                const key = KeysByPlace.get(`${column},${row}`);
+                const key = keysByPlace.get(`${column},${row}`);
                 cell.textContent = key?.label ?? "";
                 cell.title = `${key ? `${key.title}: ` : ""}column ${column}, row ${row}`;
                 this._cells.push({ cell, column, row });
@@ -281,7 +284,11 @@ export class SysViaPanel {
             new DecodedRegisters(part("sysvia-ports"), [Sections.ports, Sections.control]),
             new DecodedRegisters(part("sysvia-latch"), [Ic32Section, TimersSection]),
         ];
-        this._matrix = new KeyMatrix(part("key-matrix"), part("key-matrix-status"));
+        this._matrix = new KeyMatrix(
+            part("key-matrix"),
+            part("key-matrix-status"),
+            cpu.model.hasCompactKeyboard ? CompactKeysByPlace : KeysByPlace,
+        );
         this.update();
     }
 

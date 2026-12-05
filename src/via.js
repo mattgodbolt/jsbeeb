@@ -835,11 +835,12 @@ class Via {
 }
 
 export class SysVia extends WithKeyMatrix(Via) {
-    constructor(cpu, scheduler, { video, soundChip, cmos, isMaster, hasEeprom, initialLayout } = {}) {
+    constructor(cpu, scheduler, { video, soundChip, cmos, isMaster, hasEeprom, keyForCharacter, initialLayout } = {}) {
         super(cpu, scheduler, IrqSource.sysVia);
 
         this.IC32 = 0;
         this._initKeyMatrix(BBC.SHIFT, KeyboardColumns);
+        this.keyForCharacter = keyForCharacter;
         this.gamepadFire = 0;
         this.mouseFire = 0;
         this.fireHeld = false;
@@ -920,7 +921,7 @@ export class SysVia extends WithKeyMatrix(Via) {
     }
 
     setKeyLayout(map) {
-        this.keycodeToRowCol = getKeyMap(map);
+        this.keycodeToRowCol = getKeyMap(map, this.keyForCharacter);
     }
 
     setVBlankInt(level) {

@@ -4,6 +4,7 @@ import { ATOM, AtomGamepadKeys, atomKeyForCharacter, getKeyMapAtom } from "../..
 import {
     BBC,
     bbcKeyForCharacter,
+    compactKeyForCharacter,
     getKeyMap,
     hostKeyCodes,
     keyCodes,
@@ -11,6 +12,7 @@ import {
     stringToBBCKeys,
     userKeymap,
 } from "../../src/keymap.js";
+import { findModel } from "../../src/models.js";
 import { processInputParams } from "../../src/web/parameters.js";
 
 describe("Keyboard mapping", function () {
@@ -100,6 +102,21 @@ describe.each([
         unprintable: ["`", "\u00e9"],
     },
     {
+        machine: "Master Compact",
+        keyFor: compactKeyForCharacter,
+        shifted: {
+            "@": { key: BBC.K0, shift: true, upperCase: true },
+            "!": { key: BBC.K1, shift: true, upperCase: true },
+            "\u00a3": { key: BBC.UNDERSCORE_POUND, shift: true, upperCase: true },
+        },
+        unshifted: {
+            0: { key: BBC.K0, shift: false, upperCase: true },
+            "^": { key: BBC.HAT_TILDE, shift: false, upperCase: true },
+            ":": { key: BBC.COLON_STAR, shift: false, upperCase: true },
+        },
+        unprintable: ["`", "\u00e9"],
+    },
+    {
         machine: "Atom",
         keyFor: atomKeyForCharacter,
         shifted: {
@@ -135,6 +152,7 @@ describe("Building a key map", function () {
 
     it.each([
         ["BBC", getKeyMap],
+        ["Master Compact", (layout) => getKeyMap(layout, compactKeyForCharacter)],
         ["Atom", getKeyMapAtom],
     ])("binds no host key to two machine keys in any layout of the %s", function (_machine, build) {
         const log = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -170,6 +188,23 @@ describe("The BBC's natural key map", function () {
         expect(keyMap[true]['"']).toEqual(BBC.K2);
         expect(keyMap[false]["6"]).toEqual(BBC.K6);
         expect(keyMap[true][" "]).toEqual(BBC.SPACE);
+    });
+
+    it("types @ on the Compact as shift and 0, and leaves its blank key to the other layouts", function () {
+        const keyMap = getKeyMap("natural", compactKeyForCharacter);
+        expect(keyMap[true]["@"]).toEqual(BBC.K0);
+        expect(keyMap[false]["@"]).toEqual([...BBC.K0, true]);
+        expect(keyMap[true]["0"]).toEqual([...BBC.K0, false]);
+        const isBlankKey = ([column, row]) => column === BBC.AT[0] && row === BBC.AT[1];
+        expect(Object.values(keyMap[false]).filter(isBlankKey)).toEqual([]);
+        expect(Object.values(keyMap[true]).filter(isBlankKey)).toEqual([]);
+    });
+});
+
+describe("What a model types for a string", function () {
+    it("follows the model's keyboard", function () {
+        expect(findModel("Master").stringToKeys("@")).toEqual([BBC.AT]);
+        expect(findModel("MasterCompact").stringToKeys("@")).toEqual([BBC.SHIFT, BBC.K0, BBC.SHIFT]);
     });
 });
 

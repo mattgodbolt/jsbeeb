@@ -891,6 +891,7 @@ export class Cpu6502 extends Base6502 {
             cmos: this.cmos,
             isMaster: this.model.isMaster,
             hasEeprom: this.model.hasEeprom,
+            keyForCharacter: this.model.keyForCharacter,
             initialLayout: this.keyLayout,
         });
         this.amxMouse =

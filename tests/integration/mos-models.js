@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AmxButtons } from "../../src/amx-mouse.js";
 import { defaultCmos } from "../../src/cmos.js";
 import { defaultEeprom } from "../../src/pcd8572.js";
+import { keyCodes } from "../../src/keymap.js";
 import { JoystickLines } from "../../src/digital-joystick.js";
 import { TestMachine } from "../../src/test-machine.js";
 import { Video } from "../../src/video.js";
@@ -204,6 +205,20 @@ describe("the Master Compact's joystick", () => {
         expect(await printed("ADVAL(1)>0 AND ADVAL(2)>0")).toBe("-1");
         await hold(0);
         expect(await printed("ADVAL(0) AND &FF")).toBe("0");
+    });
+});
+
+describe("the Master Compact's keyboard", () => {
+    const KeyHoldSeconds = 0.1;
+
+    it("types @ as shift and 0, and its blank key, where the BBC has @, types nothing", async () => {
+        const machine = await bootedTestMachine("MasterCompact", undefined, 10);
+        const KeyHoldCycles = KeyHoldSeconds * machine.model.cyclesPerSecond;
+        machine.keyDown(keyCodes.BACK_QUOTE);
+        await machine.runFor(KeyHoldCycles);
+        machine.keyUp(keyCodes.BACK_QUOTE);
+        await machine.runFor(KeyHoldCycles);
+        expect((await typeLines(machine, ['PRINT ASC"@"'])).slice(-3)).toEqual(['>PRINT ASC"@"', "64", ">"]);
     });
 });
 
