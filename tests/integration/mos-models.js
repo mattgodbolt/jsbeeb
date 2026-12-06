@@ -265,6 +265,13 @@ describe("the Master Compact's ADFS on its 1772", () => {
     });
 });
 
+it.each(["Master", "MasterCompact"])("starts the %s LOUD", async (model) => {
+    const machine = await bootedTestMachine(model, undefined, 10);
+    await machine.type("*STATUS LOUD");
+    await machine.runUntilInput(10);
+    expect(screenLines(machine).slice(-2)).toEqual(["Loud", ">"]);
+});
+
 describe("the Master's TIME$", () => {
     it.each([
         { set: "Tue,20 Oct 2026.12:34:00", shown: "Tue,20 Oct 2026.12:34" },

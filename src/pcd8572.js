@@ -15,11 +15,14 @@ const TopBit = 0x80;
 const MosDefaults = [
     0x00, 0xfe, 0x00, 0xeb, 0x00, 0xed, 0xff, 0xff, 0x00, 0x00, 0xf7, 0xe3, 0x20, 0x08, 0x0a, 0x2c, 0x80, 0x00, 0x03,
 ];
+// The page starts LOUD, as its Master 128 does, where MOS 5.x's table has QUIET.
+const Defaults3 = 16;
+const LoudBit = 0x02;
 // What MOS 5.10's options reset leaves in the last byte, when it held 0: it writes (byte 127 AND &80) EOR &B0 to
 // address &FF, which the 128-byte part takes as 127.
 const ResetLastByte = 0xb0;
 export const defaultEeprom = Object.freeze([
-    ...MosDefaults,
+    ...MosDefaults.map((byte, address) => (address === Defaults3 ? byte | LoudBit : byte)),
     ...Array(EepromBytes - MosDefaults.length - 1).fill(0),
     ResetLastByte,
 ]);
