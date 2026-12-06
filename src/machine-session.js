@@ -55,7 +55,7 @@ const BackstopSecondsPerFrame = 0.1;
 const BootDrive = 0;
 // The browser's storage, Google Drive and the page's session files, none of which this session's resolver reaches.
 const PageOnlyRoutes = new Set(["browser", "drive", "session"]);
-// Drive 0 starts 2 to 5 frames after a soft autoboot, and 15 (B) to 60 (Master Compact) after a power-on one;
+// Drive 0 starts 1 to 5 frames after a soft autoboot, and 15 (B) to 60 (Master Compact) after a power-on one;
 // two and a half times the slowest leaves room for slower boot ROMs.
 export const AutobootMaxFrames = 150;
 // The MOS offers each sideways ROM its service calls at &8003 with the reason in A; reason 3 is auto-boot,
