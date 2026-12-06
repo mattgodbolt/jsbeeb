@@ -250,8 +250,8 @@ history afresh.
 
 ### Joystick Support
 
-jsbeeb supports both USB/Bluetooth gamepads and, on the models with an analogue port (not the Master Compact),
-mouse-based analogue joystick emulation. Note that BBC Micro joysticks use inverted axes:
+jsbeeb supports both USB/Bluetooth gamepads and, on the BBC models with an analogue port (all but the Master
+Compact), mouse-based analogue joystick emulation. Note that BBC Micro joysticks use inverted axes:
 
 - X-axis: Left = 65535, Right = 0
 - Y-axis: Up = 65535, Down = 0
