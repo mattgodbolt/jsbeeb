@@ -562,8 +562,8 @@ sudo rpm -i out/dist/jsbeeb-<version>.x86_64.rpm
   the default). The slider next to the sound output, on the top bar and in the settings dialog, sets it live
   and remembers it.
 - `audiofilterfreq` / `audiofilterq` - the corner frequency in Hz and the Q of the lowpass modelling the board's output
-  filter, applied to the sound chip before it is resampled. The defaults, 7234 and 0.696, are the Beeb's own; the Master Compact's are 8286 and 0.491.
-  `audiofilterfreq=0` turns the whole output path off.
+  filter, applied to the sound chip before it is resampled. The defaults, 7234 and 0.696, are the Beeb's own; the
+  Master Compact's are 8286 and 0.491. `audiofilterfreq=0` turns the whole output path off.
 - `palPersistenceMs` / `rgbPersistenceMs` - the phosphor afterglow of the PAL TV and RGB monitor displays, the time
   in milliseconds the last picture takes to fade under the next, from 0 (none) to 500; the slider in the settings
   dialog sets the showing display's amount live and remembers it.

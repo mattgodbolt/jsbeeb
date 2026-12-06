@@ -9,6 +9,7 @@ const WriteAddress = 0xa0;
 const ReadAddress = 0xa1;
 const BitsPerByte = 8;
 const AckClock = BitsPerByte + 1;
+const TopBit = 0x80;
 
 // defaultEEPROMContents, &9E54 in MOS 5.10's UTILS.
 const MosDefaults = [
@@ -17,7 +18,7 @@ const MosDefaults = [
 // What MOS 5.10's options reset leaves in the last byte, when it held 0: it writes (byte 127 AND &80) EOR &B0 to
 // address &FF, which the 128-byte part takes as 127.
 const ResetLastByte = 0xb0;
-const defaultEeprom = Object.freeze([
+export const defaultEeprom = Object.freeze([
     ...MosDefaults,
     ...Array(EepromBytes - MosDefaults.length - 1).fill(0),
     ResetLastByte,
@@ -31,8 +32,6 @@ const Phase = Object.freeze({
     writeData: "writeData",
     readData: "readData",
 });
-
-export { defaultEeprom };
 
 export const EepromStorageFormat = Object.freeze({ key: "compactEeprom", parse: eepromStore });
 
@@ -118,7 +117,7 @@ export class Pcd8572 {
             this.sdaOut = true;
             this._afterAck();
         } else if (this.phase === Phase.readData) {
-            this.sdaOut = !!(this.shift & (0x80 >> this.clocks));
+            this.sdaOut = !!(this.shift & (TopBit >> this.clocks));
         }
     }
 
@@ -163,7 +162,7 @@ export class Pcd8572 {
     _send() {
         this.phase = Phase.readData;
         this.shift = this.store[this.address];
-        this.sdaOut = !!(this.shift & 0x80);
+        this.sdaOut = !!(this.shift & TopBit);
     }
 
     _write(address, value) {
