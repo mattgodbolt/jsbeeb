@@ -65,7 +65,6 @@ const ReportingCallbacks = [
  * @param {import("./settings.js").Settings} options.settings the fittings, and the display, sound and key choices
  * @param {object} options.parsedQuery the URL's tuning and debug parameters (cpuMultiplier, glEnabled, mute, ...)
  * @param {() => Storage} options.cmosStorage where the CMOS is kept
- * @param {import("./media-catalogue.js").RecentMedia} options.recent keeps what was loaded recently
  * @param {EventTarget} options.keyboardTarget where the machine's keys and pastes are listened for
  * @param {HTMLElement} [options.imeResetField] see KeyboardSetup
  * @param {HTMLElement} [options.monitor] the element whose mouse events reach the machine; the screen by default
@@ -76,9 +75,6 @@ const ReportingCallbacks = [
  * @param {import("./midi-output.js").MidiOutput} options.midiOutput
  * @param {object | null} [options.vdfsStore] the folder VDFS serves, if any
  * @param {{ key: string, run: (shift: boolean) => void }[]} [options.shortcuts] see KeyboardSetup; none by default
- * @param {(filename: string, buffer: ArrayBuffer) => boolean} options.isSnapshotFile
- * @param {(file: File, buffer: ArrayBuffer) => Promise<boolean>} options.loadSnapshot
- * @param {(message: string, yes: string, no: string) => Promise<boolean>} options.confirm asks the user a question
  * @param {(notice: { message: string, title?: string, quietKey?: string }) => void} options.onNotice
  * @param {(description: string, error: unknown) => void} options.onLoadFailure
  * @param {(state: string, reason?: string) => void} options.onAudioState see AudioHandler
@@ -115,7 +111,6 @@ function assemble({
     settings,
     parsedQuery,
     cmosStorage,
-    recent,
     keyboardTarget,
     imeResetField,
     monitor,
@@ -126,9 +121,6 @@ function assemble({
     midiOutput,
     vdfsStore = null,
     shortcuts = [],
-    isSnapshotFile,
-    loadSnapshot,
-    confirm,
     onNotice,
     onLoadFailure,
     onAudioState,
@@ -258,16 +250,12 @@ function assemble({
         fdc: processor.fdc,
         hasDiscDrives: model.hasDiscDrives,
         driveTracks,
-        confirm,
         onNotice,
     });
     const media = new MediaLoader({
         processor,
         model,
         drives,
-        isSnapshotFile,
-        loadSnapshot,
-        recent,
         onNotice,
         onLoadFailure,
     });
