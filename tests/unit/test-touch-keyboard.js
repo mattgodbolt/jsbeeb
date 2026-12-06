@@ -9,7 +9,6 @@ import {
     keysPerLine,
     KeyPresses,
     Layers,
-    layersFor,
     PadPresets,
     placeGroups,
     PromptGroups,
@@ -58,20 +57,6 @@ describe("touch keyboard", () => {
             undefined,
             "BREAK",
         ]);
-    });
-
-    it.each([
-        ["B-DFS1.2", "@", undefined],
-        ["Master", "@", undefined],
-        ["MasterCompact", "□", "@"],
-    ])("prints the %s's own caps on the key right of P and over the 0", (modelName, besideP, overZero) => {
-        const caps = new Map(
-            layersFor(findModel(modelName))
-                .main.flat()
-                .map((def) => [def.key, def]),
-        );
-        expect(caps.get("AT").label).toBe(besideP);
-        expect(caps.get("K0").sub).toBe(overZero);
     });
 
     it("gives both layers the same number of rows, so the keyboard does not change height", () => {
@@ -279,23 +264,47 @@ describe("touch keyboard", () => {
         });
     });
 
+    function onScreen(modelName, operations = Object.assign(new EventTarget(), { lights: new Set() })) {
+        stubResizeObserver();
+        vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {} }));
+        return new TouchKeyboard({
+            processor: {},
+            model: findModel(modelName),
+            keyboard: {},
+            layout: { reserveForTouchKeyboard() {}, cubMonitor: { offsetWidth: 0 } },
+            loop: new EventTarget(),
+            operations,
+            forced: true,
+            gamepadRemaps: {},
+        });
+    }
+
+    describe("its keycaps", () => {
+        afterEach(teardownDom);
+
+        it.each([
+            ["B-DFS1.2", "@", undefined],
+            ["Master", "@", undefined],
+            ["MasterCompact", "□", "@"],
+        ])(
+            "print the %s's own on the key right of P and over the 0, the pad's 0 too",
+            (modelName, besideP, overZero) => {
+                onScreen(modelName);
+                const keys = (key) => [...document.querySelectorAll(".tk-key")].filter((el) => el.def.key === key);
+                const zeros = keys("K0");
+                expect(keys("AT").map((el) => el.textContent)).toEqual([besideP]);
+                expect(zeros.length).toBeGreaterThan(1);
+                for (const zero of zeros) expect(zero.querySelector(".tk-shifted")?.textContent).toBe(overZero);
+            },
+        );
+    });
+
     describe("its lights", () => {
         afterEach(teardownDom);
 
         it("follow the machine's while shown, and catch up when shown again", () => {
-            stubResizeObserver();
-            vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {} }));
             const operations = Object.assign(new EventTarget(), { lights: new Set() });
-            const keyboard = new TouchKeyboard({
-                processor: {},
-                model: findModel("B-DFS1.2"),
-                keyboard: {},
-                layout: { reserveForTouchKeyboard() {}, cubMonitor: { offsetWidth: 0 } },
-                loop: new EventTarget(),
-                operations,
-                forced: true,
-                gamepadRemaps: {},
-            });
+            const keyboard = onScreen("B-DFS1.2", operations);
             const lit = () =>
                 [...document.querySelectorAll(".tk-leds span")]
                     .filter((light) => light.querySelector("i")?.classList.contains("on"))

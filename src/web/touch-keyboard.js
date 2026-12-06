@@ -114,7 +114,7 @@ const CompactCaps = { K0: { sub: "@" }, AT: { label: "□" } };
 const withCaps = (rows, caps) => rows.map((row) => row.map((def) => ({ ...def, ...caps[def.key] })));
 
 /** `Layers` as the model's keycaps print them. */
-export const layersFor = ({ hasCompactKeyboard }) =>
+const layersFor = ({ hasCompactKeyboard }) =>
     hasCompactKeyboard
         ? Object.fromEntries(Object.entries(Layers).map(([name, rows]) => [name, withCaps(rows, CompactCaps)]))
         : Layers;
