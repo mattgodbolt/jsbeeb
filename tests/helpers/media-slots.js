@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import { MediaSlots } from "../../src/web/media-slots.js";
+import { MediaSlots, SlotInstalledEvent } from "../../src/web/media-slots.js";
 import { Drives } from "../../src/web/drives.js";
 import { RecentMedia } from "../../src/web/media-catalogue.js";
 import { DriveTracks } from "../../src/url-params.js";
@@ -16,7 +16,8 @@ export const SlotMedia = {
 
 /**
  * Real media slots and drives on a fake FDC (`fdc`, if given) and deck, with a loader whose fetches each test decides.
- * `loadFailures` collects what the slots report failing to load, as `[description, error]`.
+ * `loadFailures` collects what the slots report failing to load, as `[description, error]`, and `recent` notes what
+ * they say counts as loaded recently, as the page does.
  */
 export function slotsOnFakes({ fdc = fakeFdc() } = {}) {
     const tapeInterface = { tape: undefined, setTape: vi.fn((tape) => (tapeInterface.tape = tape)) };
@@ -32,8 +33,9 @@ export function slotsOnFakes({ fdc = fakeFdc() } = {}) {
         loader,
         drives,
         processor: { fdc, tapeInterface },
-        recent: new RecentMedia(() => window.localStorage),
         onLoadFailure: (...failure) => loadFailures.push(failure),
     });
-    return { fdc, tapeInterface, loader, drives, slots, loadFailures };
+    const recent = new RecentMedia(() => window.localStorage);
+    slots.addEventListener(SlotInstalledEvent.type, recent.noteInstall);
+    return { fdc, tapeInterface, loader, drives, slots, loadFailures, recent };
 }
