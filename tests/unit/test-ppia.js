@@ -255,13 +255,12 @@ describe("AtomPPIA", () => {
     });
 
     describe("snapshot/restore", () => {
-        it("should round-trip a PPIA with a key down and the speaker up in vertical sync", async () => {
+        it("should round-trip a PPIA with the speaker up in vertical sync", async () => {
             await expectSnapshotRoundTrips(
                 () => makePPIA().ppia,
                 (ppia) => {
                     ppia.write(0xb000, 0x35);
                     ppia.write(0xb003, 0x05);
-                    ppia.keyDownRaw([6, 1]);
                     ppia.setVBlankInt(true);
                 },
             );
@@ -270,17 +269,22 @@ describe("AtomPPIA", () => {
         it("should produce JSON-serializable state", () => {
             const { ppia } = makePPIA();
             ppia.write(0xb000, 0x43);
-            ppia.keyDownRaw([3, 2]);
 
             const { ppia: ppia2 } = makePPIA();
             ppia2.restoreState(JSON.parse(JSON.stringify(ppia.snapshotState())));
             expect(ppia2.read(0xb000)).toBe(0x43);
-            expect(ppia2.read(0xb001) & (1 << 2)).toBe(0);
         });
+
+        function keysWithDown(atomKey) {
+            const { ppia } = makePPIA();
+            ppia.keyDownRaw(atomKey);
+            return ppia.keyboardState().keys;
+        }
 
         it.each([
             ["latchb", { latchb: 0 }],
             ["keyboardEnabled", { keyboardEnabled: false }],
+            ["keys", { keys: keysWithDown(ATOM.RETURN) }],
         ])("should restore a snapshot from before %s was dropped, taking host keys", (_, dropped) => {
             const { ppia } = makePPIA();
             ppia.write(0xb000, 0x42);
@@ -290,6 +294,7 @@ describe("AtomPPIA", () => {
             restored.restoreState({ ...saved, ...dropped });
             expect(restored.snapshotState()).toEqual(saved);
             expect(restored.keyboardEnabled).toBe(true);
+            expect(restored.hasAnyKeyDown()).toBe(false);
         });
     });
 });
@@ -324,23 +329,15 @@ describe("AtomPPIA natural keyboard shift override", () => {
         expect(atomKeyPressed(ATOM.SHIFT)).toBe(false);
     });
 
-    it("does not carry an override across a restore", () => {
+    it("leaves the keys the host holds, and the shift they override, as they are across a restore", () => {
         const saved = ppia.snapshotState();
-        ppia.keyDown("=", false);
-        ppia.restoreState(saved);
-        ppia.keyDown("a", false);
-
-        expect(atomKeyPressed(ATOM.SHIFT)).toBe(false);
-    });
-
-    it("takes a shift held in the restored matrix as the shift key", () => {
-        ppia.keyDown(keyCodes.SHIFT_LEFT, true);
-        const saved = ppia.snapshotState();
-        ppia.clearKeys();
-        ppia.restoreState(saved);
+        ppia.keyDown(keyCodes.SHIFT_LEFT, false);
         ppia.keyDown("@", true);
-        ppia.keyUp("@");
+        const held = ppia.keyboardState();
+        ppia.restoreState(saved);
+        expect(ppia.keyboardState()).toEqual(held);
 
+        ppia.keyUp("@");
         expect(atomKeyPressed(ATOM.SHIFT)).toBe(true);
     });
 });
