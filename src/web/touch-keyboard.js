@@ -109,6 +109,16 @@ export const Layers = {
     ],
 };
 
+// The Master Compact's caps: `@` above the 0, and a blank key where the BBC has `@`.
+const CompactCaps = { K0: { sub: "@" }, AT: { label: "□" } };
+const withCaps = (rows, caps) => rows.map((row) => row.map((def) => ({ ...def, ...caps[def.key] })));
+
+/** `Layers` as the model's keycaps print them. */
+export const layersFor = ({ hasCompactKeyboard }) =>
+    hasCompactKeyboard
+        ? Object.fromEntries(Object.entries(Layers).map(([name, rows]) => [name, withCaps(rows, CompactCaps)]))
+        : Layers;
+
 const DpadRoles = ["left", "right", "up", "down"];
 const DpadArrows = { left: "←", right: "→", up: "↑", down: "↓" };
 const MaxKeysPerLine = 5;
@@ -259,15 +269,16 @@ const LayerNames = [...Object.keys(Layers), "pad"];
 const UprightHint = "Turn the phone upright to type.";
 
 /** What each key's cap says, by the key it presses, for the pad's buttons to say the same. */
-const LegendOf = new Map(
-    [FunctionRow, ...Object.values(Layers).flat()]
-        .flat()
-        .filter((def) => def.key)
-        .map(({ key, label, sub, digit, cls }) => [key, { label, sub, digit, cls }]),
-);
+const legendsOf = (layers) =>
+    new Map(
+        [FunctionRow, ...Object.values(layers).flat()]
+            .flat()
+            .filter((def) => def.key)
+            .map(({ key, label, sub, digit, cls }) => [key, { label, sub, digit, cls }]),
+    );
 
-const padKey = (key, meaning, cls) => {
-    const legend = LegendOf.get(key) ?? { label: key };
+const padKey = (legends, key, meaning, cls) => {
+    const legend = legends.get(key) ?? { label: key };
     return k(legend.label, key, legend, { meaning, cls: `${legend.cls ?? ""} ${cls}` });
 };
 
@@ -412,7 +423,9 @@ export class TouchKeyboard {
             this.buildButton("⌄ hide", "tk-hide", () => this.setOpen(false)),
         );
         root.append(bar, this.buildRow(FunctionRow));
-        this.layers = Object.entries(Layers).map(([name, rows]) => {
+        const layers = layersFor(this.model);
+        this.legends = legendsOf(layers);
+        this.layers = Object.entries(layers).map(([name, rows]) => {
             const layer = document.createElement("div");
             layer.className = "tk-layer";
             layer.dataset.name = name;
@@ -453,7 +466,7 @@ export class TouchKeyboard {
             el.append(...children);
             return el;
         };
-        const keyOf = (one, cls) => this.buildKey(padKey(one.key, one.label, cls), false);
+        const keyOf = (one, cls) => this.buildKey(padKey(this.legends, one.key, one.label, cls), false);
         const onFunctionRow = (one) => (FunctionRowKeys.has(one.key) ? "on-function-row" : "");
         const row = (keys, visibleCount, cls) => {
             const el = div(`tk-pad-group tk-pad-row ${cls}`, ...keys);
@@ -485,7 +498,10 @@ export class TouchKeyboard {
             this.dpad = div(
                 "tk-dpad",
                 ...control.actions.map((one) =>
-                    this.buildKey({ ...padKey(one.key, one.label, one.role), arrow: DpadArrows[one.role] }, false),
+                    this.buildKey(
+                        { ...padKey(this.legends, one.key, one.label, one.role), arrow: DpadArrows[one.role] },
+                        false,
+                    ),
                 ),
                 div("tk-dpad-hub"),
             );

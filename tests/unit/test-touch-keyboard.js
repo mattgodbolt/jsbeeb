@@ -9,6 +9,7 @@ import {
     keysPerLine,
     KeyPresses,
     Layers,
+    layersFor,
     PadPresets,
     placeGroups,
     PromptGroups,
@@ -57,6 +58,20 @@ describe("touch keyboard", () => {
             undefined,
             "BREAK",
         ]);
+    });
+
+    it.each([
+        ["B-DFS1.2", "@", undefined],
+        ["Master", "@", undefined],
+        ["MasterCompact", "□", "@"],
+    ])("prints the %s's own caps on the key right of P and over the 0", (modelName, besideP, overZero) => {
+        const caps = new Map(
+            layersFor(findModel(modelName))
+                .main.flat()
+                .map((def) => [def.key, def]),
+        );
+        expect(caps.get("AT").label).toBe(besideP);
+        expect(caps.get("K0").sub).toBe(overZero);
     });
 
     it("gives both layers the same number of rows, so the keyboard does not change height", () => {
