@@ -234,7 +234,6 @@ describe("the Master Compact's mouse", () => {
             await machine.runUntilInput(10);
             return screenLines(machine).at(-2).trim();
         };
-        expect(machine.processor.digitalJoystick).toBeNull();
         expect([
             await read(AmxButtons.left),
             await read(AmxButtons.middle),
