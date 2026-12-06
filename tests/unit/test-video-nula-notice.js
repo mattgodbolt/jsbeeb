@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { answerMissingVideoNula, answerNulaOverComposite, offerVideoNula } from "../../src/web/video-nula-notice.js";
+import { MissingVideoNulaNotice, NulaOverCompositeNotice } from "../../src/web/display.js";
 import { sentEvents, teardownDom, toasts } from "./helpers.js";
 
 describe("offerVideoNula", () => {
@@ -11,7 +12,7 @@ describe("offerVideoNula", () => {
 
     it("says the VideoNuLA is missing and offers to fit one", () => {
         const fit = vi.fn();
-        offerVideoNula({ inSession: false, fit });
+        offerVideoNula({ notice: MissingVideoNulaNotice, inSession: false, fit });
         expect(toasts()).toEqual([
             expect.stringContaining("This program tried to use a VideoNuLA, which isn't fitted."),
         ]);
@@ -26,13 +27,13 @@ describe("offerVideoNula", () => {
         machine.tabIndex = 0;
         document.body.append(machine);
         machine.focus();
-        offerVideoNula({ inSession: false, fit: vi.fn() });
+        offerVideoNula({ notice: MissingVideoNulaNotice, inSession: false, fit: vi.fn() });
         expect(document.activeElement).toBe(machine);
     });
 
     it("offers nothing in a shared session, which fitting one would end", () => {
         const fit = vi.fn();
-        offerVideoNula({ inSession: true, fit });
+        offerVideoNula({ notice: MissingVideoNulaNotice, inSession: true, fit });
         expect(toasts()[0]).toContain("One can be fitted once the shared session is over.");
         expect(fitButton().hidden).toBe(true);
     });
@@ -42,7 +43,7 @@ describe("offerVideoNula", () => {
             const settings = { set: vi.fn() };
             const restart = vi.fn();
             vi.useFakeTimers();
-            answerMissingVideoNula({ inSession: () => inSession, settings, restart })();
+            answerMissingVideoNula({ inSession: () => inSession, settings, restart })(MissingVideoNulaNotice);
             return { settings, restart };
         };
 
@@ -60,7 +61,7 @@ describe("offerVideoNula", () => {
             const settings = { set: vi.fn() };
             const restart = vi.fn();
             vi.useFakeTimers();
-            answerMissingVideoNula({ inSession: () => inSession, settings, restart })();
+            answerMissingVideoNula({ inSession: () => inSession, settings, restart })(MissingVideoNulaNotice);
             vi.runOnlyPendingTimers();
             inSession = true;
             fitButton().click();
@@ -80,7 +81,7 @@ describe("offerVideoNula", () => {
     it("notes the VideoNuLA as missing, even for a user who asked not to be told", () => {
         const sent = sentEvents();
         window.localStorage.setItem("quietVideoNulaMissing", "yes");
-        offerVideoNula({ inSession: false, fit: vi.fn() });
+        offerVideoNula({ notice: MissingVideoNulaNotice, inSession: false, fit: vi.fn() });
         expect(toasts()).toEqual([]);
         expect(sent("feature_used")).toEqual([{ feature: "videonula", action: "missing" }]);
     });
@@ -93,10 +94,10 @@ describe("answerNulaOverComposite", () => {
         const switchToRgb = vi.fn();
         vi.useFakeTimers();
         const answer = answerNulaOverComposite({ switchToRgb });
-        answer();
+        answer(NulaOverCompositeNotice);
         expect(toasts()).toEqual([]);
         vi.runOnlyPendingTimers();
-        answer();
+        answer(NulaOverCompositeNotice);
         vi.runOnlyPendingTimers();
         expect(toasts()).toEqual([expect.stringContaining("best guess")]);
         document.querySelector(".toast .toast-action").click();
