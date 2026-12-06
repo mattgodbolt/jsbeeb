@@ -1,8 +1,8 @@
 import { machineSpec } from "../machine-spec.js";
-import { Cmos, localStoragePersistence } from "../cmos.js";
+import { Cmos } from "../cmos.js";
 import { Econet } from "../econet.js";
 import { tubeModelFor } from "../models.js";
-import { errorText, NoticeEvent } from "../notice.js";
+import { NoticeEvent } from "../notice.js";
 
 /**
  * The machine's fittings as the CPU wants them handed over. Pure, so the bank
@@ -10,33 +10,31 @@ import { errorText, NoticeEvent } from "../notice.js";
  */
 export function buildEmulationConfig({
     model,
-    settings,
-    parsedQuery,
+    fittings,
     keyLayout,
     cpuMultiplier,
-    extraRoms,
-    bankRoms,
+    tubeCpuMultiplier,
+    videoCyclesBatch,
     userPort,
     printer,
-    vdfsStore,
-    midiOutput,
 }) {
+    const { midi } = fittings;
     return machineSpec({
         keyLayout,
         cpuMultiplier,
-        tubeCpuMultiplier: settings.tubeCpuMultiplier,
-        videoCyclesBatch: parsedQuery.videoCyclesBatch,
-        tube: settings.coProcessor ? tubeModelFor(model) : null,
-        hasMusic5000: settings.hasMusic5000,
-        hasTeletextAdaptor: settings.hasTeletextAdaptor,
-        hasAmxMouse: settings.hasAmxMouse,
-        vdfsStore,
-        hasMidiInterface: settings.hasMidiInterface && !model.isAtom,
-        midiAddress: settings.midiAddress,
-        midiInterrupt: settings.midiInterrupt,
-        midiOutput,
-        bankRoms,
-        extraRoms,
+        tubeCpuMultiplier,
+        videoCyclesBatch,
+        tube: fittings.tube ? tubeModelFor(model) : null,
+        hasMusic5000: fittings.music5000,
+        hasTeletextAdaptor: fittings.teletextAdaptor,
+        hasAmxMouse: fittings.amxMouse,
+        vdfsStore: fittings.vdfs,
+        hasMidiInterface: !!midi && !model.isAtom,
+        midiAddress: midi?.address,
+        midiInterrupt: midi?.interrupt,
+        midiOutput: midi?.output,
+        bankRoms: fittings.bankRoms,
+        extraRoms: fittings.extraRoms,
         userPort,
         printerPort: printer,
         getGamepads: function () {
@@ -47,58 +45,40 @@ export function buildEmulationConfig({
 }
 
 /**
- * The emulated machine itself: the processor with everything bolted to it. The CMOS is kept in the storage
- * `cmosStorage()` gives, and what it has to say goes to `onNotice`.
+ * The emulated machine itself: the processor with everything bolted to it. The CMOS is kept by `cmos`, or in memory
+ * when it is null, and what the machine has to say goes to `onNotice`.
  */
 export class Machine {
     constructor({
         model,
-        settings,
-        parsedQuery,
+        fittings,
         keyLayout,
         cpuMultiplier,
-        extraRoms,
-        bankRoms,
-        stationId,
+        tubeCpuMultiplier,
+        videoCyclesBatch,
         userPort,
         printer,
-        vdfsStore = null,
         speechOutput,
-        midiOutput,
         video,
         audioHandler,
         gamepad,
-        cmosStorage,
+        cmos,
         onNotice,
         build = (cpuModel, options) => new cpuModel.Cpu(cpuModel, options),
     }) {
         this.speechOutput = speechOutput;
-        this.econet = settings.hasEconet ? new Econet(stationId, model.cyclesPerSecond) : null;
-
-        this.cmos = new Cmos(
-            localStoragePersistence(cmosStorage, (error) =>
-                onNotice({
-                    message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
-                    title: "Settings",
-                    quietKey: "quietCmosSave",
-                }),
-            ),
-            model.cmosOverride,
-            this.econet,
-        );
-
+        const { econet } = fittings;
+        this.econet = econet ? new Econet(econet.stationId, model.cyclesPerSecond) : null;
+        this.cmos = new Cmos(cmos, model.cmosOverride, this.econet);
         this.spec = buildEmulationConfig({
             model,
-            settings,
-            parsedQuery,
+            fittings,
             keyLayout,
             cpuMultiplier,
-            extraRoms,
-            bankRoms,
+            tubeCpuMultiplier,
+            videoCyclesBatch,
             userPort,
             printer,
-            vdfsStore,
-            midiOutput,
         });
 
         this.processor = build(model, {
@@ -106,7 +86,7 @@ export class Machine {
             soundChip: audioHandler.soundChip,
             ddNoise: audioHandler.ddNoise,
             relayNoise: audioHandler.relayNoise,
-            music5000: settings.hasMusic5000 ? audioHandler.music5000 : null,
+            music5000: fittings.music5000 ? audioHandler.music5000 : null,
             cmos: this.cmos,
             econet: this.econet,
             config: this.spec,

@@ -11,26 +11,13 @@ import { previewFrame } from "../../src/web/rewind-thumbnail.js";
 import { IntCa1, PcrCa2High, PcrCa2Low, ViaRegister, loadBytes, teardownDom } from "./helpers.js";
 import { singleStep } from "../helpers/single-step.js";
 
-const settings = (overrides = {}) => ({
-    tubeCpuMultiplier: 1,
-    coProcessor: false,
-    hasMusic5000: false,
-    hasTeletextAdaptor: false,
-    hasMidiInterface: false,
-    hasEconet: false,
-    ...overrides,
-});
-
 describe("buildEmulationConfig", () => {
     const build = (overrides = {}) =>
         buildEmulationConfig({
             model: findModel("B-DFS1.2"),
-            settings: settings(),
-            parsedQuery: {},
+            fittings: {},
             keyLayout: "physical",
             cpuMultiplier: 1,
-            extraRoms: [],
-            bankRoms: [],
             userPort: { read: () => 0xff, write: () => {} },
             printer: {},
             ...overrides,
@@ -38,12 +25,15 @@ describe("buildEmulationConfig", () => {
 
     it("hands over the URL's ROMs, those for a named bank among them", () => {
         const bankRoms = [{ bank: 7, rom: "banked.rom" }];
-        expect(build({ extraRoms: ["user.rom"], bankRoms })).toMatchObject({ bankRoms, extraRoms: ["user.rom"] });
+        expect(build({ fittings: { extraRoms: ["user.rom"], bankRoms } })).toMatchObject({
+            bankRoms,
+            extraRoms: ["user.rom"],
+        });
     });
 
     it("hands over the VDFS store only when there is one", () => {
-        const vdfsStore = {};
-        expect(build({ vdfsStore }).vdfsStore).toBe(vdfsStore);
+        const vdfs = {};
+        expect(build({ fittings: { vdfs } }).vdfsStore).toBe(vdfs);
         expect(build().vdfsStore).toBeNull();
     });
 
@@ -55,7 +45,7 @@ describe("buildEmulationConfig", () => {
         ["B-DFS1.2", TubeModel],
         ["Master", findModel("Tube65C102")],
     ])("fits a %s with the co-processor its model takes", (name, tube) => {
-        expect(build({ model: findModel(name), settings: settings({ coProcessor: true }) }).tube).toBe(tube);
+        expect(build({ model: findModel(name), fittings: { tube: true } }).tube).toBe(tube);
     });
 
     it.each([
@@ -63,17 +53,17 @@ describe("buildEmulationConfig", () => {
         ["Master", true],
         ["Atom-Tape", false],
     ])("fits a %s with the BBC MIDI interface only if its model takes one", (name, fitted) => {
-        const built = build({ model: findModel(name), settings: settings({ hasMidiInterface: true }) });
+        const built = build({ model: findModel(name), fittings: { midi: {} } });
         expect(built.hasMidiInterface).toBe(fitted);
     });
 
     it("hands the selected MIDI address to the processor", () => {
-        const built = build({ settings: settings({ hasMidiInterface: true, midiAddress: 0xfc80 }) });
+        const built = build({ fittings: { midi: { address: 0xfc80 } } });
         expect(built).toMatchObject({ hasMidiInterface: true, midiAddress: 0xfc80 });
     });
 
     it("hands the selected MIDI interrupt pin to the processor", () => {
-        const built = build({ settings: settings({ hasMidiInterface: true, midiInterrupt: "nmi" }) });
+        const built = build({ fittings: { midi: { interrupt: "nmi" } } });
         expect(built).toMatchObject({ hasMidiInterface: true, midiInterrupt: "nmi" });
     });
 });
@@ -90,18 +80,15 @@ describe("Machine", () => {
         };
         deps = {
             model: { isAtom: false, hasDiscDrives: true, cyclesPerSecond: 2000000, cmosOverride: undefined },
-            settings: settings(),
-            parsedQuery: {},
+            fittings: {},
             keyLayout: "physical",
             cpuMultiplier: 1,
-            extraRoms: [],
-            stationId: 101,
+            cmos: null,
             userPort: {},
             printer: { attach: vi.fn() },
             speechOutput: { onTransmit: vi.fn() },
             video: {},
             audioHandler: { soundChip: {}, ddNoise: {}, relayNoise: {} },
-            cmosStorage: () => ({}),
             onNotice: vi.fn(),
             build: vi.fn(() => fakeProcessor),
         };
@@ -133,12 +120,11 @@ describe("Machine", () => {
 
     it("fits an Econet only when asked", () => {
         expect(make().econet).toBeNull();
-        deps.settings = settings({ hasEconet: true });
+        deps.fittings = { econet: { stationId: 101 } };
         expect(make().econet).toBeTruthy();
     });
 
-    it("passes on the ACIA's and teletext adaptor's notices, after its own when *CONFIGURE settings cannot be kept", () => {
-        deps.cmosStorage = () => Object.freeze({});
+    it("passes on the ACIA's and teletext adaptor's notices", () => {
         fakeProcessor.acia = new EventTarget();
         fakeProcessor.teletextAdaptor = new EventTarget();
         make();
@@ -146,7 +132,6 @@ describe("Machine", () => {
         fakeProcessor.acia.dispatchEvent(notice("From the ACIA"));
         fakeProcessor.teletextAdaptor.dispatchEvent(notice("From the teletext adaptor"));
         expect(deps.onNotice.mock.calls.map(([{ message }]) => message)).toEqual([
-            expect.stringContaining("*CONFIGURE will not be kept"),
             "From the ACIA",
             "From the teletext adaptor",
         ]);

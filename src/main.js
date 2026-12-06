@@ -28,6 +28,7 @@ import { DisplayMode, persistenceSettings } from "./web/canvas.js";
 import { Layout } from "./web/layout.js";
 import { LoopErrorEvent, PauseEvent, RunMode, TickEvent, TurboEvent } from "./web/emulation-loop.js";
 import { buildMachine } from "./web/build-machine.js";
+import { machineOptions } from "./web/machine-options.js";
 import { InitialisedEvent, LoadFailureEvent } from "./web/machine-operations.js";
 import { MicrophoneEvent, ScreenClickEvent } from "./web/analogue-inputs.js";
 import { AudioStateEvent } from "./web/audio-handler.js";
@@ -191,19 +192,23 @@ const {
 } = buildMachine({
     canvas: document.getElementById("screen"),
     model,
-    settings,
-    parsedQuery,
-    cmosStorage: () => window.localStorage,
-    keyboardTarget: document,
-    imeResetField: document.getElementById("ime-reset"),
-    monitor: document.getElementById("cub-monitor"),
-    audioStatsNode: parsedQuery.audioDebug ? audioStatsEl : null,
-    bankRoms,
-    driveTracks,
-    gamepad,
-    midiOutput,
-    vdfsStore: model.takesServiceRoms ? (desktopVdfsStore(parsedQuery) ?? browserVdfsStore(parsedQuery)) : null,
-    shortcuts: pageShortcuts(() => ({ dbgr, loop, frontPanel, rewindUI, mediaWindow })),
+    ...machineOptions({
+        settings,
+        parsedQuery,
+        bankRoms,
+        driveTracks,
+        midiOutput,
+        vdfs: model.takesServiceRoms ? (desktopVdfsStore(parsedQuery) ?? browserVdfsStore(parsedQuery)) : null,
+        statsNode: parsedQuery.audioDebug ? audioStatsEl : null,
+        storage: () => window.localStorage,
+        page: {
+            target: document,
+            monitor: document.getElementById("cub-monitor"),
+            imeResetField: document.getElementById("ime-reset"),
+            gamepad,
+            shortcuts: pageShortcuts(() => ({ dbgr, loop, frontPanel, rewindUI, mediaWindow })),
+        },
+    }),
 });
 operations.addEventListener(
     NoticeEvent.type,
