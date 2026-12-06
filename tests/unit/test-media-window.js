@@ -274,6 +274,18 @@ describe("MediaWindow", () => {
             expect(document.activeElement).toBe(byId("media-search"));
         });
 
+        it("answers none of those once disposed, leaving no nudge to settle", () => {
+            make().dispose();
+            readoutLine("1").click();
+            readoutLine("tape").click();
+            bay(1).querySelector(".bay-slot").click();
+            byId("deck-window").click();
+            aim("1");
+            aim("tape");
+            expect([...document.querySelectorAll("#media-panel .target")]).toEqual([bay(0)]);
+            expect(byId("media-search").classList.contains("attention")).toBe(false);
+        });
+
         it("aims at drive 0 again whenever the Media button opens it", () => {
             make();
             readoutLine("1").click();

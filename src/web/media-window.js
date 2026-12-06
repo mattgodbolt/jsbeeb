@@ -152,6 +152,7 @@ export class MediaWindow {
             arrangement,
         });
         this.summary = document.getElementById("media-summary");
+        this.listeners = new AbortController();
         this.bays = [0, 1].map((driveIndex) => this.buildBay(driveIndex));
         this.deck = this.buildDeck();
         this.list = this.buildList();
@@ -164,19 +165,19 @@ export class MediaWindow {
         this.asked = [null, null];
 
         for (const opener of document.querySelectorAll(".media-window-open"))
-            opener.addEventListener("click", (e) => {
+            this.listen(opener, "click", (e) => {
                 e.preventDefault();
                 const { slot } = opener.dataset;
                 if (slot === undefined) this.open();
                 else this.openFor(targetFrom(slot));
             });
-        this.floating.addEventListener(PanelOpenEvent.type, () => {
+        this.listen(this.floating, PanelOpenEvent.type, () => {
             this.list.searchNoted = false;
             this.refreshList();
         });
-        this.floating.addEventListener(PanelCloseEvent.type, () => (this.list.newDiscForm.hidden = true));
+        this.listen(this.floating, PanelCloseEvent.type, () => (this.list.newDiscForm.hidden = true));
         // A slot that gains something unfolds; the rows say which slot holds them.
-        this.slots.addEventListener(SlotChangedEvent.type, ({ slot }) => {
+        this.listen(this.slots, SlotChangedEvent.type, ({ slot }) => {
             if (slot.isDeck) {
                 if (slot.media !== this.deck.shown) this.counterBase = 0;
                 this.deck.shown = slot.media;
@@ -189,13 +190,12 @@ export class MediaWindow {
             }
             this.renderList();
         });
-        drives.addEventListener(TracksChangedEvent.type, ({ driveIndex }) => this.renderDrive(driveIndex));
+        this.listen(drives, TracksChangedEvent.type, ({ driveIndex }) => this.renderDrive(driveIndex));
         // A file opened while the window is up joins the list; closed, the next open lists it anyway.
-        media.addEventListener(FilesChangedEvent.type, () => {
+        this.listen(media, FilesChangedEvent.type, () => {
             if (this.isOpen) this.refreshList();
         });
-        loop.addEventListener(TickEvent.type, () => this.tick());
-        this.pageListeners = new AbortController();
+        this.listen(loop, TickEvent.type, () => this.tick());
         this.bindDropZone();
         if (!this.model.hasDiscDrives) {
             this.panel.querySelector(".media-case").hidden = true;
@@ -261,51 +261,34 @@ export class MediaWindow {
         // dragenter and dragleave fire for every element crossed, so the depth says when the page is left.
         let depth = 0;
         const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes("Files");
-        const { signal } = this.pageListeners;
-        document.addEventListener(
-            "dragenter",
-            (e) => {
-                if (!hasFiles(e)) return;
-                e.preventDefault();
-                if (depth++ === 0) zone.hidden = false;
-                describe(e);
-            },
-            { signal },
-        );
-        document.addEventListener(
-            "dragover",
-            (e) => {
-                e.preventDefault();
-                // Anything but a file, a link say, would replace the page if it were let drop.
-                if (!hasFiles(e)) {
-                    e.dataTransfer.dropEffect = "none";
-                    return;
-                }
-                e.dataTransfer.dropEffect = "copy";
-                describe(e);
-            },
-            { signal },
-        );
-        document.addEventListener(
-            "dragleave",
-            (e) => {
-                if (!hasFiles(e)) return;
-                if (--depth === 0) zone.hidden = true;
-            },
-            { signal },
-        );
-        document.addEventListener(
-            "drop",
-            async (e) => {
-                e.preventDefault();
-                if (!hasFiles(e)) return;
-                depth = 0;
-                zone.hidden = true;
-                if (claimant(e)) return;
-                await this.openFiles(readDrop(e.dataTransfer), "Dropped", "drop");
-            },
-            { signal },
-        );
+        this.listen(document, "dragenter", (e) => {
+            if (!hasFiles(e)) return;
+            e.preventDefault();
+            if (depth++ === 0) zone.hidden = false;
+            describe(e);
+        });
+        this.listen(document, "dragover", (e) => {
+            e.preventDefault();
+            // Anything but a file, a link say, would replace the page if it were let drop.
+            if (!hasFiles(e)) {
+                e.dataTransfer.dropEffect = "none";
+                return;
+            }
+            e.dataTransfer.dropEffect = "copy";
+            describe(e);
+        });
+        this.listen(document, "dragleave", (e) => {
+            if (!hasFiles(e)) return;
+            if (--depth === 0) zone.hidden = true;
+        });
+        this.listen(document, "drop", async (e) => {
+            e.preventDefault();
+            if (!hasFiles(e)) return;
+            depth = 0;
+            zone.hidden = true;
+            if (claimant(e)) return;
+            await this.openFiles(readDrop(e.dataTransfer), "Dropped", "drop");
+        });
     }
 
     /**
@@ -340,10 +323,14 @@ export class MediaWindow {
         }
     }
 
-    /** Takes the window's drop-zone listeners off the page, for a page that builds another window. */
+    /** Stops the window answering the page and the machine, for a page that builds another window. */
     dispose() {
-        this.pageListeners.abort();
+        this.listeners.abort();
         this.settleNudge?.();
+    }
+
+    listen(target, type, listener) {
+        target.addEventListener(type, listener, { signal: this.listeners.signal });
     }
 
     /** Where a disc from this computer goes, in words. */
@@ -410,12 +397,10 @@ export class MediaWindow {
             radio.name = `pitch-${driveIndex}`;
             radio.setAttribute("aria-label", `${radio.value} track`);
             radio.closest("label").title = `Drive ${driveIndex} reads ${radio.value} track discs`;
-            radio.addEventListener("change", () =>
-                this.drives.setTracksPerStep(driveIndex, tracksPerStepOf(radio.value)),
-            );
+            this.listen(radio, "change", () => this.drives.setTracksPerStep(driveIndex, tracksPerStepOf(radio.value)));
         }
         // The knob's track is a switch too: a click throws it the other way.
-        pitch.querySelector(".track").addEventListener("click", () => {
+        this.listen(pitch.querySelector(".track"), "click", () => {
             const other = [...pitch.querySelectorAll("input")].find((radio) => !radio.checked);
             if (!other || other.disabled) return;
             other.checked = true;
@@ -446,36 +431,36 @@ export class MediaWindow {
             },
         };
         // The latch ejects a disc, and on an empty drive it is where you would put one in.
-        bay.eject.addEventListener("click", () => {
+        this.listen(bay.eject, "click", () => {
             const slot = this.slots.drive(driveIndex);
             if (slot.media) this.slots.eject(slot);
             else this.aimAt(driveIndex);
         });
-        bay.slot.addEventListener("click", () => this.aimAt(driveIndex));
+        this.listen(bay.slot, "click", () => this.aimAt(driveIndex));
         const bar = section.querySelector(".bay-bar");
         bar.querySelector(".bay-bar-label").textContent = `drive ${driveIndex}/${upperSide}`;
         bar.title = `Show drive ${driveIndex}`;
-        bar.addEventListener("click", () => this.showDrive(true));
+        this.listen(bar, "click", () => this.showDrive(true));
         bay.bar = bar;
         bay.barName = bar.querySelector(".bay-bar-name");
         bay.hide.title = `Fold drive ${driveIndex} away`;
-        bay.hide.addEventListener("click", () => this.showDrive(false));
-        bay.retry.addEventListener("click", () =>
+        this.listen(bay.hide, "click", () => this.showDrive(false));
+        this.listen(bay.retry, "click", () =>
             this.loadDisc(driveIndex, this.slots.drive(driveIndex).failed.descriptor, {
                 ...this.askedOf(driveIndex),
                 entry: "retry",
             }),
         );
-        section
-            .querySelector(".bay-save-ssd")
-            .addEventListener("click", () => this.drives.downloadSsdOrDsd(driveIndex, { confirm: this.confirm }));
-        section.querySelector(".bay-save-hfe").addEventListener("click", () => this.drives.downloadHfe(driveIndex));
-        section.querySelector(".bay-save-drive").addEventListener("click", () => this.offerCopyToDrive(driveIndex));
+        this.listen(section.querySelector(".bay-save-ssd"), "click", () =>
+            this.drives.downloadSsdOrDsd(driveIndex, { confirm: this.confirm }),
+        );
+        this.listen(section.querySelector(".bay-save-hfe"), "click", () => this.drives.downloadHfe(driveIndex));
+        this.listen(section.querySelector(".bay-save-drive"), "click", () => this.offerCopyToDrive(driveIndex));
         bay.save.title = `Download drive ${driveIndex}'s disc as an image`;
         bay.surface.title = `Open the disc surface window on drive ${driveIndex}`;
-        bay.surface.addEventListener("click", () => this.visualiser.openOn(driveIndex));
+        this.listen(bay.surface, "click", () => this.visualiser.openOn(driveIndex));
         bay.report.title = `Open the disc surface window on drive ${driveIndex}, listing what is odd about the disc`;
-        bay.report.addEventListener("click", () => this.visualiser.openReport(driveIndex));
+        this.listen(bay.report, "click", () => this.visualiser.openReport(driveIndex));
         return bay;
     }
 
@@ -501,24 +486,22 @@ export class MediaWindow {
             hide: document.getElementById("deck-hide"),
             shown: undefined,
         };
-        deck.window.addEventListener("click", () => this.aimAt("tape"));
-        deck.eject.addEventListener("click", () => this.slots.eject(this.slots.deck));
-        deck.retry.addEventListener("click", () =>
-            this.loadTape(this.slots.deck.failed.descriptor, { entry: "retry" }),
-        );
+        this.listen(deck.window, "click", () => this.aimAt("tape"));
+        this.listen(deck.eject, "click", () => this.slots.eject(this.slots.deck));
+        this.listen(deck.retry, "click", () => this.loadTape(this.slots.deck.failed.descriptor, { entry: "retry" }));
         for (const [button, press] of [
             [deck.rewind, "rewindTape"],
             [deck.play, "pressPlay"],
             [deck.stop, "pressStop"],
         ]) {
-            button.addEventListener("click", () => {
+            this.listen(button, "click", () => {
                 this.processor.tapeInterface[press]();
                 this.renderDeck();
             });
         }
-        deck.bar.addEventListener("click", () => this.showDeck(true));
-        deck.hide.addEventListener("click", () => this.showDeck(false));
-        document.getElementById("tape-counter-reset").addEventListener("click", () => {
+        this.listen(deck.bar, "click", () => this.showDeck(true));
+        this.listen(deck.hide, "click", () => this.showDeck(false));
+        this.listen(document.getElementById("tape-counter-reset"), "click", () => {
             this.counterBase = this.tapeCount();
             this.showCounter();
         });
@@ -556,7 +539,7 @@ export class MediaWindow {
             kinds: { disc: true, tape: true },
             loaded: false,
         };
-        list.search.addEventListener("input", () => {
+        this.listen(list.search, "input", () => {
             list.query = list.search.value.trim();
             if (list.query && !list.searchNoted) {
                 list.searchNoted = true;
@@ -565,7 +548,7 @@ export class MediaWindow {
             this.renderList();
         });
         // Enter takes the first match; the arrows walk the rows and come back to the box.
-        list.search.addEventListener("keydown", (e) => {
+        this.listen(list.search, "keydown", (e) => {
             const first = list.rows.querySelector(".media-row-main");
             if (e.key === "Enter" && first) {
                 e.preventDefault();
@@ -578,7 +561,7 @@ export class MediaWindow {
                 first.focus();
             }
         });
-        list.rows.addEventListener("keydown", (e) => {
+        this.listen(list.rows, "keydown", (e) => {
             const row = e.target.closest(".media-row");
             if (!row) return;
             const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
@@ -589,33 +572,33 @@ export class MediaWindow {
             if (next) next.querySelector(".media-row-main").focus();
             else if (step < 0) list.search.focus();
         });
-        list.open.addEventListener("change", async (evt) => {
+        this.listen(list.open, "change", async (evt) => {
             const picked = [...evt.target.files].map((file) => ({ path: file.name, file }));
             await this.openFiles(Promise.resolve(picked), "Opened", "file");
             evt.target.value = "";
         });
-        list.connect.addEventListener("click", async () => {
+        this.listen(list.connect, "click", async () => {
             if (await this.driveSource.connect()) this.loadDriveDiscs();
         });
         list.autoboot.checked = true;
-        list.autoboot.addEventListener("change", () => this.renderList());
-        list.newDisc.addEventListener("click", () => this.showDiscForm({ copyFrom: null }));
-        document.getElementById("media-new-disc-cancel").addEventListener("click", () => {
+        this.listen(list.autoboot, "change", () => this.renderList());
+        this.listen(list.newDisc, "click", () => this.showDiscForm({ copyFrom: null }));
+        this.listen(document.getElementById("media-new-disc-cancel"), "click", () => {
             list.newDiscForm.hidden = true;
             list.search.focus();
         });
-        list.newDiscForm.addEventListener("submit", (e) => {
+        this.listen(list.newDiscForm, "submit", (e) => {
             e.preventDefault();
             const where = list.newDiscForm.querySelector('input[name="media-new-disc-where"]:checked').value;
             this.createDisc(list.newDiscName.value.trim(), where);
         });
-        list.bar.addEventListener("click", () => {
+        this.listen(list.bar, "click", () => {
             this.showList(true);
             this.list.search.focus();
         });
-        list.hide.addEventListener("click", () => this.showList(false));
+        this.listen(list.hide, "click", () => this.showList(false));
         for (const button of list.into.querySelectorAll("[data-target]"))
-            button.addEventListener("click", () => this.aimAt(targetFrom(button.dataset.target)));
+            this.listen(button, "click", () => this.aimAt(targetFrom(button.dataset.target)));
         return list;
     }
 
