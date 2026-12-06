@@ -13,7 +13,7 @@ export class NoticeEvent extends Event {
      * @param {object} notice
      * @param {string} notice.message
      * @param {string} [notice.title]
-     * @param {string} [notice.quietKey] the site's: where the user's answer to "stop showing this" is remembered
+     * @param {string} [notice.quietKey] the site's storage key for the user's answer to "stop showing this"
      * @param {string} [notice.kind] a NoticeKind
      */
     constructor({ message, title, quietKey, kind = NoticeKind.general }) {

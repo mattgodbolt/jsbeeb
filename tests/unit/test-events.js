@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { NoticeEvent } from "../../src/notice.js";
+import { AudioStateEvent } from "../../src/web/audio-handler.js";
+import { LightsEvent } from "../../src/web/lights.js";
+import { LoadFailureEvent } from "../../src/web/machine-operations.js";
 import { filesUnder, RepoRoot } from "../helpers/repo-files.js";
 
 const AlsoTheDomsTypes = ["error"];
@@ -31,5 +35,11 @@ describe("our own events", () => {
             String.raw`(?:addEventListener|removeEventListener|new (?:Custom)?Event)\(\s*"(${ownNames.join("|")})"`,
         );
         expect(code.filter(({ text }) => bare.test(text)).map(({ file }) => file)).toEqual([]);
+    });
+
+    it("include the events docs/embedding.md promises a page, by the names it gives", () => {
+        const library = readFileSync(path.join(RepoRoot, "docs/embedding.md"), "utf8").split("### Library")[1];
+        const promised = [...library.match(/Events:([^.]*)\./)[1].matchAll(/`(\w+)`/g)].map(([, name]) => name);
+        expect([NoticeEvent, LoadFailureEvent, AudioStateEvent, LightsEvent].map(({ type }) => type)).toEqual(promised);
     });
 });

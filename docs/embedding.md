@@ -98,8 +98,8 @@ await beeb.keyboard.type("RUN\r");
       gamepads; archive sources by default; `screenshot`; a promise from `keyboard.type()`; which focused elements
       keep their keys from the machine, now the site's selectors in `KeyboardSetup`; fittings chosen more finely than
       the model implies, such as which co-processor; and each machine's initial CMOS and EEPROM contents apart from
-      the store that keeps them, the model's defaults today), and the design of Owlet's facets, frame hook and host
-      clock (#1958)
+      the store that keeps them, the model's defaults today; whether a machine that throws while running says so as
+      `error`), and the design of Owlet's facets, frame hook and host clock (#1958)
 - [ ] Owlet's facets, frame hook and host clock built, on a `MachineSession` split into a shared part and a Node shell
 - [ ] Public exports for the helpers Owlet imports from `jsbeeb/src` (BASIC, disc, models, keymap, test machine;
       #1958), added to the kept exports
