@@ -219,7 +219,8 @@ same for that row.
 | `Alt-1 to Alt-8` | Hold accessibility switch 1 to 8 down (user port PB0 to PB7)           |
 
 Every shortcut is on `Alt`, so that `Ctrl` belongs to the emulated machine: `Ctrl-B` is `VDU 2` on a BBC, `Ctrl-L`
-clears the screen, and jsbeeb should not be taking any of them.
+clears the screen, and jsbeeb should not be taking any of them. The Master Compact has no user port, so `Alt-1` to
+`Alt-8` do nothing on it.
 
 ### Printer Output
 
@@ -249,7 +250,8 @@ history afresh.
 
 ### Joystick Support
 
-jsbeeb supports both USB/Bluetooth gamepads and mouse-based analogue joystick emulation. Note that BBC Micro joysticks use inverted axes:
+jsbeeb supports both USB/Bluetooth gamepads and, on the models with an analogue port (not the Master Compact),
+mouse-based analogue joystick emulation. Note that BBC Micro joysticks use inverted axes:
 
 - X-axis: Left = 65535, Right = 0
 - Y-axis: Up = 65535, Down = 0
