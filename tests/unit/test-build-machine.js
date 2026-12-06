@@ -231,6 +231,20 @@ describe("buildMachine", () => {
             parts.dispose();
         });
 
+        it("times a fitted MIDI interface's output from the start of each tick", async () => {
+            stubWebAudio();
+            const output = { beginBatch: vi.fn(), sendByte: vi.fn() };
+            const parts = await runningMachine({ fittings: { midi: { output } } });
+            const before = performance.now();
+            await vi.waitFor(() => expect(output.beginBatch).toHaveBeenCalled());
+            const [epoch, startMs, cyclesPerSecond, speedy] = output.beginBatch.mock.lastCall;
+            expect(epoch).toBeLessThanOrEqual(parts.processor.scheduler.epoch);
+            expect(startMs).toBeGreaterThanOrEqual(before);
+            expect(startMs).toBeLessThanOrEqual(performance.now());
+            expect([cyclesPerSecond, speedy]).toEqual([parts.processor.model.cyclesPerSecond, false]);
+            parts.dispose();
+        });
+
         it("lets go of the keys and takes the unfocused audio lead when the window blurs, and back on focus", async () => {
             stubWebAudio();
             const parts = await runningMachine();

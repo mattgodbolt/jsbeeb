@@ -26,7 +26,7 @@ import { GoogleDriveSource } from "./web/google-drive-source.js";
 import { isSnapshotFile, SnapshotUI } from "./web/snapshot-ui.js";
 import { DisplayMode, persistenceSettings } from "./web/canvas.js";
 import { Layout } from "./web/layout.js";
-import { LoopErrorEvent, PauseEvent, RunMode, TickEvent, TurboEvent } from "./web/emulation-loop.js";
+import { LoopErrorEvent, PauseEvent, RunMode, TurboEvent } from "./web/emulation-loop.js";
 import { buildMachine } from "./web/build-machine.js";
 import { machineOptions } from "./web/machine-options.js";
 import { InitialisedEvent, LoadFailureEvent } from "./web/machine-operations.js";
@@ -265,9 +265,6 @@ panelArrangement.followMachine(() => machineMoment(processor));
 loop.addEventListener(PauseEvent.type, () => noteFeature("pause", loop.isPaused() ? "enter" : "leave"));
 loop.addEventListener(TurboEvent.type, () => noteFeature("turbo", loop.fastAsPossible ? "enter" : "leave"));
 loop.addEventListener(LoopErrorEvent.type, ({ error }) => noteError("loop", error));
-loop.addEventListener(TickEvent.type, () =>
-    midiOutput.beginBatch(processor.scheduler.epoch, performance.now(), model.cyclesPerSecond, loop.isSpeedy()),
-);
 dbgr.attachLoop(loop);
 
 new RunControls({ loop });

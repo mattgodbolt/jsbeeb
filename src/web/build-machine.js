@@ -4,7 +4,7 @@ import { AudioHandler, AudioStateEvent } from "./audio-handler.js";
 import { Autoboot } from "./autoboot.js";
 import { Display, MissingVideoNulaNotice, NulaOverCompositeNotice } from "./display.js";
 import { Drives } from "./drives.js";
-import { EmulationLoop } from "./emulation-loop.js";
+import { EmulationLoop, TickEvent } from "./emulation-loop.js";
 import { KeyboardSetup } from "./keyboard-setup.js";
 import { fittingsFor, Machine } from "./machine.js";
 import { LoadFailureEvent, MachineOperations } from "./machine-operations.js";
@@ -135,9 +135,9 @@ function resolveOptions(options) {
  * @param {object} options.model the machine, from models.js
  * @param {object} [options.fittings] what is fitted: `tube`, `music5000`, `teletextAdaptor`, `amxMouse` and
  *   `videoNula` (booleans, off by default); `econet` (`{ stationId }`), `midi` (`{ address, interrupt, output }`, a
- *   MidiInterrupt and a MidiOutput) and `vdfs` (the folder VDFS serves), each null when not fitted; `extraRoms` (ROM
- *   names) and `bankRoms` (`{ bank, rom }` for named banks); one the model cannot take (a co-processor, or what goes on
- *   a 1MHz bus) is left off
+ *   MidiInterrupt and a MidiOutput, whose bytes are timed from the start of each tick) and `vdfs` (the folder VDFS
+ *   serves), each null when not fitted; `extraRoms` (ROM names) and `bankRoms` (`{ bank, rom }` for named banks); one
+ *   the model cannot take (a co-processor, or what goes on a 1MHz bus) is left off
  * @param {object} [options.input] `target`, where keys and pastes are listened for (the screen, given a tabindex if it
  *   has none); `monitor`, whose mouse events reach the machine (the screen); `imeResetField` (see KeyboardSetup);
  *   `keyLayout`, a KeyLayout (physical); `shortcuts`, `{ key, run(shift) }` run on Alt and a `keyCodes` key (none);
@@ -277,6 +277,11 @@ function assemble({
         onNotice,
     });
     onDispose(() => loop.dispose());
+    const midiOutput = fittings.midi?.output;
+    if (midiOutput)
+        loop.addEventListener(TickEvent.type, () =>
+            midiOutput.beginBatch(processor.scheduler.epoch, performance.now(), cpuSpeed, loop.isSpeedy()),
+        );
 
     const keyTarget = input.target ?? screenCanvas;
     if (keyTarget === screenCanvas && !screenCanvas.hasAttribute("tabindex")) screenCanvas.tabIndex = 0;

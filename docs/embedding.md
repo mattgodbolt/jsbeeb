@@ -90,13 +90,16 @@ await beeb.keyboard.type("RUN\r");
 - [x] Fittings bring their ROMs in core, so a fitting brings the same ROM in Node and the browser (#1978)
 - [x] Machine operations move from site modules into the web layer: snapshot and restore, reset, the boot sequence,
       lights, and the focus wiring the audio latency depends on (the stack from #1979)
-- [ ] `buildMachine` pared down to what an embedder must decide (`canvas`, `model`), with grouped options and defaults
-      for the rest; site-only options move to the site, and callbacks become events
+- [x] `buildMachine` pared down to what an embedder must decide (`canvas`, `model`), with grouped options and defaults
+      for the rest; site-only options move to the site, and callbacks become events (the stack from #1999)
 - [ ] A `jsbeeb/web` entry with no Node imports
 - [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, shared audio, one snapshot format,
       `MachineSession` on the same facets, the rest of #1956's list for tier 1 (including per-machine keymap and
-      gamepads, archive sources by default, `screenshot`, a promise from `keyboard.type()`), and the design of
-      Owlet's facets, frame hook and host clock (#1958)
+      gamepads; archive sources by default; `screenshot`; a promise from `keyboard.type()`; which focused elements
+      keep their keys from the machine, now the site's selectors in `KeyboardSetup`; fittings chosen more finely than
+      the model implies, such as which co-processor; and each machine's initial CMOS and EEPROM contents apart from
+      the store that keeps them, the model's defaults today), and the design of Owlet's facets, frame hook and host
+      clock (#1958)
 - [ ] Owlet's facets, frame hook and host clock built, on a `MachineSession` split into a shared part and a Node shell
 - [ ] Public exports for the helpers Owlet imports from `jsbeeb/src` (BASIC, disc, models, keymap, test machine;
       #1958), added to the kept exports
