@@ -23,6 +23,7 @@ describe("AnalogueInputs", () => {
         channels = adconverter.channelSources;
         deps = {
             processor: {
+                model: { hasAdc: true },
                 adconverter,
                 sysvia: {},
                 touchScreen: { onMouse: vi.fn() },
@@ -449,6 +450,20 @@ describe("AnalogueInputs", () => {
             const initialise = vi.spyOn(inputs.microphoneInput, "initialise");
             await inputs.setupMicrophone();
             expect(initialise).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("a machine with no ADC", () => {
+        it("takes neither the mouse joystick nor the microphone, and keeps both settings", async () => {
+            deps.processor.model.hasAdc = false;
+            deps.settings.microphoneChannel = 2;
+            const inputs = make();
+            const initialise = vi.spyOn(inputs.microphoneInput, "initialise");
+            inputs.updateAdcSources(true, 2);
+            await inputs.setupMicrophone();
+            expect(initialise).not.toHaveBeenCalled();
+            expect(inputs.mouseJoystickSource.isEnabled()).toBe(false);
+            expect(deps.settings.microphoneChannel).toBe(2);
         });
     });
 

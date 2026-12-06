@@ -136,6 +136,7 @@ function section(key, data, compressed = false) {
  */
 async function makeBemV3WithTube({
     modelName = "BBC B",
+    modelFlags = new Array(6).fill(0),
     tubeName = "6502 External",
     tubeState = true,
     ula = {},
@@ -147,7 +148,7 @@ async function makeBemV3WithTube({
     const model = [
         ...encodeVar(3),
         ...[modelName, "os12", "", "std", "none"].flatMap(encodeString),
-        ...new Array(6).fill(0), // model flag bytes
+        ...modelFlags,
         ...(tubeName ? [1, ...encodeString(tubeName)] : [0]),
     ];
 
@@ -169,6 +170,8 @@ async function makeBemV3WithTube({
     ]).buffer;
 }
 
+const BemCompactFlags = [1, 0, 1, 0, 0, 1];
+
 describe("b-em v3 model import", () => {
     it.each([
         ["BBC B w/8271 FDC", "B"],
@@ -176,8 +179,10 @@ describe("b-em v3 model import", () => {
         ["Master 128", "Master"],
         ["BBC A w/OS 0.1", "B-MOS0.10"],
         ["BBC B w/OS 0.1", "B-MOS0.10"],
-    ])("imports a %s as %s", async (modelName, expected) => {
-        const buffer = await makeBemV3WithTube({ modelName, tubeName: null, tubeState: false });
+        ["BBC Master Compact", "MasterCompact", BemCompactFlags],
+        ["My Master", "MasterCompact", BemCompactFlags],
+    ])("imports a %s as %s", async (modelName, expected, modelFlags) => {
+        const buffer = await makeBemV3WithTube({ modelName, modelFlags, tubeName: null, tubeState: false });
 
         expect((await parseBemSnapshot(buffer)).model).toBe(expected);
     });
@@ -257,6 +262,11 @@ describe("b-em tube import", () => {
         ["R1's head past the end of its FIFO", { ula: { fields: { 45: 24 } } }, /FIFO counts out of range/],
         ["an overfull R3", { ula: { fields: { 48: 3 } } }, /FIFO counts out of range/],
         ["co-processor state that names no co-processor", { tubeName: null }, /names no co-processor/],
+        [
+            "a co-processor on a Master Compact",
+            { modelName: "BBC Master Compact", modelFlags: BemCompactFlags },
+            /which the BBC Master Compact cannot take/,
+        ],
     ])("rejects %s", async (_, options, message) => {
         await expect(parseBemSnapshot(await makeBemV3WithTube(options))).rejects.toThrow(message);
     });

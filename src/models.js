@@ -1,9 +1,10 @@
-import { NoiseAwareWdFdc } from "./wd-fdc.js";
+import { NoiseAwareWdFdc, WdFdcVariant } from "./wd-fdc.js";
 import { NoiseAwareIntelFdc } from "./intel-fdc.js";
 import * as opcodes from "./6502.opcodes.js";
 import { AtomCpu6502, Cpu6502, NumRomBanks } from "./6502.js";
-import { BBC, BbcGamepadKeys, stringToBBCKeys } from "./keymap.js";
-import { ATOM, AtomGamepadKeys, stringToATOMKeys } from "./keymap-atom.js";
+import { BBC, BbcGamepadKeys, bbcKeyForCharacter, compactKeyForCharacter, stringToBBCKeys } from "./keymap.js";
+import { ATOM, AtomGamepadKeys, atomKeyForCharacter, stringToATOMKeys } from "./keymap-atom.js";
+import { DefaultAudioBoard } from "./audio-output.js";
 
 const CpuModel = Object.freeze({
     MOS6502: 0,
@@ -32,6 +33,15 @@ class Model {
         swram,
         romSockets,
         fdc,
+        fdcVariant,
+        hasEeprom,
+        hasAdc = !isAtom,
+        hasDigitalJoystick,
+        hasCompactKeyboard,
+        autobootShiftMs = 1000,
+        audioBoard = DefaultAudioBoard,
+        takesCoProcessor = !isAtom,
+        has1MHzBus = !isAtom,
         cmosOverride,
         takesServiceRoms = !isAtom,
         banks,
@@ -54,7 +64,12 @@ class Model {
         this.Cpu = this.isAtom ? AtomCpu6502 : Cpu6502;
         this.keys = this.isAtom ? ATOM : BBC;
         this.gamepadKeys = this.isAtom ? AtomGamepadKeys : BbcGamepadKeys;
-        this.stringToKeys = this.isAtom ? stringToATOMKeys : stringToBBCKeys;
+        this.hasCompactKeyboard = !!hasCompactKeyboard;
+        this.keyForCharacter = this.isAtom
+            ? atomKeyForCharacter
+            : this.hasCompactKeyboard
+              ? compactKeyForCharacter
+              : bbcKeyForCharacter;
         // The OS write-character vector, watched to capture what the machine prints.
         this.wrchvAddress = this.isAtom ? 0x0208 : 0x020e;
         // Where the machine sits waiting for a key: BASIC's read loop, or on the Atom the kernel's
@@ -68,7 +83,11 @@ class Model {
         // Two of those 60 Hz scans, 33 ms, with margin: the ROM wants a key seen up
         // twice before it takes the next.
         this.pasteReleaseGapMs = this.isAtom ? 40 : 0;
+        // How long the page holds SHIFT to boot a disc after a power-on reset: past the MOS's auto-boot service call,
+        // which reads it.
+        this.autobootShiftMs = autobootShiftMs;
         this.Fdc = fdc;
+        this.fdcVariant = fdcVariant;
         // Every model is built with a disc controller; an Atom has drives on it only with the DOS ROM.
         this.hasDiscDrives = hasDiscDrives ?? !this.isAtom;
         this.swram = swram;
@@ -76,9 +95,24 @@ class Model {
         // bits pick. A Model B without a sideways board decodes two bits, for four.
         this.romSockets = romSockets ?? NumRomBanks;
         this.isTest = !!isTest;
+        // The Compact keeps its settings in an EEPROM in place of the clock chip.
+        this.hasEeprom = !!hasEeprom;
+        this.hasAdc = hasAdc;
+        // A joystick port on the user VIA, in place of the analogue port.
+        this.hasDigitalJoystick = !!hasDigitalJoystick;
+        // Which of AudioBoards shapes its sound.
+        this.audioBoard = audioBoard;
+        this.takesCoProcessor = takesCoProcessor;
+        // The Music 5000, the teletext adaptor and the MIDI interfaces are fitted to it.
+        this.has1MHzBus = has1MHzBus;
         this.cmosOverride = cmosOverride;
         // MOS 0.10 takes the first ROM in the sockets for its language, whatever its type says.
         this.takesServiceRoms = takesServiceRoms;
+    }
+
+    /** The keys to press, in order, to type `str` on this machine's keyboard. */
+    stringToKeys(str) {
+        return this.isAtom ? stringToATOMKeys(str) : stringToBBCKeys(str, this.keyForCharacter);
     }
 
     /**
@@ -252,6 +286,24 @@ export const allModels = [
         name: "BBC Master 128 (ANFS)",
         synonyms: ["MasterANFS"],
         cmosOverride: bootFilingSystemRom(MasterAnfsRom),
+    }),
+    masterModel({
+        name: "BBC Master Compact",
+        shortName: "Master Compact",
+        synonyms: ["MasterCompact"],
+        os: ["compact/mos5.10"],
+        fdcVariant: WdFdcVariant.wd1772,
+        hasEeprom: true,
+        hasAdc: false,
+        hasDigitalJoystick: true,
+        hasCompactKeyboard: true,
+        // MOS 5.10 clears sideways RAM banks 4 to 7 on a power-on reset as well, so asks for the boot at about 1,160 ms.
+        autobootShiftMs: 1500,
+        audioBoard: "compact",
+        takesCoProcessor: false,
+        // Its cartridge port gives a 2MHz bus, which is not the same.
+        has1MHzBus: false,
+        idleAddress: 0xe916,
     }),
     // Atom OS ROM layout: Block F (kernel), E (DOS/MMC), D (FP), C (BASIC).
     // Empty strings represent unpopulated ROM slots.

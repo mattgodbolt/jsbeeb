@@ -1346,6 +1346,7 @@ describe("MachineSession inspectHardware", () => {
                 "paging",
             ],
         ],
+        ["MasterCompact", {}, ["sysvia", "uservia", "crtc", "ula", "sound", "fdc", "acia", "serial", "cmos", "paging"]],
         ["Atom-Tape", {}, ["via", "ppia"]],
         ["Atom-DOS", {}, ["via", "ppia", "fdc"]],
     ])(

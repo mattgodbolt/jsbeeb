@@ -226,7 +226,7 @@ describe("URL Parameters", () => {
             ["bbc.example.com", "B-DFS1.2"],
             ["bbcmicro.local", "B-DFS1.2"],
             ["master.example.com", "Master"],
-            ["mastercompact.local", "Master"],
+            ["mastercompact.local", "MasterCompact"],
             ["atom.example.com", "Atom"],
             ["atomulator.local", "Atom"],
             ["example.com", "B-DFS1.2"],

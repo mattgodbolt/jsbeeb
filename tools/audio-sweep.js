@@ -639,12 +639,12 @@ async function runReference(outFile, { model = "Master", rate = "48000", output 
     };
     chip = new SoundChip(onBuffer);
     ratio = chip.soundchipFreq / outputRate;
-    filters = outputStages(chip.soundchipFreq, output);
     resampler = new PolyphaseResampler(chip.soundchipFreq, ResamplerCutoffOfOutputRate * outputRate, {
         taps: ResamplerTaps,
     });
 
     const machine = new TestMachine(model, { soundChip: chip });
+    filters = outputStages(chip.soundchipFreq, output, { board: machine.model.audioBoard });
     await machine.initialise();
     machine.loadDiscData(disc);
     const cyclesPerSecond = machine.model.cyclesPerSecond;

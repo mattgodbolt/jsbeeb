@@ -101,6 +101,9 @@ export function applyInput(cpu, input) {
         case "amxButtons":
             cpu.amxMouse.setButtons(input.buttons);
             break;
+        case "digitalJoystick":
+            cpu.digitalJoystick.setLines(input.lines);
+            break;
         case "reset":
             cpu.reset(false);
             break;

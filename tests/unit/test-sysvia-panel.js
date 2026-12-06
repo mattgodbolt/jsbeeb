@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { BBC } from "../../src/keymap.js";
+import { findModel } from "../../src/models.js";
 import { Scheduler } from "../../src/scheduler.js";
 import { SysVia } from "../../src/via.js";
 import { SysViaPanel } from "../../src/web/sysvia-panel.js";
@@ -30,12 +31,13 @@ describe("SysViaPanel", () => {
     let panel;
     let arrangement;
 
-    const makeVia = (isMaster) =>
+    const makeVia = (isMaster, hasEeprom = false) =>
         new SysVia(cpu, scheduler, {
             video: { setScreenHwScroll: () => {} },
             soundChip: { updateSlowDataBus: () => {} },
-            cmos: { writeControl: () => {}, read: () => 0xff },
+            cmos: hasEeprom ? { setLines: () => {}, sdaOut: true } : { writeControl: () => {}, read: () => 0xff },
             isMaster,
+            hasEeprom,
             initialLayout: "physical",
         });
 
@@ -45,7 +47,7 @@ describe("SysViaPanel", () => {
         arrangement = new PanelArrangement(() => window.localStorage);
         via = makeVia(false);
         via.write(DDRB, PortBLatchLines);
-        panel = new SysViaPanel({ cpu: { sysvia: via }, arrangement });
+        panel = new SysViaPanel({ cpu: { sysvia: via, model: findModel("B") }, arrangement });
     });
 
     afterEach(teardownDom);
@@ -98,13 +100,24 @@ describe("SysViaPanel", () => {
             const onB = chipWidths();
             panel.floating.panel.remove();
             via = makeVia(true);
-            panel = new SysViaPanel({ cpu: { sysvia: via }, arrangement });
+            panel = new SysViaPanel({ cpu: { sysvia: via, model: findModel("Master") }, arrangement });
             via.write(DDRB, PortBLatchLines | PortBRtcLines);
             via.write(ORB, 0x40 | 1 | LatchSet);
             panel.update();
             expect(meanings("IC32").slice(1, 3)).toEqual(["+RTC read", "-RTC data"]);
             expect(meanings("PB")).toEqual(["latch B1 = 1", "-fire 1", "-fire 2", "+RTC enable", "-RTC address"]);
             expect(chipWidths()).toEqual(onB);
+        });
+
+        it("names the Compact's EEPROM lines on PB4 and PB5, and no clock chip", () => {
+            panel.floating.panel.remove();
+            via = makeVia(true, true);
+            panel = new SysViaPanel({ cpu: { sysvia: via, model: findModel("MasterCompact") }, arrangement });
+            via.write(DDRB, PortBLatchLines);
+            via.write(ORB, 1 | LatchSet);
+            panel.update();
+            expect(meanings("PB")).toEqual(["latch B1 = 1", "+EEPROM data", "+EEPROM clock"]);
+            expect(meanings("IC32").filter((meaning) => /RTC|speech/.test(meaning))).toEqual([]);
         });
 
         it("spells out port B's lines and the PCR's roles with their wiring", () => {
@@ -169,6 +182,18 @@ describe("SysViaPanel", () => {
             expect(matrixCell(BBC.SHIFT).title).toBe("shift: column 0, row 0");
             expect(matrixCell(BBC.NUMPAD7).textContent).toBe("k7");
             expect(matrixCell(BBC.NUMPAD7).title).toBe("keypad 7: column 11, row 1");
+            expect(matrixCell(BBC.AT).textContent).toBe("@");
+        });
+
+        it("shows the Compact's blank key where the BBC has @", () => {
+            panel.floating.panel.remove();
+            panel = new SysViaPanel({
+                cpu: { sysvia: makeVia(true, true), model: findModel("MasterCompact") },
+                arrangement,
+            });
+            expect(matrixCell(BBC.AT).textContent).toBe("\u25a1");
+            expect(matrixCell(BBC.AT).title).toBe("blank: column 7, row 4");
+            expect(matrixCell(BBC.K0).textContent).toBe("0");
         });
 
         it("marks the keys held, and the column the autoscan counter is on", () => {

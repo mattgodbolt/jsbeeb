@@ -1485,7 +1485,7 @@ export class WdFdc extends DiscController {
 
 export class NoiseAwareWdFdc extends WdFdc {
     constructor(cpu, ddNoise, scheduler) {
-        super(cpu, scheduler, undefined);
+        super(cpu, scheduler, undefined, cpu.model.fdcVariant);
         attachDriveNoise(this.drives, ddNoise, () => cpu.replaying);
     }
 }

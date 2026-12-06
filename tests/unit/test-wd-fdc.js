@@ -6,6 +6,7 @@ import { DiscDrive, SeekEndEvent, SeekStartEvent } from "../../src/disc-drive.js
 import { Disc, DiscConfig } from "../../src/disc.js";
 import { IbmDiscFormat } from "../../src/disc-format.js";
 import { fake6502 } from "../../src/fake6502.js";
+import { findModel } from "../../src/models.js";
 import { expectSnapshotRoundTrips } from "../helpers/snapshot-round-trip.js";
 import {
     MfmSectorGap,
@@ -865,6 +866,30 @@ describe("WD1770 FDC tests", () => {
                 fdc.write(TrackRegister, 0);
                 fdc.write(DataRegister, 1);
                 const { ticks } = runCommand(fdc, scheduler, SeekCommand | rate);
+                expect(ticks).toBeGreaterThanOrEqual(ms * TicksPerMs + DoneTimerTicks);
+                expect(ticks).toBeLessThan(ms * TicksPerMs + DoneTimerTicks + 2 * PollTicks);
+            });
+
+            it.each([
+                ["MasterADFS", 20],
+                ["MasterCompact", 2],
+            ])("the %s's own controller steps one track at rate 2 in %i ms", (model, ms) => {
+                // The Master puts the control register at &FE24, the 1770's at &FE28 to &FE2B.
+                const MasterControlRegister = 4;
+                const MasterCommandRegister = 0;
+                const MasterTrackRegister = 1;
+                const MasterDataRegister = 3;
+                // Bit 2 releases reset and bit 0 selects drive 0.
+                const MasterControlRunningDrive0 = 0x05;
+                const { fdc, scheduler } = fake6502(findModel(model));
+                fdc.drives[0].setDisc(blankDisc());
+                fdc.write(MasterControlRegister, MasterControlRunningDrive0);
+                fdc.write(MasterTrackRegister, 0);
+                fdc.write(MasterDataRegister, 1);
+                const { ticks } = runCommand(fdc, scheduler, SeekCommand | 2, {
+                    commandRegister: MasterCommandRegister,
+                    dataRegister: MasterDataRegister,
+                });
                 expect(ticks).toBeGreaterThanOrEqual(ms * TicksPerMs + DoneTimerTicks);
                 expect(ticks).toBeLessThan(ms * TicksPerMs + DoneTimerTicks + 2 * PollTicks);
             });
