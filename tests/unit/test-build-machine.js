@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createZipBlob } from "../../src/archive.js";
+import { FakeMusic5000 } from "../../src/music5000.js";
 import { describeRef } from "../../src/web/media-catalogue.js";
 import { built, runningMachine, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
@@ -181,6 +182,14 @@ describe("buildMachine", () => {
 
             expect(said).toEqual([]);
             expect(parts.processor.fdc.drives[0].disc).toBeFalsy();
+        });
+
+        it("fits a Music 5000 asked for to the sound as well as the processor", () => {
+            stubWebAudio();
+            const machine = built({ hasMusic5000: true });
+            expect(machine.audioHandler.music5000).not.toBeInstanceOf(FakeMusic5000);
+            expect(machine.processor.music5000).toBe(machine.audioHandler.music5000);
+            machine.dispose();
         });
 
         it("lets go of what it had built when a part fails to build", () => {
