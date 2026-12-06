@@ -38,7 +38,6 @@ describe("KeyboardSetup", () => {
     let actions;
     let accessibilitySwitches;
     let processor;
-    let dbgr;
     let keys;
     let loop;
     let setup;
@@ -47,6 +46,8 @@ describe("KeyboardSetup", () => {
         document.body.innerHTML = "";
         actions = {
             toggleFast: vi.fn(),
+            toggleDebugger: vi.fn(),
+            toggleDebugPanels: vi.fn(),
             openRewind: vi.fn(),
             openPrinter: vi.fn(),
             openMedia: vi.fn(),
@@ -55,7 +56,6 @@ describe("KeyboardSetup", () => {
         };
         accessibilitySwitches = new AccessibilitySwitches();
         processor = fakeKeyboardProcessor();
-        dbgr = { toggleDebugger: vi.fn(), togglePanels: vi.fn() };
         keys = new PanelKeys(new PanelArrangement(() => window.localStorage));
         loop = stubLoop();
         domFromIndexHtml("ime-reset");
@@ -64,7 +64,6 @@ describe("KeyboardSetup", () => {
             accessibilitySwitches,
             processor,
             loop,
-            dbgr,
             keys,
             keyLayout: "physical",
             target: document,
@@ -85,7 +84,6 @@ describe("KeyboardSetup", () => {
             accessibilitySwitches,
             processor,
             loop,
-            dbgr,
             keys,
             target,
             onNotice: () => {},
@@ -431,14 +429,14 @@ describe("KeyboardSetup", () => {
 
         it.each([
             ["Alt-S", keyCodes.S, "toggleDebugger"],
-            ["Alt-D", keyCodes.D, "togglePanels"],
+            ["Alt-D", keyCodes.D, "toggleDebugPanels"],
         ])("%s asks the debugger, whatever the machine is doing", (_, code, call) => {
             for (const mode of [RunMode.running, RunMode.paused, RunMode.debugging]) {
                 loop.mode = mode;
                 document.dispatchEvent(keyEvent("keydown", code, { alt: true }));
                 document.dispatchEvent(keyEvent("keyup", code, { alt: true }));
             }
-            expect(dbgr[call]).toHaveBeenCalledTimes(3);
+            expect(actions[call]).toHaveBeenCalledTimes(3);
             expect(loopCalls()).toEqual(only());
         });
 

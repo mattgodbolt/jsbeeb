@@ -28,6 +28,8 @@ import { DisplayMode, persistenceSettings } from "./web/canvas.js";
 import { Layout } from "./web/layout.js";
 import { LoopErrorEvent, PauseEvent, RunMode, TickEvent, TurboEvent } from "./web/emulation-loop.js";
 import { buildMachine } from "./web/build-machine.js";
+import { InitialisedEvent } from "./web/machine-operations.js";
+import { ScreenClickEvent } from "./web/analogue-inputs.js";
 import { Boot } from "./web/autoboot.js";
 import { RunControls } from "./web/run-controls.js";
 import { exposeConsoleSurface } from "./web/console-surface.js";
@@ -199,9 +201,10 @@ const {
     gamepad,
     midiOutput,
     vdfsStore: model.takesServiceRoms ? (desktopVdfsStore(parsedQuery) ?? browserVdfsStore(parsedQuery)) : null,
-    dbgr,
     keys: panelKeys,
     actions: {
+        toggleDebugger: () => dbgr.toggleDebugger(),
+        toggleDebugPanels: () => dbgr.togglePanels(),
         openRewind: () => rewindUI.open(),
         openPrinter: () => frontPanel.checkPrinterWindow(),
         openMedia: (target) => mediaWindow.openFor(target),
@@ -217,6 +220,13 @@ const {
     },
     onMissingVideoNula: answerMissingVideoNula({ inSession: () => !!loop.lockstep, settings }),
     onNulaOverComposite: answerNulaOverComposite({ switchToRgb: () => settings.set({ displayMode: DisplayMode.rgb }) }),
+});
+operations.addEventListener(InitialisedEvent.type, () => dbgr.setCpu(processor));
+inputs.addEventListener(ScreenClickEvent.type, (click) => {
+    const { x, y, mouseEvent } = click;
+    const taken =
+        mouseEvent.type === "contextmenu" ? dbgr.offerScreenByteAt(mouseEvent, x, y) : dbgr.showScreenByteAt(x, y);
+    if (taken) click.preventDefault();
 });
 const speak = (enabled) => {
     speechOutput.enabled = enabled;
