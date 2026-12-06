@@ -1,8 +1,19 @@
-import { machineSpec } from "../machine-spec.js";
-import { Cmos, localStoragePersistence } from "../cmos.js";
+import { cmosFor, machineSpec } from "../machine-spec.js";
+import { localStoragePersistence } from "../cmos.js";
+import { EepromStorageFormat } from "../pcd8572.js";
 import { Econet } from "../econet.js";
 import { tubeModelFor } from "../models.js";
 import { errorText, NoticeEvent } from "../notice.js";
+
+/** The fittings the settings ask for that their model can take, as the CPU wants them handed over. */
+export function fittingsFor({ model, coProcessor, hasMusic5000, hasTeletextAdaptor, hasMidiInterface }) {
+    return {
+        tube: coProcessor && model.takesCoProcessor ? tubeModelFor(model) : null,
+        hasMusic5000: hasMusic5000 && model.has1MHzBus,
+        hasTeletextAdaptor: hasTeletextAdaptor && model.has1MHzBus,
+        hasMidiInterface: hasMidiInterface && model.has1MHzBus,
+    };
+}
 
 /**
  * The machine's fittings as the CPU wants them handed over. Pure, so the bank
@@ -25,12 +36,9 @@ export function buildEmulationConfig({
         cpuMultiplier,
         tubeCpuMultiplier: settings.tubeCpuMultiplier,
         videoCyclesBatch: parsedQuery.videoCyclesBatch,
-        tube: settings.coProcessor ? tubeModelFor(settings.model) : null,
-        hasMusic5000: settings.hasMusic5000,
-        hasTeletextAdaptor: settings.hasTeletextAdaptor,
+        ...fittingsFor(settings),
         hasAmxMouse: settings.hasAmxMouse,
         vdfsStore,
-        hasMidiInterface: settings.hasMidiInterface && !settings.model.isAtom,
         midiAddress: settings.midiAddress,
         midiInterrupt: settings.midiInterrupt,
         midiOutput,
@@ -75,15 +83,18 @@ export class Machine {
         this.speechOutput = speechOutput;
         this.econet = settings.hasEconet ? new Econet(stationId, model.cyclesPerSecond) : null;
 
-        this.cmos = new Cmos(
-            localStoragePersistence(cmosStorage, (error) =>
-                onNotice({
-                    message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
-                    title: "Settings",
-                    quietKey: "quietCmosSave",
-                }),
+        this.cmos = cmosFor(
+            model,
+            localStoragePersistence(
+                cmosStorage,
+                (error) =>
+                    onNotice({
+                        message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
+                        title: "Settings",
+                        quietKey: "quietCmosSave",
+                    }),
+                model.hasEeprom ? EepromStorageFormat : undefined,
             ),
-            model.cmosOverride,
             this.econet,
         );
 
@@ -106,7 +117,7 @@ export class Machine {
             soundChip: audioHandler.soundChip,
             ddNoise: audioHandler.ddNoise,
             relayNoise: audioHandler.relayNoise,
-            music5000: settings.hasMusic5000 ? audioHandler.music5000 : null,
+            music5000: this.spec.hasMusic5000 ? audioHandler.music5000 : null,
             cmos: this.cmos,
             econet: this.econet,
             config: this.spec,

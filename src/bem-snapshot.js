@@ -6,6 +6,7 @@ import { buildSnapshot, buildVideoState, importedSoundState, importedViaState } 
 import { volumeTable } from "./soundchip.js";
 import { inflate } from "./archive.js";
 import { BaseRamBytes } from "./6502.js";
+import { findModel } from "./models.js";
 
 const BemV1Size = 327885;
 
@@ -361,15 +362,36 @@ function parseBemTube(sections, tubeName) {
     };
 }
 
+// 65C02 (bit 7 the Integra-B), B+, Master, A, OS 0.1 and Compact.
+const BemModelFlagBytes = 6;
+const BemCompactFlag = 5;
+
 /**
- * Read the co-processor name from b-em's model section, if one was fitted.
- * @returns {string|null}
+ * The model's name and Compact flag, and its co-processor's name if one was fitted, from b-em's model section.
+ * @returns {{name: string, isCompact: boolean, tubeName: string|null}}
  */
-function readBemTubeName(data, pos) {
+function readBemModel(data) {
+    const pos = { offset: 0 };
+    readVar(data, pos); // curmodel index
+    const name = readString(data, pos);
     for (let i = 0; i < 4; i++) readString(data, pos); // os, cmos, rom setup, fdc names
-    pos.offset += 6; // model flag bytes
+    const isCompact = !!data[pos.offset + BemCompactFlag];
+    pos.offset += BemModelFlagBytes;
     const fitted = data[pos.offset++];
-    return fitted ? readString(data, pos) : null;
+    return { name, isCompact, tubeName: fitted ? readString(data, pos) : null };
+}
+
+/** The jsbeeb synonym (from models.js) for a b-em model. */
+function jsbeebModelFor({ name, isCompact }) {
+    if (isCompact) return "MasterCompact";
+    if (name.includes("OS 0.1")) return "B-MOS0.10";
+    if (name.includes("Master")) {
+        if (name.includes("ADFS")) return "MasterADFS";
+        if (name.includes("ANFS")) return "MasterANFS";
+        return "Master";
+    }
+    if (name.includes("1770")) return name.includes("ADFS") ? "B1770A" : "B1770";
+    return "B";
 }
 
 function parseBemV3(buffer) {
@@ -395,28 +417,12 @@ function parseBemV3(buffer) {
         offset += headerSize + size;
     }
 
-    // Parse model section to determine jsbeeb model name.
-    // Use jsbeeb synonyms (from models.js) so findModel() resolves them.
     let modelName = "B";
     let tubeName = null;
     if (sections["m"]) {
-        const pos = { offset: 0 };
-        const data = sections["m"].data;
-        readVar(data, pos); // curmodel index (skip)
-        const name = readString(data, pos);
-        tubeName = readBemTubeName(data, pos);
-        if (name.includes("OS 0.1")) {
-            modelName = "B-MOS0.10";
-        } else if (name.includes("Master")) {
-            if (name.includes("ADFS")) modelName = "MasterADFS";
-            else if (name.includes("ANFS")) modelName = "MasterANFS";
-            else modelName = "Master";
-        } else if (name.includes("1770")) {
-            if (name.includes("ADFS")) modelName = "B1770A";
-            else modelName = "B1770";
-        } else {
-            modelName = "B";
-        }
+        const bemModel = readBemModel(sections["m"].data);
+        modelName = jsbeebModelFor(bemModel);
+        tubeName = bemModel.tubeName;
     }
 
     // Parse CPU
@@ -444,6 +450,10 @@ function parseBemV3(buffer) {
     }
 
     const tube = parseBemTube(sections, tubeName);
+    const model = findModel(modelName);
+    if (tube && !model.takesCoProcessor) {
+        throw new Error(`Unsupported b-em snapshot: it has a co-processor, which the ${model.name} cannot take`);
+    }
 
     let sysvia = importedViaState(MissingBemVia, 0);
     if (sections["S"]) {

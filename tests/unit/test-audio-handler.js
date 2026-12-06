@@ -193,11 +193,12 @@ describe("AudioHandler", () => {
             });
         });
 
-        it("hands the output filter settings to the worklet", async () => {
-            makeHandler({ audioOutput: "board", audioFilterFreq: 1234, audioFilterQ: 0.5 });
+        it("hands the board and the output filter settings to the worklet", async () => {
+            makeHandler({ audioOutput: "board", audioBoard: "compact", audioFilterFreq: 1234, audioFilterQ: 0.5 });
 
             expect((await worklet("sound-chip-processor")).options.processorOptions).toMatchObject({
                 audioOutput: "board",
+                audioBoard: "compact",
                 audioFilterFreq: 1234,
                 audioFilterQ: 0.5,
             });

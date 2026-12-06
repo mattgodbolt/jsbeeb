@@ -4,17 +4,17 @@
 
 import { Biquad } from "./biquad.js";
 
-// The board's output filter is an equal-component Sallen-Key (Service Manual
-// section 3.8: 10K and 2n2 twice, gain K = 1 + 22/39): f0 = 1/(2*pi*RC) = 7234 Hz,
-// Q = 1/(3 - K) = 0.696, below 1/sqrt(2), so no resonant peak. Run at the chip
-// rate, ahead of the resampler.
-export const OutputFilterHz = 7234;
-const OutputFilterQ = 0.696;
-
-// The coupling capacitors after the filter, each a first-order high-pass:
-// C10 100nF into the LM386's 50K input, C79 330nF into 4K7 + 1K (Master only),
-// and C18 47uF into the 8 ohm speaker.
-export const BoardHighPassHz = [32, 85, 423];
+// Each board's output filter, a low-pass run at the chip rate ahead of the
+// resampler, then the coupling capacitors' first-order high-passes.
+export const AudioBoards = Object.freeze({
+    // The Sallen-Key (Service Manual section 3.8: 10K and 2n2 twice, gain
+    // 1 + 22/39); C10 into the LM386's 50K, C79 (Master only), C18 into 8 ohms.
+    bbc: Object.freeze({ lowPassHz: 7234, lowPassQ: 0.696, highPassHz: [32, 85, 423] }),
+    // An RC ladder whose three real poles make C3's high-pass and this
+    // low-pass (drawing 0158,000/C); C6 into 16 ohms.
+    compact: Object.freeze({ lowPassHz: 8286, lowPassQ: 0.491, highPassHz: [32, 212] }),
+});
+export const DefaultAudioBoard = "bbc";
 
 // The internal speaker and case, fitted to microphone captures of a Master 128
 // (the driver's resonance, a presence bump, and the roll-off above 6 kHz).
@@ -97,9 +97,9 @@ function speakerStages(sampleRate, amount) {
 // Zero turns the whole path off; a setting the biquad cannot realise
 // (non-finite, at or above Nyquist, non-positive Q) falls back to the board's
 // own values.
-function boardFilter(sampleRate, frequency = OutputFilterHz, q = OutputFilterQ) {
+function lowPass(sampleRate, circuit, frequency = circuit.lowPassHz, q = circuit.lowPassQ) {
     const usable = frequency < sampleRate / 2 && q > 0;
-    if (!usable) return Biquad.lowPass(sampleRate, OutputFilterHz, OutputFilterQ);
+    if (!usable) return Biquad.lowPass(sampleRate, circuit.lowPassHz, circuit.lowPassQ);
     return Biquad.lowPass(sampleRate, frequency, q);
 }
 
@@ -108,17 +108,24 @@ function boardFilter(sampleRate, frequency = OutputFilterHz, q = OutputFilterQ) 
  *
  * @param {number} sampleRate the chip's rate
  * @param {string} output one of AudioOutputs
- * @param {{filterHz?: number, filterQ?: number, speakerAmount?: number}} options overrides for the
- *     board's low-pass, and how much of the speaker fit to apply (1 is the fit, 0 is flat)
+ * @param {{board?: string, filterHz?: number, filterQ?: number, speakerAmount?: number}} options which of
+ *     AudioBoards the machine has, overrides for its low-pass, and how much of the speaker fit to apply (1 is the
+ *     fit, 0 is flat)
  * @returns {Biquad[]}
  */
-export function outputStages(sampleRate, output, { filterHz, filterQ, speakerAmount = 1 } = {}) {
+export function outputStages(
+    sampleRate,
+    output,
+    { board = DefaultAudioBoard, filterHz, filterQ, speakerAmount = 1 } = {},
+) {
+    const circuit = AudioBoards[board];
+    if (!circuit) throw new Error(`Unknown audio board "${board}"`);
     if (output === AudioOutputs.off || filterHz <= 0) return [];
-    const board = [
-        boardFilter(sampleRate, filterHz, filterQ),
-        ...BoardHighPassHz.map((hz) => Biquad.firstOrderHighPass(sampleRate, hz)),
+    const boardStages = [
+        lowPass(sampleRate, circuit, filterHz, filterQ),
+        ...circuit.highPassHz.map((hz) => Biquad.firstOrderHighPass(sampleRate, hz)),
     ];
-    if (output === AudioOutputs.board) return board;
+    if (output === AudioOutputs.board) return boardStages;
     const amount = Number.isFinite(speakerAmount) ? Math.min(Math.max(speakerAmount, 0), 1) : 1;
-    return [...board, ...speakerStages(sampleRate, amount)];
+    return [...boardStages, ...speakerStages(sampleRate, amount)];
 }

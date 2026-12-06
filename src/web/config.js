@@ -125,7 +125,7 @@ export class Config extends EventTarget {
     /** The parts of the dialog that follow from the settings as they would be saved. */
     showDependents() {
         const proposed = this.proposedSettings();
-        this.midiOutput?.setSelectionEnabled(proposed.hasMidiInterface && !findModel(proposed.model).isAtom);
+        this.midiOutput?.setSelectionEnabled(proposed.hasMidiInterface && findModel(proposed.model).has1MHzBus);
         for (const field of this.fields) {
             if (field.enabledWhen) document.getElementById(controlId(field)).disabled = !field.enabledWhen(proposed);
             if (field.readout)

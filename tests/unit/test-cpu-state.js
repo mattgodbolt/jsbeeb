@@ -578,6 +578,33 @@ describe("the chips a machine names", () => {
         expect(cpu.keyboardInterface).toBe(cpu.atomppia);
         expect(cpu.tapeInterface).toBe(cpu.atomppia);
     });
+
+    it("has an ADC at &FE18 on a Master 128, and nothing there on a Compact", () => {
+        const MasterAdcStatus = 0xfe18;
+        const UnusedSheila = 0xfe1c;
+        const Converting = 0x80;
+        const read = (name) => {
+            const cpu = fake6502(findModel(name));
+            cpu.writemem(MasterAdcStatus, 0);
+            return [cpu.readmem(MasterAdcStatus), cpu.readmem(UnusedSheila)];
+        };
+        expect(read("Master")[0] & Converting).toBe(Converting);
+        const [compactAdc, compactUnused] = read("MasterCompact");
+        expect(compactAdc).toBe(compactUnused);
+    });
+
+    it.each([
+        ["MasterCompact", { tube: true }, /takes no co-processor/],
+        ["MasterCompact", { hasMusic5000: true }, /no 1MHz bus/],
+        ["MasterCompact", { hasTeletextAdaptor: true }, /no 1MHz bus/],
+        ["MasterCompact", { hasMidiInterface: true }, /no 1MHz bus/],
+        ["Atom", { tube: true }, /takes no co-processor/],
+        ["Atom", { hasMusic5000: true }, /no 1MHz bus/],
+        ["Atom", { hasTeletextAdaptor: true }, /no 1MHz bus/],
+        ["Atom", { hasMidiInterface: true }, /no 1MHz bus/],
+    ])("refuses to fit the %s with %o, which it has nowhere to put", (name, fittings, error) => {
+        expect(() => fake6502(findModel(name), fittings)).toThrow(error);
+    });
 });
 
 describe("Atom Branquart banks", () => {
@@ -650,7 +677,7 @@ describe("peeking at the hardware", () => {
         return mismatches;
     }
 
-    for (const name of ["B-DFS1.2", "B1770", "Master"]) {
+    for (const name of ["B-DFS1.2", "B1770", "Master", "MasterCompact"]) {
         it(`gives what a read gives at every I/O address but the serial ULA on ${name}`, async () => {
             const cpu = await bootedMachine(name);
             expect(peeksUnlikeReads(cpu, FredStart, SheilaEnd, BbcUnpeekable)).toEqual([]);

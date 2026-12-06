@@ -108,6 +108,8 @@ export class AnalogueInputs {
     /** Helper to manage ADC source configuration */
     updateAdcSources(mouseJoystickEnabled, microphoneChannel) {
         const { processor } = this;
+        // The settings stay as they are for the next machine that has an ADC.
+        if (!processor.model.hasAdc) [mouseJoystickEnabled, microphoneChannel] = [false, undefined];
         const sources = Array(AdcChannelCount).fill(this.gamepadSource);
         if (mouseJoystickEnabled) sources[0] = sources[1] = this.mouseJoystickSource;
         const microphoneChannelExists =
@@ -148,7 +150,7 @@ export class AnalogueInputs {
 
     async setupMicrophone() {
         // The channel can have been turned off between the request and now.
-        if (this.settings.microphoneChannel === undefined) return;
+        if (this.settings.microphoneChannel === undefined || !this.processor.model.hasAdc) return;
         this.onMicrophoneStatus("Requesting microphone access...");
 
         // Try to initialise the microphone

@@ -3,6 +3,7 @@ import { FakeDdNoise } from "./ddnoise.js";
 import { MasterAnfsRom } from "./econet.js";
 import { splitImage } from "./media-resolver.js";
 import { FakeMusic5000 } from "./music5000.js";
+import { Pcd8572 } from "./pcd8572.js";
 import { FakeRelayNoise } from "./relaynoise.js";
 import { FakeSoundChip } from "./soundchip.js";
 import { FakeVideo } from "./video.js";
@@ -52,6 +53,11 @@ export function machineSpec(overrides = {}) {
     });
 }
 
+/** The CMOS RAM `model` has, the Compact's EEPROM or else the Master's clock chip, keeping its settings in `persistence`. */
+export function cmosFor(model, persistence, econet) {
+    return model?.hasEeprom ? new Pcd8572(persistence, econet) : new Cmos(persistence, model?.cmosOverride, econet);
+}
+
 const Music5000Rom = "ample.rom";
 const TeletextAdaptorRom = "ats-3.0.rom";
 
@@ -92,8 +98,9 @@ export function romsForFittings({
     return { fittedRoms, extraRoms: remaining };
 }
 
-/** Peripherals that go nowhere, for a machine run headless; `econet` is fitted if given, a
- * given `model` has its CMOS override applied and the CMOS keeps its settings in `cmosPersistence` if given. */
+/** Peripherals that go nowhere, for a machine run headless; `econet` is fitted if given. `model` picks the CMOS RAM,
+ * so a Compact needs it for its EEPROM, and applies its CMOS override; the chip keeps its settings in
+ * `cmosPersistence` if given. */
 export function nullIo({
     video = new FakeVideo(),
     soundChip = new FakeSoundChip(),
@@ -108,7 +115,7 @@ export function nullIo({
         ddNoise: new FakeDdNoise(),
         relayNoise: new FakeRelayNoise(),
         music5000: new FakeMusic5000(),
-        cmos: new Cmos(cmosPersistence, model?.cmosOverride, econet),
+        cmos: cmosFor(model, cmosPersistence, econet),
         econet,
     };
 }

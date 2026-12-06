@@ -1,12 +1,24 @@
-// The AMX mouse, on the user port. Each axis is a quadrature pair: X1 on CB1 with X2 on PB0, and Y1 on CB2 with Y2
-// on PB2. The buttons pull PB5 (left), PB6 (middle) and PB7 (right) low. As BeebEm, b-em and MAME have it, and as AMX
-// Design's and J.G. Harston's drivers read it: a falling edge on X1 or Y1 finds X2 or Y2 high moving right or up.
+// A quadrature mouse on the user VIA: X1 on CB1 and Y1 on CB2, with X2, Y2 and the buttons (pulled low) on port B as
+// its wiring says. As BeebEm, b-em and MAME have it, and as AMX Design's and J.G. Harston's drivers read it: a falling
+// edge on X1 or Y1 finds X2 or Y2 high moving right or up.
 
 export const AmxButtons = Object.freeze({ left: 1, middle: 2, right: 4 });
 
-const X2 = 0x01;
-const Y2 = 0x04;
-const ButtonsShift = 5;
+/**
+ * @typedef {object} MouseWiring
+ * @property {number} x2 the port B line X2 is on
+ * @property {number} y2 the port B line Y2 is on
+ * @property {number} buttonsShift how far up port B the left, middle and right buttons' lines start
+ */
+
+/** @type {MouseWiring} the AMX mouse, on the user port */
+export const AmxWiring = Object.freeze({ x2: 0x01, y2: 0x04, buttonsShift: 5 });
+/**
+ * @type {MouseWiring} the Master Compact's mouse, on its joystick port, as MAME has it from the New Advanced User
+ *     Guide
+ */
+export const CompactMouseWiring = Object.freeze({ x2: 0x08, y2: 0x10, buttonsShift: 0 });
+
 const ViaCb1Flag = 0x10;
 const ViaCb2Flag = 0x08;
 const PhaseMask = 3;
@@ -23,7 +35,9 @@ const lineLevel = (phase) => phase === 1 || phase === 2;
 const directionLevel = (phase) => phase >= 2;
 
 export class AmxMouse {
-    constructor(scheduler) {
+    /** @param {MouseWiring} wiring */
+    constructor(scheduler, wiring = AmxWiring) {
+        this.wiring = wiring;
         /** @type {import("./replay.js").InputLog | null} */
         this.inputLog = null;
         this.via = null;
@@ -54,10 +68,11 @@ export class AmxMouse {
     write() {}
 
     read() {
+        const { x2, y2, buttonsShift } = this.wiring;
         const buttons = this.held ? 0 : this.buttons;
-        let pins = ~(buttons << ButtonsShift) & 0xff;
-        if (!directionLevel(this.x.phase)) pins &= ~X2;
-        if (!directionLevel(this.y.phase)) pins &= ~Y2;
+        let pins = ~(buttons << buttonsShift) & 0xff;
+        if (!directionLevel(this.x.phase)) pins &= ~x2;
+        if (!directionLevel(this.y.phase)) pins &= ~y2;
         return pins;
     }
 

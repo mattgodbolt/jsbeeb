@@ -63,6 +63,7 @@ describe("decoded panels", () => {
 
         beforeEach(() => {
             const cpu = {
+                model: findModel("B-DFS1.2"),
                 sysvia: new SysVia({ interrupt: 0 }, scheduler, {
                     video: { setScreenHwScroll: () => {} },
                     soundChip: { updateSlowDataBus: () => {} },

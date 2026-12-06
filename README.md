@@ -146,6 +146,11 @@ The Atom's natural layout works the same way, except that the Atom has a backtic
 so the backtick key gives one rather than a `£`. The Atom has no `£` at all, so typing one does
 nothing, and caps lock is the Atom's `LOCK`.
 
+The Master Compact prints `@` on shift and `0`, so a `@` presses those, in this layout and in a paste. Where the BBC
+has `@` the Compact has a blank key, which types nothing: pressed with `SHIFT` and `CTRL` held, it sets the top bit of
+the next key's character. The natural layout leaves it out; the physical and gaming layouts have it where they put the
+BBC's `@`.
+
 **Gaming** moves the BBC keys that a PC keyboard handles badly. Its main job is the BBC's `CAPS LOCK`
 and `CTRL`, which sit side by side and which many games use for left and right: Zalaga and Hunchback
 both do. On a PC those two are a row apart and diagonal, so this layout puts them on the left `Ctrl`
@@ -214,7 +219,8 @@ same for that row.
 | `Alt-1 to Alt-8` | Hold accessibility switch 1 to 8 down (user port PB0 to PB7)           |
 
 Every shortcut is on `Alt`, so that `Ctrl` belongs to the emulated machine: `Ctrl-B` is `VDU 2` on a BBC, `Ctrl-L`
-clears the screen, and jsbeeb should not be taking any of them.
+clears the screen, and jsbeeb should not be taking any of them. The Master Compact has no user port, so `Alt-1` to
+`Alt-8` do nothing on it.
 
 ### Printer Output
 
@@ -244,16 +250,19 @@ history afresh.
 
 ### Joystick Support
 
-jsbeeb supports both USB/Bluetooth gamepads and mouse-based analogue joystick emulation. Note that BBC Micro joysticks use inverted axes:
+jsbeeb supports both USB/Bluetooth gamepads and, on the BBC models with an analogue port (all but the Master
+Compact), mouse-based analogue joystick emulation. Note that BBC Micro joysticks use inverted axes:
 
 - X-axis: Left = 65535, Right = 0
 - Y-axis: Up = 65535, Down = 0
 
 An AMX mouse on the user port is fitted with `hasAmxMouse=true`, or from the Settings dialog, in place of the switch
-interface (`Alt-1` to `Alt-8`). A left click on the screen locks the pointer to it (the browser lets it go on `Esc`), as
-the mouse moves by how far the host's pointer moves rather than where it is; the left, middle and right buttons are
-the AMX mouse's. The AMX's own ROM is not included; [J.G. Harston's mouse
-driver](https://mdfs.net/Info/Comp/BBC/Mouse) works with it.
+interface (`Alt-1` to `Alt-8`). On the Master Compact the same setting fits the Compact's own mouse to its joystick
+port, in place of the joystick: the same kind of mouse, wired to other lines. A left click on the screen locks the
+pointer to it (the browser lets it go on `Esc`), as the mouse moves by how far the host's pointer moves rather than
+where it is; the left, middle and right buttons are the mouse's. The AMX's own ROM is not included; [J.G. Harston's
+mouse driver](https://mdfs.net/Info/Comp/BBC/Mouse) works with it, and with the Compact's if turned on with `*MOUSE D`
+(its `*MOUSE ON` takes the Compact for a BBC).
 
 A gamepad presses the emulated machine's keys, and which key each control presses can be changed from the URL in the
 same way as [remapping the keyboard](#remapping-keys):
@@ -265,8 +274,10 @@ GP.<gamepad control>=<key>
 By default the D-pad presses the "Snapper" keys (`Z`, `X`, `:`, `/`), the `A` button presses `RETURN` and `Start`
 presses `SPACE`. On the Atom the D-pad presses `Q`, `=`, `3` and `G` (up, down, left, right), `A` presses the
 `LEFT_RIGHT` cursor key (right, as it moves without shift) and `Start` presses `SPACE`; the D-pad and `A` also work
-the AtoMMC's joystick port, whichever of the two a game reads. To play Superior's Space Invaders on a pad, where
-`COPY` fires:
+the AtoMMC's joystick port, whichever of the two a game reads. On the Master Compact, whose joystick port is digital,
+the left stick works that port as it works the analogue port on the other BBC models: pushed past halfway for a
+direction, and clicked for FIRE. A mouse fitted takes the Compact's port in its place. To play Superior's Space
+Invaders on a pad, where `COPY` fires:
 
 [`https://bbc.xania.org/?disc1=sth:Superior/SpaceInvaders-Superior.zip&autoboot&GP.FIRE=COPY`](https://bbc.xania.org/?disc1=sth:Superior/SpaceInvaders-Superior.zip&autoboot&GP.FIRE=COPY)
 
@@ -551,8 +562,8 @@ sudo rpm -i out/dist/jsbeeb-<version>.x86_64.rpm
   the default). The slider next to the sound output, on the top bar and in the settings dialog, sets it live
   and remembers it.
 - `audiofilterfreq` / `audiofilterq` - the corner frequency in Hz and the Q of the lowpass modelling the board's output
-  filter, applied to the sound chip before it is resampled. The defaults, 7234 and 0.696, are the Beeb's own.
-  `audiofilterfreq=0` turns the whole output path off.
+  filter, applied to the sound chip before it is resampled. The defaults, 7234 and 0.696, are the Beeb's own; the
+  Master Compact's are 8286 and 0.491. `audiofilterfreq=0` turns the whole output path off.
 - `palPersistenceMs` / `rgbPersistenceMs` - the phosphor afterglow of the PAL TV and RGB monitor displays, the time
   in milliseconds the last picture takes to fade under the next, from 0 (none) to 500; the slider in the settings
   dialog sets the showing display's amount live and remembers it.

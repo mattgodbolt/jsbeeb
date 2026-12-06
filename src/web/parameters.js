@@ -45,6 +45,10 @@ const clampAfterglow = (ms) => Math.min(MaxPersistenceMs, Math.max(0, ms));
 
 export const DisplaySection = "display";
 
+const takesCoProcessor = ({ model }) => findModel(model).takesCoProcessor;
+const has1MHzBus = ({ model }) => findModel(model).has1MHzBus;
+const hasAdc = ({ model }) => findModel(model).hasAdc;
+
 const Peripherals = { label: "Additional peripherals", hint: "(some combinations may cause compatibility issues)" };
 
 /**
@@ -143,7 +147,13 @@ export const Parameters = {
         type: ParamTypes.BOOL,
         takenFromHost: true,
         default: false,
-        field: { type: "check", group: Peripherals, label: "65c02 co-processor", restart: true },
+        field: {
+            type: "check",
+            group: Peripherals,
+            label: "65c02 co-processor",
+            restart: true,
+            enabledWhen: takesCoProcessor,
+        },
     },
     tubeCpuMultiplier: {
         type: ParamTypes.FLOAT,
@@ -155,7 +165,7 @@ export const Parameters = {
             group: Peripherals,
             label: "Tube CPU",
             readout: (multiplier, { model }) => tubeCpuSpeedLabel(multiplier, findModel(model)),
-            enabledWhen: ({ coProcessor }) => coProcessor,
+            enabledWhen: (proposed) => proposed.coProcessor && takesCoProcessor(proposed),
             min: 1,
             max: 8,
             step: 0.05,
@@ -165,13 +175,19 @@ export const Parameters = {
         type: ParamTypes.BOOL,
         takenFromHost: true,
         default: false,
-        field: { type: "check", group: Peripherals, label: "Music 5000 synthesiser", restart: true },
+        field: {
+            type: "check",
+            group: Peripherals,
+            label: "Music 5000 synthesiser",
+            restart: true,
+            enabledWhen: has1MHzBus,
+        },
     },
     hasTeletextAdaptor: {
         type: ParamTypes.BOOL,
         takenFromHost: true,
         default: false,
-        field: { type: "check", group: Peripherals, label: "Teletext adaptor", restart: true },
+        field: { type: "check", group: Peripherals, label: "Teletext adaptor", restart: true, enabledWhen: has1MHzBus },
     },
     hasEconet: {
         type: ParamTypes.BOOL,
@@ -201,7 +217,7 @@ export const Parameters = {
             group: Peripherals,
             label: "6850 MIDI interface",
             restart: true,
-            enabledWhen: ({ model }) => !findModel(model).isAtom,
+            enabledWhen: has1MHzBus,
         },
     },
     midiAddress: {
@@ -214,7 +230,7 @@ export const Parameters = {
             type: "menu",
             label: "MIDI interface address",
             restart: true,
-            enabledWhen: ({ hasMidiInterface, model }) => hasMidiInterface && !findModel(model).isAtom,
+            enabledWhen: (proposed) => proposed.hasMidiInterface && has1MHzBus(proposed),
             options: MidiAddressOptions,
         },
     },
@@ -228,7 +244,7 @@ export const Parameters = {
             type: "menu",
             label: "Interrupt",
             restart: true,
-            enabledWhen: ({ hasMidiInterface, model }) => hasMidiInterface && !findModel(model).isAtom,
+            enabledWhen: (proposed) => proposed.hasMidiInterface && has1MHzBus(proposed),
             options: MidiInterruptOptions,
         },
     },
@@ -282,6 +298,7 @@ export const Parameters = {
                 text: microphoneChannelText(channel),
             })),
             status: "micPermissionStatus",
+            enabledWhen: hasAdc,
         },
     },
     mouseJoystickEnabled: {
@@ -293,6 +310,7 @@ export const Parameters = {
             heading: "Mouse joystick",
             label: "Enable mouse as analogue joystick",
             hint: "Maps mouse position on BBC display to channels 0 (X) and 1 (Y)",
+            enabledWhen: hasAdc,
         },
     },
     hasAmxMouse: {
@@ -302,9 +320,9 @@ export const Parameters = {
         field: {
             type: "check",
             section: "mouse",
-            heading: "AMX mouse",
-            label: "Fit an AMX mouse to the user port",
-            hint: "In place of the switch interface. Click the screen to capture the pointer",
+            heading: "Mouse",
+            label: "Fit a mouse: an AMX mouse to the user port, or the Compact's to its joystick port",
+            hint: "In place of the switch interface, or the Compact's joystick. Click the screen to capture the pointer",
             restart: true,
             enabledWhen: ({ model }) => !findModel(model).isAtom,
         },

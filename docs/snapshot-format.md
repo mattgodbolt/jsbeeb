@@ -224,11 +224,13 @@ System VIA additionally includes:
 | ------------------- | ------------ | --------------------------------------------------------------------------------- |
 | `IC32`              | number       | IC32 latch (keyboard, sound, screen select)                                       |
 | `keyScanTaskOffset` | number\|null | Offset at which the autoscan next sets the CA2 flag for a held key (null if none) |
-| `cmos`              | object       | Master only: the CMOS/RTC chip's settings, clock and bus, below                   |
+| `cmos`              | object       | Master only: the CMOS/RTC chip, or the Master Compact's EEPROM, below             |
 
 During autoscan, `ca2` is true while the scan finds a held key: it stands for the pulse train the scan puts on the line, not one level. `keyScanTaskOffset` is set after the CA2 flag is cleared while that is so. It is absent from snapshots written before it was saved and from imported snapshots; absent means none is pending.
 
 `cmos` holds the Master's CMOS/RTC chip. `store` is its 64 bytes as addressed (the first 14 are the clock and control registers, which reads of the clock do not use; 14 to 63 are the settings). `timeOffset` is the milliseconds a program set the clock ahead of the host's wall clock. `heldDate` is null, or `{ day, month, year }` (BCD) while the date registers hold bytes that name no real day; `heldTime` maps a time register (0, 2 or 4) to a byte written to it that is not a time. Then how far through an access the bus is: `enabled` (chip enable, port B bit 6), `addressSelect` (port B bit 7), `dataSelect` and `isRead` (IC32 bits 2 and 1), each a boolean, and `cmosAddr`, the register the last address strobe latched. A restore takes the bus up as saved, strobing nothing, so it writes nothing, and stores none of the settings it restores: the settings a page loads next are what the machine itself has written to the chip, outside replays and shared sessions, over those it loaded. The clock reads the host's wall clock plus `timeOffset`, so it does not go back to the time it was saved at. Snapshots written before the settings and clock were saved hold only the bus fields; the settings, clock and anything stored are then left as they are. Snapshots written before the bus was saved, and imported snapshots, lack the field; the lines are then taken from `portbpins` and `IC32` with nothing strobed (with the chip disabled only `enabled` is, as when running), and the latched register and the settings are left as they are. Absence being handled, neither change needed a format version bump.
+
+On the Master Compact `cmos` holds its PCD8572 EEPROM, on port B bits 5 (`scl`) and 4 (`sda`) as I2C. `store` is its 128 bytes, which MOS 5.10 addresses as the Master 128's CMOS bytes 14 onwards. `scl` and `sda` are the lines as the chip last saw them, and `sdaOut` false while the chip pulls SDA low. `phase` is what the chip takes the next byte on the bus to be: `idle` (waiting for a start), `deviceAddress`, `wordAddress`, `writeData` or `readData`. `clocks` counts the clock pulses of the byte under way, the ninth its acknowledgement; `shift` is that byte as far as it has come in, or the byte being sent; `address` is the byte the next read or write is at; `masterAcked` whether the master acknowledged the last byte read. A restore, as on the Master 128, stores none of the bytes it restores. Imported snapshots lack the field (b-em keeps the Compact's EEPROM in a file of its own); the chip is then taken up idle on the lines `portbpins` gives, and its bytes are left as they are.
 
 The caps lock and shift lock lights are IC32 bits 6 and 7 (lit when clear), so they are not saved. Snapshots written before this also hold `capsLockLight` and `shiftLockLight`; restore ignores them.
 
@@ -451,7 +453,7 @@ The pointer position and button state are not saved: like the keyboard, they are
 
 ### AMX mouse (`state.amxMouse`)
 
-Present only when the AMX mouse was fitted. Absent means a fitted mouse drops any movement it had still to make.
+Present only when the AMX mouse, or on the Master Compact its own mouse, was fitted. Absent means a fitted mouse drops any movement it had still to make.
 
 | Field            | Type                               | Description                                                                                                                    |
 | ---------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -501,9 +503,10 @@ The broadcast stream itself (`teletext/txtN.dat`, around 5MB a channel) is not s
 
 The FDC field is present in v2+ snapshots. When loading a v1 snapshot, `state.fdc` is absent and the FDC retains its current state.
 
-The FDC type depends on the model: Intel 8271 for BBC B models, WD1770 for Master models.
+The FDC type depends on the model: Intel 8271 for most BBC B models, and the WD1770 family for the B 1770 models,
+the Master 128 and the Master Compact (whose WD1772 has the same fields).
 
-#### Intel 8271 (`state.fdc` when model is BBC B)
+#### Intel 8271 (`state.fdc` when the model has one)
 
 | Field                | Type         | Description                                                     |
 | -------------------- | ------------ | --------------------------------------------------------------- |
@@ -533,7 +536,7 @@ The FDC type depends on the model: Intel 8271 for BBC B models, WD1770 for Maste
 
 `_currentDrive` is derived from `driveOut` on restore: its select bits, and none while LOAD HEAD is low.
 
-#### WD1770 (`state.fdc` when model is Master)
+#### WD1770 and WD1772 (`state.fdc` when the model has one)
 
 | Field                       | Type         | Description                                    |
 | --------------------------- | ------------ | ---------------------------------------------- |

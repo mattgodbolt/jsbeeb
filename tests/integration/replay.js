@@ -14,6 +14,7 @@ import { previewFrame } from "../../src/web/rewind-thumbnail.js";
 import { WFNFile } from "../../src/mmc.js";
 import { NoReplayHooks } from "../../src/6502.js";
 import { AmxButtons } from "../../src/amx-mouse.js";
+import { JoystickLines } from "../../src/digital-joystick.js";
 
 const FbWidth = 1024;
 const FbHeight = 768;
@@ -703,6 +704,18 @@ describe("Replaying a Master's writes to its CMOS", () => {
             { timeOffset, heldDate, heldTime },
         ]);
     });
+});
+
+it("replays a Compact's joystick exactly, which MOS 5.10 reads each centisecond", async () => {
+    const machine = await booted("MasterCompact");
+    const joystick = machine.processor.digitalJoystick;
+    const history = historyFromHere(machine);
+    await seconds(machine, AroundAnInputSeconds);
+    joystick.setLines(JoystickLines.left | JoystickLines.fire);
+    await seconds(machine, AroundAnInputSeconds);
+    joystick.setLines(0);
+    await seconds(machine, AroundAnInputSeconds);
+    await expectBackAndForthLandsWhereItWas(machine, history);
 });
 
 describe("Replaying an Atom's writes to its MMC card", () => {

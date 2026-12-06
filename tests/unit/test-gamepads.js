@@ -4,6 +4,7 @@ import { GamePad } from "../../src/web/gamepads.js";
 import { BBC } from "../../src/keymap.js";
 import { ATOM } from "../../src/keymap-atom.js";
 import { findModel } from "../../src/models.js";
+import { JoystickLines } from "../../src/digital-joystick.js";
 
 const bbcGamepad = () => new GamePad(findModel("B-DFS1.2"));
 
@@ -108,6 +109,49 @@ describe("GamePad", function () {
             const polled = pads.map((pressed) => pressed && pad(pressed));
             bbcGamepad().update({ keyboardInterface: {}, sysvia, config: { getGamepads: () => polled } });
             expect(sysvia.setGamepadFire).toHaveBeenCalledWith(...expected);
+        });
+    });
+
+    describe("on the Compact's joystick port", () => {
+        const { fire, left, down, up, right } = JoystickLines;
+        const compactPad = ({ buttons = {}, axes = [0, 0, 0, 0] }) => ({
+            buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: !!buttons[i] })),
+            axes,
+        });
+
+        it.each([
+            ["no gamepad", null, 0],
+            ["the left stick's click for FIRE", { buttons: { 10: true } }, fire],
+            ["the left stick", { axes: [0.9, -0.9, 0, 0] }, right | up],
+            ["the left stick the other way", { axes: [-0.9, 0.9, 0, 0] }, left | down],
+            ["the left stick on a diagonal", { axes: [-0.7, -0.7, 0, 0] }, left | up],
+            ["the left stick resting off centre", { axes: [0.2, 0.3, 0, 0] }, 0],
+            ["the left stick pushed one way and straying the other", { axes: [0.95, 0.2, 0, 0] }, right],
+            ["the D-pad, which presses keys", { buttons: { 12: true, 14: true } }, 0],
+            ["A, which presses RETURN", { buttons: { 0: true } }, 0],
+            ["the right stick", { axes: [0, 0, 0.9, 0.9] }, 0],
+            ["the right stick's click", { buttons: { 11: true } }, 0],
+        ])("holds the lines for %s, and leaves the System VIA's FIRE buttons alone", (_, pressed, expected) => {
+            const processor = {
+                keyboardInterface: { keyDownRaw: vi.fn(), keyUpRaw: vi.fn() },
+                sysvia: { setGamepadFire: vi.fn() },
+                digitalJoystick: { setLines: vi.fn() },
+                config: { getGamepads: () => [pressed && compactPad(pressed)] },
+            };
+            new GamePad(findModel("MasterCompact")).update(processor);
+            expect(processor.digitalJoystick.setLines).toHaveBeenCalledWith(expected);
+            expect(processor.sysvia.setGamepadFire).not.toHaveBeenCalled();
+        });
+
+        it("leaves the System VIA's FIRE buttons alone with a mouse in the joystick's place", () => {
+            const processor = {
+                keyboardInterface: { keyDownRaw: vi.fn(), keyUpRaw: vi.fn() },
+                sysvia: { setGamepadFire: vi.fn() },
+                digitalJoystick: null,
+                config: { getGamepads: () => [compactPad({ buttons: { 10: true, 11: true } })] },
+            };
+            new GamePad(findModel("MasterCompact")).update(processor);
+            expect(processor.sysvia.setGamepadFire).not.toHaveBeenCalled();
         });
     });
 });

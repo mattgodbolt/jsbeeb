@@ -180,6 +180,16 @@ export function bbcKeyForCharacter(char) {
     return null;
 }
 
+/**
+ * How the Master Compact's keyboard types a character: as the BBC's, but `@` is shift and 0. Where the BBC has `@`, its
+ * keyboard has a blank key, which MOS 5.10 gives no character.
+ *
+ * @param {string} char one character
+ */
+export function compactKeyForCharacter(char) {
+    return char === "@" ? { key: BBC.K0, shift: true, upperCase: true } : bbcKeyForCharacter(char);
+}
+
 /** Characters the BBC prints with shift held. `!` to `)` are shift and the digit above them. */
 const ShiftedCharacters = {
     "!": BBC.K1,
@@ -257,8 +267,8 @@ export function stringToKeys(str, keyForCharacter, shiftKey, lockKey) {
     return array;
 }
 
-export function stringToBBCKeys(str) {
-    return stringToKeys(str, bbcKeyForCharacter, BBC.SHIFT, BBC.CAPSLOCK);
+export function stringToBBCKeys(str, keyForCharacter = bbcKeyForCharacter) {
+    return stringToKeys(str, keyForCharacter, BBC.SHIFT, BBC.CAPSLOCK);
 }
 
 /**
@@ -477,7 +487,12 @@ export function keyMapBuilder(machineKeys) {
     return { map, finish };
 }
 
-export function getKeyMap(keyLayout) {
+/**
+ * @param {string} keyLayout
+ * @param {function(string): ?{key: number[], shift: boolean}} [keyForCharacter] how the machine's keyboard types a
+ *     character, for the natural layout
+ */
+export function getKeyMap(keyLayout, keyForCharacter = bbcKeyForCharacter) {
     const isUKlayout = detectKeyboardLayout() === "UK";
     const { map, finish } = keyMapBuilder(BBC);
 
@@ -515,7 +530,7 @@ export function getKeyMap(keyLayout) {
         // Keyed by the character the host keyboard produces, not by where a key sits, so the
         // host's own layout never has to be guessed: press whatever gives a `@` and the BBC
         // gets a `@`.
-        const mapCharacter = characterBinder(map, bbcKeyForCharacter, ShiftMakesNoDifference);
+        const mapCharacter = characterBinder(map, keyForCharacter, ShiftMakesNoDifference);
 
         for (const char of PrintableCharacters) mapCharacter(char, char);
 

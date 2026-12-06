@@ -124,8 +124,8 @@ describe.each(["B-DFS1.2", "Master"])("readWait on a %s", (model) => {
     });
 });
 
-// Every BBC model jsbeeb has a BASIC on: the OS 1.20 machines, whatever their filing system, the US OS, MOS 0.10 and
-// the Master's MOS 3.20 with each filing system.
+// Every BBC model jsbeeb has a BASIC on: the OS 1.20 machines, whatever their filing system, the US OS, MOS 0.10,
+// the Master's MOS 3.20 with each filing system and the Compact's MOS 5.10.
 const BbcModels = [
     "B-DFS1.2",
     "B-DFS0.9",
@@ -138,8 +138,10 @@ const BbcModels = [
     "Master",
     "MasterADFS",
     "MasterANFS",
+    "MasterCompact",
 ];
-// Those whose filing system waits for ever for an empty drive; ADFS and ANFS report an error at once.
+// Those whose filing system waits for ever for an empty drive; ADFS, set to NODIR as it is by default, and ANFS report
+// an error at once.
 const DfsModels = new Set(["B-DFS1.2", "B-DFS0.9", "B1770", "B-stock", "B-US", "B-German", "Master"]);
 
 describe.each(BbcModels)("readWait on every model: %s", (model) => {

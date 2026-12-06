@@ -60,6 +60,9 @@ const KeyboardRows = 8;
 // The joystick FIRE buttons pull PB4 and PB5 low (AUG p418).
 const JoystickFire1 = 1 << 4;
 const JoystickFire2 = 1 << 5;
+const EepromData = 1 << 4;
+const EepromClock = 1 << 5;
+const eepromLines = (portbpins) => [!!(portbpins & EepromClock), !!(portbpins & EepromData)];
 
 class Via {
     constructor(cpu, scheduler, irq) {
@@ -833,11 +836,12 @@ class Via {
 }
 
 export class SysVia extends WithKeyMatrix(Via) {
-    constructor(cpu, scheduler, { video, soundChip, cmos, isMaster, initialLayout } = {}) {
+    constructor(cpu, scheduler, { video, soundChip, cmos, isMaster, hasEeprom, keyForCharacter, initialLayout } = {}) {
         super(cpu, scheduler, IrqSource.sysVia);
 
         this.IC32 = 0;
         this._initKeyMatrix(BBC.SHIFT, KeyboardColumns);
+        this.keyForCharacter = keyForCharacter;
         this.gamepadFire = 0;
         this.mouseFire = 0;
         this.fireHeld = false;
@@ -848,6 +852,8 @@ export class SysVia extends WithKeyMatrix(Via) {
         this.cmos = cmos;
         cmos.replaying = () => cpu.replaying;
         this.isMaster = isMaster;
+        this.hasEeprom = !!hasEeprom;
+        this.hasClockChip = !!isMaster && !hasEeprom;
         this.keyScanTask = this.scheduler.newTask(() => this.scanPassesHeldKey());
 
         this.reset();
@@ -878,7 +884,7 @@ export class SysVia extends WithKeyMatrix(Via) {
             ...super.snapshotState(),
             IC32: this.IC32,
             keyScanTaskOffset: this.keyScanTask.offset(),
-            ...(this.isMaster && { cmos: this.cmos.snapshotState() }),
+            ...((this.hasClockChip || this.hasEeprom) && { cmos: this.cmos.snapshotState() }),
         };
     }
 
@@ -886,9 +892,12 @@ export class SysVia extends WithKeyMatrix(Via) {
         super.restoreState(state);
         this.keyScanTask.restoreOffset(state.keyScanTaskOffset);
         this.IC32 = state.IC32;
-        if (this.isMaster) {
+        if (this.hasClockChip) {
             if (state.cmos) this.cmos.restoreState(state.cmos);
             else this.cmos.followLines(this.portbpins, this.IC32);
+        } else if (this.hasEeprom) {
+            if (state.cmos) this.cmos.restoreState(state.cmos);
+            else this.cmos.followLines(...eepromLines(this.portbpins));
         }
         this.recalculatePortAPins();
     }
@@ -901,6 +910,7 @@ export class SysVia extends WithKeyMatrix(Via) {
             keys: this.keys.slice(0, KeyboardColumns).map((rows) => Array.from(rows.subarray(0, KeyboardRows))),
             scanColumn: this.scanColumn(),
             isMaster: !!this.isMaster,
+            hasEeprom: this.hasEeprom,
         };
     }
 
@@ -913,7 +923,7 @@ export class SysVia extends WithKeyMatrix(Via) {
     }
 
     setKeyLayout(map) {
-        this.keycodeToRowCol = getKeyMap(map);
+        this.keycodeToRowCol = getKeyMap(map, this.keyForCharacter);
     }
 
     setVBlankInt(level) {
@@ -1022,6 +1032,7 @@ export class SysVia extends WithKeyMatrix(Via) {
     }
 
     rawPortB() {
+        if (this.hasEeprom) return this.cmos.sdaOut ? 0xff : ~EepromData & 0xff;
         if (this.fireHeld) return 0xff;
         return ~(this.gamepadFire | this.mouseFire) & 0xff;
     }
@@ -1036,7 +1047,8 @@ export class SysVia extends WithKeyMatrix(Via) {
 
         this.video.setScreenHwScroll((this.IC32 >> 4) & 3);
 
-        if (this.isMaster) this.cmos.writeControl(portbpins, this.portapins, this.IC32);
+        if (this.hasClockChip) this.cmos.writeControl(portbpins, this.portapins, this.IC32);
+        else if (this.hasEeprom) this.cmos.setLines(...eepromLines(portbpins));
 
         // Updating IC32 may have enabled peripherals attached to port A.
         this.recalculatePortAPins();
@@ -1048,7 +1060,7 @@ export class SysVia extends WithKeyMatrix(Via) {
         // If either keyboard or CMOS pulls a given pin low, it "wins"
         // vs. via output.
         let busval = 0xff;
-        if (this.isMaster) busval &= this.cmos.read(this.IC32);
+        if (this.hasClockChip) busval &= this.cmos.read(this.IC32);
         this.portapins &= busval;
         this.updateKeys();
     }

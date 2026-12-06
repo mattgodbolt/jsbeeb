@@ -6,7 +6,7 @@ import { Display } from "./display.js";
 import { Drives } from "./drives.js";
 import { EmulationLoop } from "./emulation-loop.js";
 import { KeyboardSetup } from "./keyboard-setup.js";
-import { Machine } from "./machine.js";
+import { fittingsFor, Machine } from "./machine.js";
 import { MachineOperations } from "./machine-operations.js";
 import { MediaLoader } from "./media-loader.js";
 import { SpeechOutput } from "./speech-output.js";
@@ -179,7 +179,8 @@ function assemble({
         noSeek: !!parsedQuery.noseek,
         cpuSpeed,
         isAtom: model.isAtom,
-        hasMusic5000: settings.hasMusic5000,
+        audioBoard: model.audioBoard,
+        hasMusic5000: fittingsFor(settings).hasMusic5000,
         muted: !!parsedQuery.mute,
     });
     onDispose(() => audioHandler.dispose());

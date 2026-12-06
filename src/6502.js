@@ -6,8 +6,9 @@ import { Tube } from "./tube.js";
 import { Adc } from "./adc.js";
 import { Scheduler } from "./scheduler.js";
 import { TouchScreen } from "./touchscreen.js";
-import { AmxMouse } from "./amx-mouse.js";
+import { AmxMouse, AmxWiring, CompactMouseWiring } from "./amx-mouse.js";
 import { TeletextAdaptor } from "./teletext_adaptor.js";
+import { DigitalJoystick } from "./digital-joystick.js";
 import { Filestore } from "./filestore.js";
 import { VdfsHost } from "./vdfs-host.js";
 import { PortBase as VdfsPortBase, VdfsRom, inertRead } from "./vdfs-protocol.js";
@@ -853,6 +854,9 @@ export class Cpu6502 extends Base6502 {
         this.hasMusic5000 = !!this.config.hasMusic5000;
         this.hasTeletextAdaptor = !!this.config.hasTeletextAdaptor;
         this.hasMidiInterface = !!this.config.hasMidiInterface;
+        if (this.hasTube && !model.takesCoProcessor) throw new Error(`The ${model.name} takes no co-processor`);
+        if ((this.hasMusic5000 || this.hasTeletextAdaptor || this.hasMidiInterface) && !model.has1MHzBus)
+            throw new Error(`The ${model.name} has no 1MHz bus for a Music 5000, teletext adaptor or MIDI interface`);
         this.teletextAdaptor = this.hasTeletextAdaptor ? new TeletextAdaptor(this) : null;
         if (this.config.vdfsStore && !model.takesServiceRoms)
             throw new Error(`VDFS is not for the ${model.name}: it is for a BBC with a MOS that takes service ROMs`);
@@ -886,11 +890,22 @@ export class Cpu6502 extends Base6502 {
             soundChip: this.soundChip,
             cmos: this.cmos,
             isMaster: this.model.isMaster,
+            hasEeprom: this.model.hasEeprom,
+            keyForCharacter: this.model.keyForCharacter,
             initialLayout: this.keyLayout,
         });
-        this.amxMouse = this.config.hasAmxMouse && !this.model.isAtom ? new AmxMouse(this.scheduler) : null;
-        this.uservia = new via.UserVia(this, this.scheduler, this.amxMouse ?? this.config.userPort);
+        this.amxMouse =
+            this.config.hasAmxMouse && !this.model.isAtom
+                ? new AmxMouse(this.scheduler, this.model.hasDigitalJoystick ? CompactMouseWiring : AmxWiring)
+                : null;
+        this.digitalJoystick = this.model.hasDigitalJoystick && !this.amxMouse ? new DigitalJoystick() : null;
+        this.uservia = new via.UserVia(
+            this,
+            this.scheduler,
+            this.amxMouse ?? this.digitalJoystick ?? this.config.userPort,
+        );
         this.amxMouse?.connect(this.uservia);
+        this.digitalJoystick?.connect(this.uservia);
         this.acia = new Acia(this, this.soundChip.toneGenerator, this.scheduler, this.relayNoise);
         this.midiAcia = this.hasMidiInterface
             ? new Midi6850(
@@ -1163,7 +1178,9 @@ export class Cpu6502 extends Base6502 {
             case 0xfe14:
                 return this.serial.read(addr);
             case 0xfe18:
-                return this.model.isMaster ? this.adconverter.read(addr) : this.handleEconetStationId();
+                if (!this.model.isMaster) return this.handleEconetStationId();
+                if (this.model.hasAdc) return this.adconverter.read(addr);
+                break;
             case 0xfe1c:
                 if (!this.model.isMaster) return this.handleEconetStationId();
                 break;
@@ -1232,7 +1249,7 @@ export class Cpu6502 extends Base6502 {
             case 0xfed4:
             case 0xfed8:
             case 0xfedc:
-                if (!this.model.isMaster) return this.adconverter.read(addr);
+                if (!this.model.isMaster && this.model.hasAdc) return this.adconverter.read(addr);
                 break;
             case 0xfee0:
             case 0xfee4:
@@ -1335,7 +1352,9 @@ export class Cpu6502 extends Base6502 {
             case 0xfe0c:
                 return this.acia.peek(addr);
             case 0xfe18:
-                return isMaster ? this.adconverter.peek(addr) : this.econetStationId();
+                if (!isMaster) return this.econetStationId();
+                if (this.model.hasAdc) return this.adconverter.peek(addr);
+                break;
             case 0xfe1c:
                 if (!isMaster) return this.econetStationId();
                 break;
@@ -1404,7 +1423,7 @@ export class Cpu6502 extends Base6502 {
             case 0xfed4:
             case 0xfed8:
             case 0xfedc:
-                if (!isMaster) return this.adconverter.peek(addr);
+                if (!isMaster && this.model.hasAdc) return this.adconverter.peek(addr);
                 break;
             case 0xfee0:
             case 0xfee4:
@@ -1471,7 +1490,10 @@ export class Cpu6502 extends Base6502 {
             case 0xfe14:
                 return this.serial.write(addr, b);
             case 0xfe18:
-                if (this.model.isMaster) return this.adconverter.write(addr, b);
+                if (this.model.isMaster) {
+                    if (this.model.hasAdc) this.adconverter.write(addr, b);
+                    return;
+                }
                 if (this.econet) this.setEconetNmiEnabled(false);
                 break;
             case 0xfe1c:
@@ -1553,7 +1575,7 @@ export class Cpu6502 extends Base6502 {
             case 0xfed4:
             case 0xfed8:
             case 0xfedc:
-                if (!this.model.isMaster) return this.adconverter.write(addr, b);
+                if (!this.model.isMaster && this.model.hasAdc) return this.adconverter.write(addr, b);
                 break;
             case 0xfee0:
             case 0xfee4:

@@ -88,6 +88,7 @@ function hostInputs(cpu) {
         gamepad,
         mouse,
         amxButtons: cpu.amxMouse?.buttons ?? 0,
+        joystickLines: cpu.digitalJoystick?.lines ?? 0,
         resetting: !cpu.resetLine,
     };
 }
@@ -106,6 +107,8 @@ function withInput(host, input) {
             };
         case "amxButtons":
             return { ...host, amxButtons: input.buttons };
+        case "digitalJoystick":
+            return { ...host, joystickLines: input.lines };
         case "break":
             return { ...host, resetting: input.down };
         default:
@@ -126,16 +129,18 @@ function hostChanges(from, to) {
         if (pressed !== from.mouse[button]) changes.push({ kind: "joystickButton", button, pressed });
     });
     if (from.amxButtons !== to.amxButtons) changes.push({ kind: "amxButtons", buttons: to.amxButtons });
+    if (from.joystickLines !== to.joystickLines) changes.push({ kind: "digitalJoystick", lines: to.joystickLines });
     if (from.resetting !== to.resetting) changes.push({ kind: "break", down: to.resetting });
     return changes;
 }
 
 // Before the machine's own restore, as restoreSessionSnapshot puts the keys back, so that its VIA scans these.
-function restoreHostInputs(cpu, { keyboard, gamepad, mouse, amxButtons, resetting }) {
+function restoreHostInputs(cpu, { keyboard, gamepad, mouse, amxButtons, joystickLines, resetting }) {
     cpu.keyboardInterface.restoreKeyboard(keyboard);
     cpu.sysvia.setGamepadFire(...gamepad);
     mouse.forEach((pressed, button) => cpu.sysvia.setJoystickButton(button, pressed));
     cpu.amxMouse?.setButtons(amxButtons);
+    cpu.digitalJoystick?.setLines(joystickLines);
     cpu.setReset(resetting);
 }
 
@@ -200,9 +205,9 @@ export class InputLog {
 
     _devices() {
         const { cpu } = this;
-        const { keyboardInterface, sysvia, adconverter, touchScreen, amxMouse, acia, fdc } = cpu;
+        const { keyboardInterface, sysvia, adconverter, touchScreen, amxMouse, digitalJoystick, acia, fdc } = cpu;
         const devices = [cpu, keyboardInterface, sysvia, adconverter, touchScreen, sysvia.cmos, acia, ...fdc.drives];
-        return amxMouse ? [...devices, amxMouse] : devices;
+        return [...devices, amxMouse, digitalJoystick].filter(Boolean);
     }
 
     /** Stops every device the host reaches recording into this log, so that nothing keeps it growing. */

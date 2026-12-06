@@ -52,7 +52,7 @@ describe("what a drop carries", () => {
 });
 
 describe("where a drop goes", () => {
-    it.each(["game.ssd", "game.DSD", "game.hfe", "tape.uef", "state.json", "state.snp"])(
+    it.each(["game.ssd", "game.DSD", "game.ads", "game.hfe", "tape.uef", "state.json", "state.snp"])(
         "opens %s dropped on its own as itself",
         async (name) => {
             const dropped = top(name);
