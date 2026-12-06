@@ -95,10 +95,11 @@ await beeb.keyboard.type("RUN\r");
 - [ ] A `jsbeeb/web` entry with no Node imports
 - [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, shared audio, one snapshot format,
       `MachineSession` on the same facets, the rest of #1956's list for tier 1 (including per-machine keymap and
-      gamepads, archive sources by default, `screenshot`, a promise from `keyboard.type()`, which focused elements
-      keep their keys from the machine, now the site's selectors in `KeyboardSetup`, fittings chosen more finely than
-      the model implies, and each machine's initial CMOS and EEPROM contents, which come from the model today), and
-      the design of Owlet's facets, frame hook and host clock (#1958)
+      gamepads; archive sources by default; `screenshot`; a promise from `keyboard.type()`; which focused elements
+      keep their keys from the machine, now the site's selectors in `KeyboardSetup`; fittings chosen more finely than
+      the model implies, such as which co-processor; and each machine's initial CMOS and EEPROM contents apart from
+      the store that keeps them, the model's defaults today), and the design of Owlet's facets, frame hook and host
+      clock (#1958)
 - [ ] Owlet's facets, frame hook and host clock built, on a `MachineSession` split into a shared part and a Node shell
 - [ ] Public exports for the helpers Owlet imports from `jsbeeb/src` (BASIC, disc, models, keymap, test machine;
       #1958), added to the kept exports
