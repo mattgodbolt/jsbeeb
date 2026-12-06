@@ -1,7 +1,7 @@
 import { isMac } from "./keyboard.js";
 
 /**
- * Every shortcut jsbeeb answers. The handlers in keyboard-setup.js and the page's own help are made from this, and
+ * Every shortcut jsbeeb answers. The machine's handlers and the page's own help are made from this, and
  * the README is checked against it, so a shortcut cannot be added without appearing in all three.
  *
  * All of them are on Alt, because Ctrl belongs to the emulated machine: Ctrl-B is VDU 2 on a
@@ -30,6 +30,28 @@ export const Shortcuts = [
     { combo: "Alt-C", key: "C", run: "openMediaTape", description: "Media window, aimed at the cassette" },
     { combo: "Alt-1 to Alt-8", description: "Hold accessibility switch 1 to 8 down (user port PB0 to PB7)" },
 ];
+
+const ShortcutRuns = {
+    toggleDebugger: ({ dbgr }) => dbgr.toggleDebugger(),
+    toggleDebugPanels: ({ dbgr }) => dbgr.togglePanels(),
+    togglePause: ({ loop }) => (loop.isRunning() ? loop.stop(false) : loop.go()),
+    toggleFast: ({ loop }) => loop.toggleFastAsPossible(),
+    openPrinter: ({ frontPanel }) => frontPanel.checkPrinterWindow(),
+    openRewind: ({ rewindUI }) => rewindUI.open(),
+    openMediaDrive: ({ mediaWindow }, shift) => mediaWindow.openFor(shift ? 1 : 0),
+    openMediaTape: ({ mediaWindow }) => mediaWindow.openFor("tape"),
+};
+
+/**
+ * The machine's shortcuts for every row with a `key`, run on the page's parts as `page()` gives them when the key is
+ * pressed, since the machine is built before them: `{ dbgr, loop, frontPanel, rewindUI, mediaWindow }`.
+ */
+export function pageShortcuts(page) {
+    return Shortcuts.filter(({ key }) => key).map(({ key, run }) => ({
+        key,
+        run: (shift) => ShortcutRuns[run](page(), shift),
+    }));
+}
 
 /** A shortcut, or text naming some, as the keyboard prints it: ⌥ and ⇧ on a Mac. */
 export function shortcutLabel(text, mac = isMac) {

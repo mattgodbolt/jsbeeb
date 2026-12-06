@@ -34,7 +34,7 @@ import { Boot } from "./web/autoboot.js";
 import { RunControls } from "./web/run-controls.js";
 import { exposeConsoleSurface } from "./web/console-surface.js";
 import { TouchKeyboard } from "./web/touch-keyboard.js";
-import { labelPageShortcuts } from "./web/shortcuts.js";
+import { labelPageShortcuts, pageShortcuts } from "./web/shortcuts.js";
 import { FrontPanel } from "./web/front-panel.js";
 import { UrlState } from "./web/url-state.js";
 import { Modals } from "./web/modals.js";
@@ -201,14 +201,7 @@ const {
     gamepad,
     midiOutput,
     vdfsStore: model.takesServiceRoms ? (desktopVdfsStore(parsedQuery) ?? browserVdfsStore(parsedQuery)) : null,
-    keys: panelKeys,
-    actions: {
-        toggleDebugger: () => dbgr.toggleDebugger(),
-        toggleDebugPanels: () => dbgr.togglePanels(),
-        openRewind: () => rewindUI.open(),
-        openPrinter: () => frontPanel.checkPrinterWindow(),
-        openMedia: (target) => mediaWindow.openFor(target),
-    },
+    shortcuts: pageShortcuts(() => ({ dbgr, loop, frontPanel, rewindUI, mediaWindow })),
     isSnapshotFile,
     loadSnapshot: (file, buffer) => snapshots.loadStateFromFile(file, buffer),
     confirm: (...question) => modals.confirm(...question),
@@ -221,6 +214,7 @@ const {
     onMissingVideoNula: answerMissingVideoNula({ inSession: () => !!loop.lockstep, settings }),
     onNulaOverComposite: answerNulaOverComposite({ switchToRgb: () => settings.set({ displayMode: DisplayMode.rgb }) }),
 });
+panelKeys.answerWhileStopped(document, loop);
 operations.addEventListener(InitialisedEvent.type, () => dbgr.setCpu(processor));
 inputs.addEventListener(ScreenClickEvent.type, (click) => {
     const { x, y, mouseEvent } = click;
