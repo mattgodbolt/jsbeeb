@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import { filesUnder, RepoRoot } from "../helpers/repo-files.js";
 
+const AlsoTheDomsTypes = ["error"];
+
 const sources = (folder) =>
     filesUnder(folder)
         .filter((file) => file.endsWith(".js"))
@@ -24,8 +26,9 @@ describe("our own events", () => {
     });
 
     it("are named by their class, not by a bare string", () => {
+        const ownNames = types.filter((type) => !AlsoTheDomsTypes.includes(type));
         const bare = new RegExp(
-            String.raw`(?:addEventListener|removeEventListener|new (?:Custom)?Event)\(\s*"(${types.join("|")})"`,
+            String.raw`(?:addEventListener|removeEventListener|new (?:Custom)?Event)\(\s*"(${ownNames.join("|")})"`,
         );
         expect(code.filter(({ text }) => bare.test(text)).map(({ file }) => file)).toEqual([]);
     });
