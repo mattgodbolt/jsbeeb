@@ -5,7 +5,7 @@ import { Drives, TracksChangedEvent } from "../../src/web/drives.js";
 import { DiscLayout } from "../../src/disc.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { discFor } from "../../src/fdc.js";
-import { fakeFdc, ssdImage, teardownDom } from "./helpers.js";
+import { captureDownloads, fakeFdc, ssdImage, teardownDom } from "./helpers.js";
 import { fmDiscWithSector } from "../helpers/disc-builders.js";
 
 function fakeDisc({ name = "game.ssd", savesChanges = false, is40Track = false } = {}) {
@@ -153,6 +153,18 @@ describe("Drives", () => {
             const image = await drives.sectorImage(0, { confirm });
             expect(image.length).toBe(ssdImage().length);
             expect(confirm).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ["a.ssd", "a.ssd", "a.hfe"],
+            ["", "disc1.ssd", "disc1.hfe"],
+        ])("name a disc called %j after itself or, with no name, its drive", async (name, ssdName, hfeName) => {
+            const downloads = captureDownloads();
+            const drives = make();
+            drives.putDiscIn(1, discFor(name, ssdImage()));
+            await drives.downloadSsdOrDsd(1, { confirm });
+            drives.downloadHfe(1);
+            expect(downloads().map((file) => file.name)).toEqual([ssdName, hfeName]);
         });
 
         it.each([
