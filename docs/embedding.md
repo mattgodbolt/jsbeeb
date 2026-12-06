@@ -45,7 +45,7 @@ await beeb.keyboard.type("RUN\r");
 ```
 
 - `beeb`: `start`, `pause`, `reset`, `snapshot`, `restore`, `screenshot`, `focus`, `destroy`. Events: `notice`,
-  `error`, `audiostate`, `lights`.
+  `error` (media that could not be loaded), `audiostate`, `lights`.
 - Facets: `keyboard`, `media`. Owlet has asked (#1958) for `registers`, `memory`, `cycles`, `debug`, video state, a
   frame hook and a host-driven clock (`run(cycles)` in place of real time); they are designed with tier 1 and built as
   Owlet needs them. `MachineSession` drives the same facets, and snapshots are one format in Node and the browser.
@@ -66,8 +66,8 @@ await beeb.keyboard.type("RUN\r");
 - Kept, with tests: the stable parameters and media forms, the `bbc.godbolt.org` redirect, the exports of `jsbeeb`,
   `jsbeeb/web`, `jsbeeb/player-client` and `jsbeeb/machine-session` with their types, protocol version 1, and every
   documented snapshot version.
-- Not kept: `jsbeeb/src/*`, `beeb.processor`, tuning and debug parameters, cycle-exact replay across versions, the
-  full site's look.
+- Not kept: `jsbeeb/src/*`, `beeb.processor`, a notice's `quietKey` (the site's storage key), tuning and debug
+  parameters, cycle-exact replay across versions, the full site's look.
 - One npm package. A break takes `!` and a major. Something deprecated warns and lasts until the next major. Changes
   are announced on a pinned issue.
 - Bundling jsbeeb brings the GPL; framing it does not.

@@ -9,6 +9,7 @@ import { describeRef } from "../../src/web/media-catalogue.js";
 import { MicrophoneEvent, MicrophoneState, ScreenClickEvent } from "../../src/web/analogue-inputs.js";
 import { AudioStateEvent } from "../../src/web/audio-handler.js";
 import { LoadFailureEvent } from "../../src/web/machine-operations.js";
+import { LightsEvent } from "../../src/web/lights.js";
 import { NoticeEvent } from "../../src/notice.js";
 import { DefaultStationId } from "../../src/econet.js";
 import { buildMachine } from "../../src/web/build-machine.js";
@@ -65,6 +66,15 @@ describe("buildMachine", () => {
             expect(KnownPageLookups.filter((module) => !PageLookup.test(code(module)))).toEqual([]);
             expect(ours.filter((module) => /\blocalStorage\b/.test(code(module)))).toEqual([]);
         });
+    });
+
+    it("names the events an embedder hears as docs/embedding.md does", () => {
+        expect([NoticeEvent, LoadFailureEvent, AudioStateEvent, LightsEvent].map(({ type }) => type)).toEqual([
+            "notice",
+            "error",
+            "audiostate",
+            "lights",
+        ]);
     });
 
     describe("on a page", () => {
