@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { IrqSource, NmiSource } from "../../src/6502.js";
+import { MidiInterrupt } from "../../src/machine-spec.js";
 import { Midi6850 } from "../../src/midi-6850.js";
 import { Scheduler } from "../../src/scheduler.js";
 
@@ -63,33 +64,34 @@ describe("Midi6850", () => {
         expect(midi.peek(0xfc00)).toBe(0x02);
     });
 
-    it("routes the transmit-empty interrupt to NMI without asserting IRQ", () => {
+    it.each([
+        [MidiInterrupt.none, 0, false],
+        [MidiInterrupt.irq, IrqSource.midi, false],
+        [MidiInterrupt.nmi, 0, true],
+    ])("with the interrupt pin on %s, routes the transmit-empty interrupt there alone", (pin, irq, nmi) => {
         const scheduler = new Scheduler();
         const cpu = { interrupt: 0, setNmi: vi.fn() };
-        const midi = new Midi6850(cpu, scheduler, 2_000_000, { sendByte: vi.fn() }, "nmi", NmiSource.midi);
+        const midi = new Midi6850(cpu, scheduler, 2_000_000, { sendByte: vi.fn() }, pin, NmiSource.midi);
 
         midi.write(0xfc00, 0x20);
         expect(midi.peek()).toBe(0x82);
-        expect(cpu.interrupt & IrqSource.midi).toBe(0);
-        expect(cpu.setNmi).toHaveBeenLastCalledWith(NmiSource.midi, true);
+        expect(cpu.interrupt & IrqSource.midi).toBe(irq);
+        expect(cpu.setNmi).toHaveBeenLastCalledWith(NmiSource.midi, nmi);
 
         midi.write(0xfc01, 0x90);
-        expect(cpu.setNmi).toHaveBeenLastCalledWith(NmiSource.midi, false);
-        scheduler.polltime(640);
-        expect(cpu.setNmi).toHaveBeenLastCalledWith(NmiSource.midi, true);
         expect(cpu.interrupt & IrqSource.midi).toBe(0);
+        expect(cpu.setNmi).toHaveBeenLastCalledWith(NmiSource.midi, false);
+
+        scheduler.polltime(640);
+        expect(cpu.interrupt & IrqSource.midi).toBe(irq);
+        expect(cpu.setNmi).toHaveBeenLastCalledWith(NmiSource.midi, nmi);
     });
 
-    it("leaves the interrupt pin disconnected by default", () => {
-        const scheduler = new Scheduler();
+    it("knows no other interrupt pin", () => {
         const cpu = { interrupt: 0, setNmi: vi.fn() };
-        const midi = new Midi6850(cpu, scheduler, 2_000_000, { sendByte: vi.fn() }, "none", NmiSource.midi);
-
-        midi.write(0xfc00, 0x20);
-
-        expect(midi.peek()).toBe(0x82);
-        expect(cpu.interrupt & IrqSource.midi).toBe(0);
-        expect(cpu.setNmi).toHaveBeenLastCalledWith(NmiSource.midi, false);
+        expect(() => new Midi6850(cpu, new Scheduler(), 2_000_000, null, "firq", NmiSource.midi)).toThrow(
+            "Unknown MIDI interrupt: firq",
+        );
     });
 
     it("restores the transmit-complete deadline", () => {

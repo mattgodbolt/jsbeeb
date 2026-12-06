@@ -104,10 +104,12 @@ describe("Settings", () => {
             window.localStorage.audioOutput = "sideways";
             window.localStorage.speakerAmount = "loud";
             window.localStorage.midiInterrupt = "fast";
+            window.localStorage.displayMode = "sepia";
             const settings = make();
             expect(settings.audioOutput).toBe("speaker");
             expect(settings.speakerAmount).toBe(1);
             expect(settings.midiInterrupt).toBe("none");
+            expect(settings.displayMode).toBe("rgb");
         });
 
         it("resolves the model and the fittings", () => {
