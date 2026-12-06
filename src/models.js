@@ -38,6 +38,7 @@ class Model {
         hasAdc = !isAtom,
         hasDigitalJoystick,
         hasCompactKeyboard,
+        autobootShiftMs = 1000,
         audioBoard = DefaultAudioBoard,
         takesCoProcessor = !isAtom,
         has1MHzBus = !isAtom,
@@ -82,6 +83,9 @@ class Model {
         // Two of those 60 Hz scans, 33 ms, with margin: the ROM wants a key seen up
         // twice before it takes the next.
         this.pasteReleaseGapMs = this.isAtom ? 40 : 0;
+        // How long the page holds SHIFT to boot a disc after a power-on reset: past the MOS's auto-boot service call,
+        // which reads it.
+        this.autobootShiftMs = autobootShiftMs;
         this.Fdc = fdc;
         this.fdcVariant = fdcVariant;
         // Every model is built with a disc controller; an Atom has drives on it only with the DOS ROM.
@@ -293,6 +297,8 @@ export const allModels = [
         hasAdc: false,
         hasDigitalJoystick: true,
         hasCompactKeyboard: true,
+        // MOS 5.10 clears sideways RAM banks 4 to 7 on a power-on reset as well, so asks for the boot at about 1,160 ms.
+        autobootShiftMs: 1500,
         audioBoard: "compact",
         takesCoProcessor: false,
         // Its cartridge port gives a 2MHz bus, which is not the same.

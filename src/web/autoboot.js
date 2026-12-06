@@ -21,8 +21,7 @@ export class Autoboot {
     boot() {
         console.log("Autobooting disc");
 
-        // Shift-break simulation, hold SHIFT for 1000ms.
-        this.sendKeys([BBC.SHIFT, 1000], false);
+        this.sendKeys([BBC.SHIFT, this.model.autobootShiftMs], false);
     }
 
     type(keys) {
