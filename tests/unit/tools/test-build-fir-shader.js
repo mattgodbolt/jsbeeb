@@ -1,10 +1,15 @@
-import { readFileSync } from "fs";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, it, expect } from "vitest";
 
-import { applyFirCoefficients, applyLumaCoefficients } from "../../../tools/vite-plugin-fir-shader.js";
+import {
+    applyFirCoefficients,
+    applyLumaCoefficients,
+    generateShader,
+    ShaderPath,
+} from "../../../tools/build-fir-shader.js";
 import { LumaTaps } from "../../../tools/luma-fir-generator.js";
-
-const ShaderPath = new URL("../../../src/video-filters/shaders/pal-composite.frag.glsl", import.meta.url);
+import { RepoRoot } from "../../helpers/repo-files.js";
 
 const Section = `    // BEGIN_FIR_COEFFICIENTS
     // Cutoff: 2.0
@@ -63,11 +68,6 @@ describe.each([
         expect(() => apply(`// BEGIN_${marker}\n`)).toThrow("Unpaired");
         expect(() => apply(`// END_${marker}\n`)).toThrow("Unpaired");
     });
-
-    it("leaves the shipped shader with every tap initialised", () => {
-        const { code, taps: filled } = apply(readFileSync(ShaderPath, "utf8"));
-        expect(assignedIndices(code, array)).toEqual([...Array(filled).keys()]);
-    });
 });
 
 describe("chroma FIR section", () => {
@@ -97,5 +97,17 @@ describe("luma FIR section", () => {
         const both = `void main() {\n${Section}\n\n${LumaSection}\n}\n`;
         expect(applyLumaCoefficients(both).code).toContain(Section);
         expect(applyFirCoefficients(both).code).toContain(LumaSection);
+    });
+});
+
+describe("the checked-in shader", () => {
+    it("is what its generators give", () => {
+        const checkedIn = readFileSync(path.join(RepoRoot, ShaderPath), "utf8");
+        expect(generateShader(checkedIn)).toBe(checkedIn);
+    });
+
+    it("cannot be generated without both sections", () => {
+        expect(() => generateShader(LumaSection)).toThrow("lacks a FIR or LUMA coefficient section");
+        expect(() => generateShader(Section)).toThrow("lacks a FIR or LUMA coefficient section");
     });
 });

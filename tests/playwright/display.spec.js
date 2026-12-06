@@ -5,7 +5,6 @@ import { expect, test } from "@playwright/test";
 import { createServer } from "vite";
 
 import { chromeArgs } from "../../tools/chrome-gl.js";
-import { firShaderPlugin } from "../../tools/vite-plugin-fir-shader.js";
 import { RepoRoot } from "../helpers/repo-files.js";
 
 let server;
@@ -20,7 +19,6 @@ test.beforeAll(async () => {
         root: RepoRoot,
         logLevel: "silent",
         appType: "custom",
-        plugins: [firShaderPlugin()],
         server: { host: "127.0.0.1", port: 0, hmr: false, ws: false },
     });
     await server.listen();

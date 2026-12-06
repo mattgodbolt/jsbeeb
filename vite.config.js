@@ -2,7 +2,6 @@ import { execFileSync } from "node:child_process";
 import browserslistToEsbuild from "browserslist-to-esbuild";
 import { VitePWA } from "vite-plugin-pwa";
 import { configDefaults, defineConfig } from "vitest/config";
-import { firShaderPlugin } from "./tools/vite-plugin-fir-shader.js";
 import { rendezvousPlugin } from "./rendezvous/vite-plugin.js";
 import { analyticsPlugin } from "./tools/vite-plugin-analytics.js";
 import { browserFloorPlugin } from "./tools/vite-plugin-browser-floor.js";
@@ -41,7 +40,6 @@ export default defineConfig({
     base: "./", // Use relative paths for Electron compatibility
     plugins: [
         htmlIncludesPlugin(),
-        firShaderPlugin(),
         rendezvousPlugin(),
         analyticsPlugin(),
         browserFloorPlugin(),

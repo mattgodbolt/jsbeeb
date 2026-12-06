@@ -1,7 +1,8 @@
+#!/usr/bin/env node
 /**
- * Vite plugin to auto-generate FIR filter coefficients in GLSL shaders at build time.
- *
- * Looks for marked sections in .glsl files. The chroma section names its own parameters:
+ * Fills in the FIR coefficients of the PAL composite shader, which are checked in, from the parameters between its
+ * markers, or with --check says whether the shader holds what the generators give. The chroma section names its own
+ * parameters:
  *   // BEGIN_FIR_COEFFICIENTS
  *   // Cutoff: 2.217
  *   const int FIRTAPS = 51;
@@ -17,7 +18,8 @@
  *   // END_LUMA_COEFFICIENTS
  */
 
-import { readFileSync } from "fs";
+import fs from "node:fs";
+
 import { generateFirCoefficients } from "./fir-generator.js";
 import { generateLumaCoefficients, LumaTaps } from "./luma-fir-generator.js";
 
@@ -136,60 +138,41 @@ export function applyLumaCoefficients(code) {
     return replaced === null ? null : { code: replaced, taps: LumaTaps };
 }
 
+export const ShaderPath = "src/video-filters/shaders/pal-composite.frag.glsl";
+
 /**
- * Vite plugin for FIR coefficient generation.
+ * @param {string} code - GLSL source with both marked sections
+ * @returns {string} the source with both sections regenerated
+ * @throws {Error} when either section is missing or malformed
  */
-export function firShaderPlugin() {
-    return {
-        name: "fir-shader-transform",
-        enforce: "pre", // Run before Vite's internal transforms
+export function generateShader(code) {
+    const chroma = applyFirCoefficients(code);
+    const luma = chroma && applyLumaCoefficients(chroma.code);
+    if (!luma) throw new Error(`${ShaderPath} lacks a FIR or LUMA coefficient section`);
+    return luma.code;
+}
 
-        load(id) {
-            // Only process .glsl files with ?raw suffix
-            if (!id.includes(".glsl?raw")) {
-                return null;
-            }
+function main(args) {
+    const checkedIn = fs.readFileSync(ShaderPath, "utf8");
+    const generated = generateShader(checkedIn);
+    if (args.includes("--check")) {
+        if (generated !== checkedIn) {
+            console.error(`${ShaderPath} is not what its FIR generators give: run npm run build:fir-shader`);
+            return 1;
+        }
+        console.log(`${ShaderPath} matches its FIR generators`);
+        return 0;
+    }
+    fs.writeFileSync(ShaderPath, generated);
+    console.log(`Wrote ${ShaderPath}`);
+    return 0;
+}
 
-            // Remove query parameters to get the actual file path
-            const filePath = id.split("?")[0];
-            const fileName = filePath.split("/").pop();
-
-            // Read the file
-            let code;
-            try {
-                code = readFileSync(filePath, "utf-8");
-            } catch (err) {
-                console.error(`[FIR Plugin] Failed to read ${filePath}:`, err);
-                return null;
-            }
-
-            let chroma;
-            let luma;
-            try {
-                chroma = applyFirCoefficients(code);
-                luma = applyLumaCoefficients(chroma ? chroma.code : code);
-            } catch (err) {
-                console.warn(`[FIR Plugin] ${err instanceof Error ? err.message : err} in ${filePath}`);
-                return null;
-            }
-            if (!chroma && !luma) {
-                return null;
-            }
-
-            if (chroma) {
-                console.log(`[FIR Plugin] Generated ${chroma.taps}-tap filter @ ${chroma.cutoff} MHz for ${fileName}`);
-            }
-            if (luma) {
-                console.log(`[FIR Plugin] Generated ${luma.taps}-tap luma filter for ${fileName}`);
-            }
-
-            // Return as a JavaScript module exporting the string.
-            // moduleType is required by Vite 8+ for non-.js file extensions.
-            return {
-                code: `export default ${JSON.stringify((luma ?? chroma).code)}`,
-                map: null,
-                moduleType: "js",
-            };
-        },
-    };
+if (import.meta.main) {
+    try {
+        process.exit(main(process.argv.slice(2)));
+    } catch (error) {
+        console.error(error.message);
+        process.exit(1);
+    }
 }

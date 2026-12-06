@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { buildPattern, eachPixel, pixelAt, renderJobs, TextureSize } from "./render.js";
-import { applyFirCoefficients, applyLumaCoefficients } from "../../tools/vite-plugin-fir-shader.js";
 import { LumaTaps } from "../../tools/luma-fir-generator.js";
 import { PalCyclesPerLine, PalPhasePerLine } from "../../src/video.js";
 import { ModelBChromaThreshold } from "../../src/video-filters/pal-composite.js";
@@ -64,7 +63,6 @@ const LineBases = [0, 1, 2, 3, FarLine - 1];
 const PalHarness = {
     vert: "pal-composite.vert.glsl",
     frag: "pal-composite.frag.glsl",
-    prepareFragment: (source) => applyLumaCoefficients(applyFirCoefficients(source).code).code,
     constants: { cyclesPerLine: PalCyclesPerLine, phasePerLine: PalPhasePerLine },
     setup(gl, program, constants) {
         return {

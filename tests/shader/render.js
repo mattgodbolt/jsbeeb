@@ -24,8 +24,6 @@ const ShaderDir = new URL("../../src/video-filters/shaders/", import.meta.url);
  * @typedef {object} FilterHarness
  * @property {string} vert vertex shader file name within src/video-filters/shaders
  * @property {string} frag fragment shader file name within src/video-filters/shaders
- * @property {(source: string) => string} [prepareFragment] the build step the
- *     app applies to the fragment source, if it has one
  * @property {boolean} [nearestSampling] as the filter's display config says
  * @property {object} [constants] JSON-serialisable values `setup` and `bind` may read
  * @property {(gl: WebGLRenderingContext, program: WebGLProgram, constants: object) => object} setup
@@ -138,8 +136,7 @@ export function buildPattern({
  */
 function buildHarness(filter, jobs) {
     const vert = readFileSync(new URL(filter.vert, ShaderDir), "utf8");
-    const rawFrag = readFileSync(new URL(filter.frag, ShaderDir), "utf8");
-    const frag = filter.prepareFragment ? filter.prepareFragment(rawFrag) : rawFrag;
+    const frag = readFileSync(new URL(filter.frag, ShaderDir), "utf8");
 
     const toBase64 = (bytes) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
     // A method written in shorthand prints without the keyword that would make
