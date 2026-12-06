@@ -8,8 +8,7 @@ import { PanelArrangement } from "../../src/web/floating-panel.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { findModel } from "../../src/models.js";
 
-const settingsFor = (model, overrides) => ({
-    model,
+const settingsFor = (overrides) => ({
     displayMode: "rgb",
     keyLayout: "physical",
     tubeCpuMultiplier: 1,
@@ -57,7 +56,7 @@ export function built(settings = {}, options = {}) {
     return buildMachine({
         canvas,
         model,
-        settings: settingsFor(model, settings),
+        settings: settingsFor(settings),
         parsedQuery: { glEnabled: false, noseek: true },
         cmosStorage: () => window.localStorage,
         recent: new RecentMedia(null),

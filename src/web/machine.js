@@ -9,6 +9,7 @@ import { errorText, NoticeEvent } from "../notice.js";
  * and flag decisions are testable on their own.
  */
 export function buildEmulationConfig({
+    model,
     settings,
     parsedQuery,
     keyLayout,
@@ -25,12 +26,12 @@ export function buildEmulationConfig({
         cpuMultiplier,
         tubeCpuMultiplier: settings.tubeCpuMultiplier,
         videoCyclesBatch: parsedQuery.videoCyclesBatch,
-        tube: settings.coProcessor ? tubeModelFor(settings.model) : null,
+        tube: settings.coProcessor ? tubeModelFor(model) : null,
         hasMusic5000: settings.hasMusic5000,
         hasTeletextAdaptor: settings.hasTeletextAdaptor,
         hasAmxMouse: settings.hasAmxMouse,
         vdfsStore,
-        hasMidiInterface: settings.hasMidiInterface && !settings.model.isAtom,
+        hasMidiInterface: settings.hasMidiInterface && !model.isAtom,
         midiAddress: settings.midiAddress,
         midiInterrupt: settings.midiInterrupt,
         midiOutput,
@@ -88,6 +89,7 @@ export class Machine {
         );
 
         this.spec = buildEmulationConfig({
+            model,
             settings,
             parsedQuery,
             keyLayout,
