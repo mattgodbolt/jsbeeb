@@ -6,6 +6,26 @@ import { calculateMouseCoordinates } from "../mouse-coordinates.js";
 
 const AdcChannelCount = 4;
 
+export const MicrophoneState = Object.freeze({
+    requesting: "requesting",
+    connected: "connected",
+    failed: "failed",
+    noChannel: "noChannel",
+});
+
+/** How turning the microphone on went; on `failed` and `noChannel` it is off again, and `reason` says why it failed. */
+export class MicrophoneEvent extends Event {
+    static type = "microphone";
+
+    constructor({ state, reason }) {
+        super(MicrophoneEvent.type);
+        /** @type {string} */
+        this.state = state;
+        /** @type {string | undefined} */
+        this.reason = reason;
+    }
+}
+
 /**
  * A left click (`mousedown`) or right click (`contextmenu`) on the screen, at `x` and `y` 0 to 1 across and down it,
  * offered before the machine or the browser has it; a listener that calls `preventDefault()` takes it.
@@ -36,26 +56,18 @@ export class AnalogueInputs extends EventTarget {
      * @param {HTMLCanvasElement} options.screenCanvas - the screen, which mouse positions are measured across
      * @param {HTMLElement} options.monitor - the element whose mouse events reach the machine, the screen or around it
      * @param {() => Gamepad[]} options.getGamepads
-     * @param {import("./settings.js").Settings} options.settings
      * @param {object} options.audioHandler - woken by any mouse event on the monitor
      * @param {(notice: { message: string, title: string }) => void} options.onNotice
-     * @param {(status: string) => void} options.onMicrophoneStatus - told how asking for the microphone went
+     * @param {(state: string, reason?: string) => void} options.onMicrophone - told how turning the microphone on went,
+     *   a MicrophoneState
      */
-    constructor({
-        processor,
-        screenCanvas,
-        monitor,
-        getGamepads,
-        settings,
-        audioHandler,
-        onNotice,
-        onMicrophoneStatus,
-    }) {
+    constructor({ processor, screenCanvas, monitor, getGamepads, audioHandler, onNotice, onMicrophone }) {
         super();
         this.processor = processor;
-        this.settings = settings;
         this.onNotice = onNotice;
-        this.onMicrophoneStatus = onMicrophoneStatus;
+        this.onMicrophone = onMicrophone;
+        this.mouseJoystick = false;
+        this.microphoneChannel = undefined;
 
         this.gamepadSource = new GamepadSource(getGamepads);
         // Create MicrophoneInput but don't enable by default
@@ -87,7 +99,7 @@ export class AnalogueInputs extends EventTarget {
             if (processor.touchScreen) processor.touchScreen.onMouse(x, y, evt.buttons);
 
             // Handle mouse joystick if enabled
-            if (settings.mouseJoystickEnabled && this.mouseJoystickSource.isEnabled()) {
+            if (this.mouseJoystick && this.mouseJoystickSource.isEnabled()) {
                 // Use the API methods instead of direct manipulation
                 this.mouseJoystickSource.onMouseMove(x, y);
 
@@ -118,7 +130,7 @@ export class AnalogueInputs extends EventTarget {
         this.microphoneInput.dispose();
     }
 
-    /** Helper to manage ADC source configuration */
+    /** Gives the analogue channels to the mouse joystick (0 and 1) and the microphone (its channel, if any). */
     updateAdcSources(mouseJoystickEnabled, microphoneChannel) {
         const { processor } = this;
         // The settings stay as they are for the next machine that has an ADC.
@@ -128,6 +140,8 @@ export class AnalogueInputs extends EventTarget {
         const microphoneChannelExists =
             Number.isInteger(microphoneChannel) && microphoneChannel >= 0 && microphoneChannel < AdcChannelCount;
         if (microphoneChannelExists) sources[microphoneChannel] = this.microphoneInput;
+        this.mouseJoystick = mouseJoystickEnabled;
+        this.microphoneChannel = microphoneChannelExists ? microphoneChannel : undefined;
 
         processor.adconverter.setChannelSources(sources);
         this.mouseJoystickSource.setVia(mouseJoystickEnabled ? processor.sysvia : null);
@@ -139,12 +153,8 @@ export class AnalogueInputs extends EventTarget {
                     `The microphone channel has been turned off.`,
                 title: "Microphone",
             });
-            this.clearMicrophoneChannel();
+            this.onMicrophone(MicrophoneState.noChannel);
         }
-    }
-
-    clearMicrophoneChannel() {
-        this.settings.set({ microphoneChannel: undefined });
     }
 
     async ensureMicrophoneRunning() {
@@ -163,17 +173,17 @@ export class AnalogueInputs extends EventTarget {
 
     async setupMicrophone() {
         // The channel can have been turned off between the request and now.
-        if (this.settings.microphoneChannel === undefined || !this.processor.model.hasAdc) return;
-        this.onMicrophoneStatus("Requesting microphone access...");
+        if (this.microphoneChannel === undefined) return;
+        this.onMicrophone(MicrophoneState.requesting);
 
         // Try to initialise the microphone
         const { disposeCount } = this.microphoneInput;
         const success = await this.microphoneInput.initialise();
-        // Turned off while waiting; any later setup owns the status and the setting.
+        // Turned off while waiting; any later setup owns what is reported.
         if (this.microphoneInput.disposeCount !== disposeCount) return;
         if (success) {
             // Note: Channel assignment is handled by updateAdcSources()
-            this.onMicrophoneStatus("Microphone connected successfully");
+            this.onMicrophone(MicrophoneState.connected);
             await this.ensureMicrophoneRunning();
 
             // Try starting audio context from user gesture
@@ -182,8 +192,9 @@ export class AnalogueInputs extends EventTarget {
             };
             document.addEventListener("click", tryAgain, { signal: this.listeners.signal });
         } else {
-            this.onMicrophoneStatus(`Error: ${this.microphoneInput.getErrorMessage() || "Unknown error"}`);
-            this.clearMicrophoneChannel();
+            const reason = this.microphoneInput.getErrorMessage() || "Unknown error";
+            this.updateAdcSources(this.mouseJoystick, undefined);
+            this.onMicrophone(MicrophoneState.failed, reason);
         }
     }
 }

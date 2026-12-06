@@ -1,30 +1,23 @@
 import { AccessibilitySwitches } from "./accessibility-switches.js";
-import { AnalogueInputs } from "./analogue-inputs.js";
-import { AudioHandler } from "./audio-handler.js";
+import { AnalogueInputs, MicrophoneEvent } from "./analogue-inputs.js";
+import { AudioHandler, AudioStateEvent } from "./audio-handler.js";
 import { Autoboot } from "./autoboot.js";
-import { Display } from "./display.js";
+import { Display, MissingVideoNulaNotice, NulaOverCompositeNotice } from "./display.js";
 import { Drives } from "./drives.js";
 import { EmulationLoop } from "./emulation-loop.js";
 import { KeyboardSetup } from "./keyboard-setup.js";
 import { fittingsFor, Machine } from "./machine.js";
-import { MachineOperations } from "./machine-operations.js";
+import { LoadFailureEvent, MachineOperations } from "./machine-operations.js";
 import { MediaLoader } from "./media-loader.js";
 import { SpeechOutput } from "./speech-output.js";
 import { DefaultStationId } from "../econet.js";
 import { Printer } from "../printer.js";
+import { NoticeEvent } from "../notice.js";
 
 // Firefox reports a context suspended that will play without a gesture, so its status is read a little later.
 const AudioStatusDelayMs = 1000;
 // Some browsers only give the microphone a running context after the page has loaded.
 const MicrophoneSetupDelayMs = 1000;
-const ReportingCallbacks = [
-    "onNotice",
-    "onLoadFailure",
-    "onAudioState",
-    "onMicrophoneStatus",
-    "onMissingVideoNula",
-    "onNulaOverComposite",
-];
 
 /**
  * @typedef {object} BuiltMachine
@@ -41,7 +34,8 @@ const ReportingCallbacks = [
  * @property {Printer} printer
  * @property {SpeechOutput} speechOutput
  * @property {MachineOperations} operations what is done to the machine as a whole: starting and booting it, resets,
- *   saving and restoring its state, and its lights
+ *   saving and restoring its state, and its lights; and where the machine says what it has to say, as a NoticeEvent,
+ *   LoadFailureEvent, AudioStateEvent or MicrophoneEvent
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
  *   machine's own does, to wake the sound and the microphone
  * @property {() => void} dispose stops the machine for good and lets go of what its parts hold on the page (see
@@ -51,13 +45,14 @@ const ReportingCallbacks = [
 /**
  * Builds the running machine on a canvas: the picture, the sound, the processor with everything bolted to it, the
  * loop that runs it in real time, its keyboard and analogue inputs, and its drives and media. It touches no page
- * element but those it is given, and no storage but what `cmosStorage` and `recent` give; what it has to say goes to
- * the callbacks. `operations.start()` starts it, `operations.boot()` boots it, and the loop's `go()` runs it.
+ * element but those it is given, and no storage but what `cmosStorage` gives; what it has to say is dispatched on
+ * `operations`, what it said while being built in a microtask after it returns, so a listener added straight away hears
+ * it. `operations.start()` starts it, `operations.boot()` boots it, and the loop's `go()` runs it.
  *
  * `dispose()` removes its listeners on the page, the keyboard target and the monitor; lets go of a pointer lock and
  * the microphone; closes its audio contexts; clears its timers, a paste being typed and the canvas's GL objects; puts
- * back the canvas if a 2D copy took its place; and silences the callbacks, so a load or set-up still in flight puts
- * nothing in and says nothing. A build that throws part way releases what it had built before the error goes on.
+ * back the canvas if a 2D copy took its place; and falls silent, so a load or set-up still in flight puts nothing in
+ * and says nothing. A build that throws part way releases what it had built before the error goes on.
  *
  * @param {object} options
  * @param {HTMLCanvasElement} options.canvas the screen; a fallback to a 2D canvas may put a copy in its place
@@ -75,12 +70,6 @@ const ReportingCallbacks = [
  * @param {import("./midi-output.js").MidiOutput} options.midiOutput
  * @param {object | null} [options.vdfsStore] the folder VDFS serves, if any
  * @param {{ key: string, run: (shift: boolean) => void }[]} [options.shortcuts] see KeyboardSetup; none by default
- * @param {(notice: { message: string, title?: string, quietKey?: string }) => void} options.onNotice
- * @param {(description: string, error: unknown) => void} options.onLoadFailure
- * @param {(state: string, reason?: string) => void} options.onAudioState see AudioHandler
- * @param {(status: string) => void} options.onMicrophoneStatus
- * @param {Function} [options.onMissingVideoNula] see Display
- * @param {() => void} [options.onNulaOverComposite] see Display
  * @returns {BuiltMachine}
  */
 export function buildMachine(options) {
@@ -91,14 +80,20 @@ export function buildMachine(options) {
         disposed = true;
         for (const release of releases.reverse()) release();
     };
-    const untilDisposed = (callback) =>
-        callback &&
-        ((...args) => {
-            if (!disposed) callback(...args);
-        });
-    const silenced = Object.fromEntries(ReportingCallbacks.map((name) => [name, untilDisposed(options[name])]));
+    let reportTo = null;
+    const reported = [];
+    const report = (event) => {
+        if (disposed) return;
+        if (reportTo) reportTo.dispatchEvent(event);
+        else reported.push(event);
+    };
     try {
-        return { ...assemble({ ...options, ...silenced, onDispose: (release) => releases.push(release) }), dispose };
+        const parts = assemble({ ...options, report, onDispose: (release) => releases.push(release) });
+        queueMicrotask(() => {
+            reportTo = parts.operations;
+            for (const event of reported.splice(0)) report(event);
+        });
+        return { ...parts, dispose };
     } catch (error) {
         dispose();
         throw error;
@@ -121,14 +116,12 @@ function assemble({
     midiOutput,
     vdfsStore = null,
     shortcuts = [],
-    onNotice,
-    onLoadFailure,
-    onAudioState,
-    onMicrophoneStatus,
-    onMissingVideoNula,
-    onNulaOverComposite,
+    report,
     onDispose,
 }) {
+    const onNotice = (notice) => report(new NoticeEvent(notice));
+    const onLoadFailure = (description, error) => report(new LoadFailureEvent({ description, error }));
+
     const later = (ms, callback) => {
         const timer = window.setTimeout(callback, ms);
         onDispose(() => window.clearTimeout(timer));
@@ -147,8 +140,8 @@ function assemble({
         lowLatency: parsedQuery.lowLatency ?? true,
         fakeVideo: !!parsedQuery.fakeVideo,
         hasVideoNula: settings.hasVideoNula,
-        onMissingVideoNula,
-        onNulaOverComposite,
+        onMissingVideoNula: () => onNotice(MissingVideoNulaNotice),
+        onNulaOverComposite: () => onNotice(NulaOverCompositeNotice),
         onNotice,
         frameSkip: parsedQuery.frameSkip ?? 0,
     });
@@ -156,7 +149,7 @@ function assemble({
     const { screenCanvas, video } = display;
 
     const audioHandler = new AudioHandler({
-        onAudioState,
+        onAudioState: (state, reason) => report(new AudioStateEvent({ state, reason })),
         onNotice,
         statsNode: audioStatsNode,
         audioOutput: settings.audioOutput,
@@ -271,10 +264,9 @@ function assemble({
         screenCanvas,
         monitor: monitor ?? screenCanvas,
         getGamepads: machine.spec.getGamepads,
-        settings,
         audioHandler,
         onNotice,
-        onMicrophoneStatus,
+        onMicrophone: (state, reason) => report(new MicrophoneEvent({ state, reason })),
     });
     onDispose(() => inputs.dispose());
     if (settings.microphoneChannel !== undefined) later(MicrophoneSetupDelayMs, () => inputs.setupMicrophone());
