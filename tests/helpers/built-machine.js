@@ -3,8 +3,6 @@ import { vi } from "vitest";
 import { buildMachine } from "../../src/web/build-machine.js";
 import { RecentMedia } from "../../src/web/media-catalogue.js";
 import { GamePad } from "../../src/web/gamepads.js";
-import { PanelKeys } from "../../src/web/panel-keys.js";
-import { PanelArrangement } from "../../src/web/floating-panel.js";
 import { DriveTracks } from "../../src/url-params.js";
 import { findModel } from "../../src/models.js";
 
@@ -53,8 +51,6 @@ export function built(settings = {}, options = {}) {
         driveTracks: [DriveTracks.auto, DriveTracks.auto],
         gamepad: new GamePad(model),
         midiOutput: null,
-        keys: new PanelKeys(new PanelArrangement(() => window.localStorage)),
-        actions: { openRewind() {}, openPrinter() {}, openMedia() {} },
         isSnapshotFile: () => false,
         loadSnapshot: async () => false,
         confirm: async () => false,

@@ -4,9 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccessibilitySwitches } from "../../src/web/accessibility-switches.js";
 import { RunMode } from "../../src/web/emulation-loop.js";
 import { KeyboardSetup } from "../../src/web/keyboard-setup.js";
-import { PanelKeys } from "../../src/web/panel-keys.js";
-import { PanelArrangement } from "../../src/web/floating-panel.js";
-import { domFromIndexHtml, teardownDom } from "./helpers.js";
+import { domFromIndexHtml, showFromIndexHtml, stubLoop, teardownDom } from "./helpers.js";
 import { fakeKeyboardProcessor } from "../helpers/fake-keyboard-processor.js";
 import { keyCodes } from "../../src/keymap.js";
 
@@ -19,44 +17,22 @@ const pasteEvent = (text) => {
     return event;
 };
 
-/** A panel from index.html, shown, since an element inside a hidden one cannot take focus. */
-const showFromIndexHtml = (id) => {
-    domFromIndexHtml(id);
-    document.getElementById(id).hidden = false;
-};
-
-/** An EmulationLoop's run mode and the calls that change it, and nothing else. */
-function stubLoop() {
-    const loop = { mode: RunMode.running, isRunning: () => loop.mode === RunMode.running };
-    loop.go = vi.fn(() => (loop.mode = RunMode.running));
-    loop.stop = vi.fn((debugging) => (loop.mode = debugging ? RunMode.debugging : RunMode.paused));
-    loop.step = vi.fn(() => (loop.mode = RunMode.stepping));
-    return loop;
-}
+const shortcutsOf = (runs) => Object.entries(runs).map(([key, run]) => ({ key, run }));
 
 describe("KeyboardSetup", () => {
     let actions;
     let accessibilitySwitches;
     let processor;
-    let keys;
+    let ran;
     let loop;
     let setup;
 
     beforeEach(() => {
         document.body.innerHTML = "";
-        actions = {
-            toggleFast: vi.fn(),
-            toggleDebugger: vi.fn(),
-            toggleDebugPanels: vi.fn(),
-            openRewind: vi.fn(),
-            openPrinter: vi.fn(),
-            openMedia: vi.fn(),
-            paste: vi.fn(),
-            onAnyKeyDown: vi.fn(),
-        };
+        actions = { paste: vi.fn(), onAnyKeyDown: vi.fn() };
+        ran = Object.fromEntries(["T", "M", "C"].map((key) => [key, vi.fn()]));
         accessibilitySwitches = new AccessibilitySwitches();
         processor = fakeKeyboardProcessor();
-        keys = new PanelKeys(new PanelArrangement(() => window.localStorage));
         loop = stubLoop();
         domFromIndexHtml("ime-reset");
         setup = new KeyboardSetup({
@@ -64,7 +40,7 @@ describe("KeyboardSetup", () => {
             accessibilitySwitches,
             processor,
             loop,
-            keys,
+            shortcuts: shortcutsOf(ran),
             keyLayout: "physical",
             target: document,
             imeResetField: document.getElementById("ime-reset"),
@@ -84,7 +60,7 @@ describe("KeyboardSetup", () => {
             accessibilitySwitches,
             processor,
             loop,
-            keys,
+            shortcuts: shortcutsOf(ran),
             target,
             onNotice: () => {},
             ...options,
@@ -101,28 +77,24 @@ describe("KeyboardSetup", () => {
         const heard = () => ({
             down: processor.sysvia.keyDown.mock.calls.length,
             up: processor.sysvia.keyUp.mock.calls.length,
-            go: loop.go.mock.calls.length,
             paste: actions.paste.mock.calls.length,
         });
         const useEverything = (from) => {
-            loop.mode = RunMode.running;
             from.dispatchEvent(bubbling("keydown", { code: keyCodes.A }));
             from.dispatchEvent(pasteEvent("*CAT"));
-            loop.mode = RunMode.paused;
-            from.dispatchEvent(bubbling("keypress", { key: "g" }));
         };
 
         useEverything(outside);
-        expect(heard()).toEqual({ down: 0, up: 0, go: 0, paste: 0 });
+        expect(heard()).toEqual({ down: 0, up: 0, paste: 0 });
         useEverything(inside);
         outside.dispatchEvent(bubbling("keyup", { code: keyCodes.A }));
-        expect(heard()).toEqual({ down: 1, up: 0, go: 1, paste: 1 });
+        expect(heard()).toEqual({ down: 1, up: 0, paste: 1 });
         inside.dispatchEvent(bubbling("keyup", { code: keyCodes.A }));
-        expect(heard()).toEqual({ down: 1, up: 1, go: 1, paste: 1 });
+        expect(heard()).toEqual({ down: 1, up: 1, paste: 1 });
 
         onMachine.dispose();
         useEverything(inside);
-        expect(heard()).toEqual({ down: 1, up: 1, go: 1, paste: 1 });
+        expect(heard()).toEqual({ down: 1, up: 1, paste: 1 });
     });
 
     it("lets go of every key when focus leaves an element it listens on, not as focus moves within it", () => {
@@ -208,23 +180,34 @@ describe("KeyboardSetup", () => {
 
     describe("the shortcuts", () => {
         it.each([
-            ["Alt-T", keyCodes.T, {}, "toggleFast", []],
-            ["Alt-W", keyCodes.W, {}, "openRewind", []],
-            ["Alt-B", keyCodes.B, {}, "openPrinter", []],
-            ["Alt-M", keyCodes.M, {}, "openMedia", [0]],
-            ["Alt-Shift-M", keyCodes.M, { shift: true }, "openMedia", [1]],
-            ["Alt-C", keyCodes.C, {}, "openMedia", ["tape"]],
-        ])("%s calls %s on the way down only, keeping the key from the machine", (_, code, modifiers, action, args) => {
-            document.dispatchEvent(keyEvent("keydown", code, { alt: true, ...modifiers }));
-            document.dispatchEvent(keyEvent("keyup", code, { alt: true, ...modifiers }));
-            expect(actions[action].mock.calls).toEqual([args]);
-            expect(processor.sysvia.keyDown).not.toHaveBeenCalled();
-        });
+            ["Alt-T", keyCodes.T, {}, "T", [[false]]],
+            ["Alt-Shift-M", keyCodes.M, { shift: true }, "M", [[true]]],
+        ])(
+            "%s runs its shortcut on the way down only, keeping the key from the machine",
+            (_, code, modifiers, key, calls) => {
+                document.dispatchEvent(keyEvent("keydown", code, { alt: true, ...modifiers }));
+                document.dispatchEvent(keyEvent("keyup", code, { alt: true, ...modifiers }));
+                expect(ran[key].mock.calls).toEqual(calls);
+                expect(processor.sysvia.keyDown).not.toHaveBeenCalled();
+            },
+        );
 
         it("does nothing without the modifier", () => {
             document.dispatchEvent(keyEvent("keydown", keyCodes.T));
-            expect(actions.toggleFast).not.toHaveBeenCalled();
+            expect(ran.T).not.toHaveBeenCalled();
             expect(processor.sysvia.keyDown).toHaveBeenCalled();
+        });
+
+        it("leaves Alt and a letter to the machine when it has no shortcut on it", () => {
+            listenOn(document, { shortcuts: undefined });
+            document.dispatchEvent(keyEvent("keydown", keyCodes.T, { alt: true }));
+            expect(processor.sysvia.keyDown).toHaveBeenCalled();
+        });
+
+        it("refuses a shortcut on a key it does not know", () => {
+            expect(() => listenOn(document, { shortcuts: [{ key: "Sideways", run() {} }] })).toThrow(
+                "Unknown shortcut key: Sideways",
+            );
         });
 
         it("tells the page about every key on the way down", () => {
@@ -304,8 +287,8 @@ describe("KeyboardSetup", () => {
             document.dispatchEvent(keyEvent("keydown", keyCodes.M, { alt: true, shift: true }));
             document.dispatchEvent(keyEvent("keydown", keyCodes.C, { alt: true }));
 
-            expect(actions.openMedia).toHaveBeenCalledWith(1);
-            expect(actions.openMedia).toHaveBeenCalledWith("tape");
+            expect(ran.M).toHaveBeenCalledWith(true);
+            expect(ran.C).toHaveBeenCalledWith(false);
             expect(processor.sysvia.keyDown).not.toHaveBeenCalled();
         });
 
@@ -315,57 +298,7 @@ describe("KeyboardSetup", () => {
 
             document.dispatchEvent(keyEvent("keydown", keyCodes.C, { alt: true }));
 
-            expect(actions.openMedia).not.toHaveBeenCalled();
-        });
-
-        describe("the pause's and the debugger's keys", () => {
-            const typeKey = (key) => setup.keyPress(new KeyboardEvent("keypress", { key, cancelable: true }));
-
-            it.each([
-                ["g", "a panel's text field", "watch-panel", "#watch-add", RunMode.paused, "go"],
-                ["g", "the session dialog's name box", "session-dialog", "#session-name", RunMode.paused, "go"],
-                ["n", "the session dialog's name box", "session-dialog", "#session-name", RunMode.paused, "step"],
-            ])("%s stays in %s, and drives the machine from elsewhere", (key, _, from, field, mode, call) => {
-                showFromIndexHtml(from);
-                loop.mode = mode;
-
-                document.querySelector(field).focus();
-                typeKey(key);
-                expect(loop.mode).toBe(mode);
-
-                expect(loop[call]).not.toHaveBeenCalled();
-
-                document.activeElement.blur();
-                typeKey(key);
-                expect(loop[call]).toHaveBeenCalledTimes(1);
-            });
-
-            it("leaves a panel's letters to a field being typed into", () => {
-                const down = vi.fn();
-                keys.register({
-                    table: [{ key: "j", run: "down" }],
-                    actions: { down },
-                    isLive: () => true,
-                    panel: null,
-                });
-                domFromIndexHtml("session-dialog");
-                loop.mode = RunMode.debugging;
-                document.getElementById("session-name").focus();
-
-                const j = new KeyboardEvent("keypress", { key: "j", cancelable: true });
-                setup.keyPress(j);
-
-                expect(down).not.toHaveBeenCalled();
-                expect(j.defaultPrevented).toBe(false);
-            });
-
-            it("still resumes the machine from a control that takes no typing", () => {
-                domFromIndexHtml("speaker-amount");
-                loop.mode = RunMode.paused;
-                document.getElementById("speaker-amount").focus();
-                typeKey("g");
-                expect(loop.mode).toBe(RunMode.running);
-            });
+            expect(ran.C).not.toHaveBeenCalled();
         });
 
         it("keeps a held shortcut's repeats out of the media window it just opened", () => {
@@ -399,79 +332,6 @@ describe("KeyboardSetup", () => {
             document.dispatchEvent(keyEvent("keyup", keyCodes.SHIFT_LEFT));
             expect(processor.sysvia.keyUp).toHaveBeenCalledWith(keyCodes.SHIFT_LEFT);
             expect(processor.sysvia.keyUp).not.toHaveBeenCalledWith(keyCodes.M);
-        });
-    });
-
-    describe("running and stopping", () => {
-        const inputs = {
-            "Alt-P": () => document.dispatchEvent(keyEvent("keydown", keyCodes.P, { alt: true })),
-            g: () => document.dispatchEvent(new KeyboardEvent("keypress", { key: "g", cancelable: true })),
-            n: () => document.dispatchEvent(new KeyboardEvent("keypress", { key: "n", cancelable: true })),
-        };
-        const loopCalls = () => ({ go: loop.go.mock.calls, stop: loop.stop.mock.calls, step: loop.step.mock.calls });
-        const only = (call, ...args) => ({ go: [], stop: [], step: [], ...(call && { [call]: [args] }) });
-
-        it.each([
-            [RunMode.running, "Alt-P", only("stop", false)],
-            [RunMode.running, "g", only()],
-            [RunMode.running, "n", only()],
-            [RunMode.paused, "Alt-P", only("go")],
-            [RunMode.paused, "g", only("go")],
-            [RunMode.paused, "n", only("step")],
-            [RunMode.debugging, "Alt-P", only("go")],
-            [RunMode.debugging, "g", only()],
-            [RunMode.debugging, "n", only()],
-        ])("while %s, %s calls the loop's %o", (mode, input, expected) => {
-            loop.mode = mode;
-            inputs[input]();
-            expect(loopCalls()).toEqual(expected);
-        });
-
-        it.each([
-            ["Alt-S", keyCodes.S, "toggleDebugger"],
-            ["Alt-D", keyCodes.D, "toggleDebugPanels"],
-        ])("%s asks the debugger, whatever the machine is doing", (_, code, call) => {
-            for (const mode of [RunMode.running, RunMode.paused, RunMode.debugging]) {
-                loop.mode = mode;
-                document.dispatchEvent(keyEvent("keydown", code, { alt: true }));
-                document.dispatchEvent(keyEvent("keyup", code, { alt: true }));
-            }
-            expect(actions[call]).toHaveBeenCalledTimes(3);
-            expect(loopCalls()).toEqual(only());
-        });
-
-        describe("a panel's keys", () => {
-            let down;
-            beforeEach(() => {
-                down = vi.fn();
-                keys.register({
-                    table: [{ key: "j", run: "down" }],
-                    actions: { down },
-                    isLive: () => true,
-                    panel: null,
-                });
-            });
-            const press = (key) => {
-                const event = new KeyboardEvent("keypress", { key, cancelable: true });
-                document.dispatchEvent(event);
-                return event;
-            };
-
-            it("leave every key to the machine while it runs", () => {
-                expect(press("j").defaultPrevented).toBe(false);
-                expect(down).not.toHaveBeenCalled();
-            });
-
-            it.each([RunMode.paused, RunMode.debugging])("answer while %s, taking the key from the page", (mode) => {
-                loop.mode = mode;
-                expect(press("j").defaultPrevented).toBe(true);
-                expect(down).toHaveBeenCalledTimes(1);
-            });
-
-            it("leave a key nobody binds to the page", () => {
-                loop.mode = RunMode.debugging;
-                expect(press("q").defaultPrevented).toBe(false);
-            });
         });
     });
 });

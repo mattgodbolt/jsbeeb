@@ -218,7 +218,7 @@ describe("buildMachine", () => {
             const audio = stubWebAudio();
             const live = pageListeners();
 
-            expect(() => built({}, { keys: {} })).toThrow(TypeError);
+            expect(() => built({}, { shortcuts: [{ key: "Sideways", run() {} }] })).toThrow("Unknown shortcut key");
 
             expect(audio.contexts.map((context) => context.close.mock.calls.length)).toEqual([1]);
             expect([...live].map(named)).toEqual([]);
