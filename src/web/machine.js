@@ -75,7 +75,6 @@ export class Machine {
         midiOutput,
         video,
         audioHandler,
-        dbgr,
         gamepad,
         cmosStorage,
         onNotice,
@@ -114,7 +113,6 @@ export class Machine {
         });
 
         this.processor = build(model, {
-            dbgr,
             video,
             soundChip: audioHandler.soundChip,
             ddNoise: audioHandler.ddNoise,

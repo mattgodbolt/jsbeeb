@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AnalogueInputs } from "../../src/web/analogue-inputs.js";
+import { AnalogueInputs, ScreenClickEvent } from "../../src/web/analogue-inputs.js";
 import { Adc } from "../../src/adc.js";
 import { AmxButtons } from "../../src/amx-mouse.js";
 import { Scheduler } from "../../src/scheduler.js";
@@ -33,8 +33,6 @@ describe("AnalogueInputs", () => {
             getGamepads: () => [],
             settings: new Settings({ urlState: fakeUrlState() }),
             audioHandler: { tryResume: vi.fn() },
-            takeScreenClick: () => false,
-            takeScreenMenu: () => false,
             onNotice: ({ message }) => notices.push(message),
             onMicrophoneStatus: (status) => statuses.push(status),
         };
@@ -129,26 +127,32 @@ describe("AnalogueInputs", () => {
             expect(down).toHaveBeenCalledWith(0);
         });
 
-        it("offers a left click to the debugger first, and gives the machine only those it leaves", () => {
-            deps.takeScreenClick = vi.fn(() => true);
-            make();
+        it("offers a left click to its listeners first, and gives the machine only those they leave", () => {
+            const inputs = make();
+            const offered = vi.fn((click) => click.preventDefault());
+            inputs.addEventListener(ScreenClickEvent.type, offered);
             const taken = mouse("mousedown");
-            expect(deps.takeScreenClick).toHaveBeenCalledTimes(1);
+            expect(offered).toHaveBeenCalledTimes(1);
+            expect(offered.mock.calls[0][0].mouseEvent).toBe(taken);
             expect(deps.processor.touchScreen.onMouse).not.toHaveBeenCalled();
             expect(taken.defaultPrevented).toBe(true);
             mouse("mousemove");
-            expect(deps.takeScreenClick).toHaveBeenCalledTimes(1);
+            expect(offered).toHaveBeenCalledTimes(1);
             expect(deps.processor.touchScreen.onMouse).toHaveBeenCalledTimes(1);
         });
 
         it.each([
-            ["keeps the browser's menu off the screen when the debugger takes a right click", true],
-            ["leaves the browser's menu to a right click the debugger does not take", false],
+            ["keeps the browser's menu off the screen when a listener takes a right click", true],
+            ["leaves the browser's menu to a right click no listener takes", false],
         ])("%s", (_, taken) => {
-            deps.takeScreenMenu = vi.fn(() => taken);
-            make();
+            const inputs = make();
+            const offered = [];
+            inputs.addEventListener(ScreenClickEvent.type, (click) => {
+                offered.push(click.mouseEvent);
+                if (taken) click.preventDefault();
+            });
             const event = mouse("contextmenu");
-            expect(deps.takeScreenMenu).toHaveBeenCalledWith(event, expect.any(Number), expect.any(Number));
+            expect(offered).toEqual([event]);
             expect(event.defaultPrevented).toBe(taken);
         });
     });

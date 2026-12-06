@@ -46,10 +46,9 @@ export class KeyboardSetup {
     /**
      * @param {object} opts
      * @param {object} opts.actions what each shortcut does, supplied late-bound:
-     *   toggleFast, openRewind, openPrinter, openMedia, paste, onAnyKeyDown
+     *   toggleFast, toggleDebugger, toggleDebugPanels, openRewind, openPrinter, openMedia, paste, onAnyKeyDown
      * @param {import("./accessibility-switches.js").AccessibilitySwitches} opts.accessibilitySwitches
      * @param {import("./emulation-loop.js").EmulationLoop} opts.loop
-     * @param {import("./debug.js").Debugger} opts.dbgr
      * @param {import("./panel-keys.js").PanelKeys} opts.keys the panels' keys, answered while the machine is stopped
      * @param {EventTarget} opts.target where the machine's keys and pastes are listened for; an element lets go of
      *   every key when focus leaves it, other than through the IME reset field
@@ -57,18 +56,7 @@ export class KeyboardSetup {
      *   to drop a dead key the input method holds
      * @param {(notice: { message: string, title: string, quietKey?: string }) => void} opts.onNotice
      */
-    constructor({
-        actions,
-        accessibilitySwitches,
-        processor,
-        loop,
-        dbgr,
-        keys,
-        keyLayout,
-        target,
-        imeResetField,
-        onNotice,
-    }) {
+    constructor({ actions, accessibilitySwitches, processor, loop, keys, keyLayout, target, imeResetField, onNotice }) {
         this.loop = loop;
         this.resettingInputMethod = false;
         this.keys = keys;
@@ -89,8 +77,8 @@ export class KeyboardSetup {
         keyboard.addEventListener(NoticeEvent.type, onNotice);
 
         const runners = {
-            toggleDebugger: () => dbgr.toggleDebugger(),
-            toggleDebugPanels: () => dbgr.togglePanels(),
+            toggleDebugger: () => actions.toggleDebugger(),
+            toggleDebugPanels: () => actions.toggleDebugPanels(),
             togglePause: () => (loop.isRunning() ? loop.stop(false) : loop.go()),
             toggleFast: () => actions.toggleFast(),
             openPrinter: () => actions.openPrinter(),

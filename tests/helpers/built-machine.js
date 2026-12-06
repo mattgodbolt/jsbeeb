@@ -21,17 +21,6 @@ const settingsFor = (overrides) => ({
     ...overrides,
 });
 
-const dbgr = {
-    setCpu() {},
-    debug() {},
-    hide() {},
-    replacingState() {},
-    toggleDebugger() {},
-    togglePanels() {},
-    showScreenByteAt: () => false,
-    offerScreenByteAt: () => false,
-};
-
 /** Gives each canvas in jsdom a 2D context that draws nothing; returns them by canvas. */
 export function stubCanvasContexts() {
     const contexts = new Map();
@@ -64,7 +53,6 @@ export function built(settings = {}, options = {}) {
         driveTracks: [DriveTracks.auto, DriveTracks.auto],
         gamepad: new GamePad(model),
         midiOutput: null,
-        dbgr,
         keys: new PanelKeys(new PanelArrangement(() => window.localStorage)),
         actions: { openRewind() {}, openPrinter() {}, openMedia() {} },
         isSnapshotFile: () => false,

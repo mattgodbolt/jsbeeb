@@ -112,7 +112,6 @@ export function nullIo({
     cmosPersistence,
 } = {}) {
     return {
-        dbgr: { setCpu() {} },
         video,
         soundChip,
         ddNoise: new FakeDdNoise(),
