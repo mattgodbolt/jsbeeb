@@ -283,6 +283,15 @@ describe("the Master's TIME$", () => {
         await machine.runUntilInput(10);
         expect(screenLines(machine).slice(-2)).toEqual([shown, ">"]);
     });
+
+    it("is a fixed date on the Compact, which has no clock to set", async () => {
+        const machine = await bootedTestMachine("MasterCompact", undefined, 10);
+        await machine.type('TIME$="Tue,20 Oct 2026.12:34:00"');
+        await machine.runUntilInput(10);
+        await machine.type("PRINT TIME$");
+        await machine.runUntilInput(10);
+        expect(screenLines(machine).slice(-2)).toEqual(["Fri,31 Dec 1999.23:59:59", ">"]);
+    });
 });
 
 it("MOS 0.10 names itself to *FX0", async () => {
