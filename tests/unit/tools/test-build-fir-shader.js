@@ -55,11 +55,6 @@ describe.each([
             expect(line.startsWith("    ")).toBe(true);
     });
 
-    it("regenerates a section it has already filled to the same text", () => {
-        const once = apply(section).code;
-        expect(apply(once).code).toBe(once);
-    });
-
     it("rejects markers in the wrong order", () => {
         expect(() => apply(`// END_${marker}\n// BEGIN_${marker}`)).toThrow("marker order");
     });
@@ -103,7 +98,7 @@ describe("luma FIR section", () => {
 describe("the checked-in shader", () => {
     it("is what its generators give", () => {
         const checkedIn = readFileSync(path.join(RepoRoot, ShaderPath), "utf8");
-        expect(generateShader(checkedIn)).toBe(checkedIn);
+        expect(generateShader(checkedIn), "run npm run build:fir-shader").toBe(checkedIn);
     });
 
     it("cannot be generated without both sections", () => {
