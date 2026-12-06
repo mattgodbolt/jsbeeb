@@ -274,7 +274,7 @@ describe("MediaWindow", () => {
             expect(document.activeElement).toBe(byId("media-search"));
         });
 
-        it("answers none of those once disposed, leaving no nudge to settle", () => {
+        it("answers none of those, nor a slot's change, once disposed, leaving no nudge to settle", () => {
             make().dispose();
             readoutLine("1").click();
             readoutLine("tape").click();
@@ -282,8 +282,10 @@ describe("MediaWindow", () => {
             byId("deck-window").click();
             aim("1");
             aim("tape");
+            putTapeIn({ name: "chuckie.uef", position: 0 });
             expect([...document.querySelectorAll("#media-panel .target")]).toEqual([bay(0)]);
             expect(byId("media-search").classList.contains("attention")).toBe(false);
+            expect(deckFolded()).toBe(true);
         });
 
         it("aims at drive 0 again whenever the Media button opens it", () => {
