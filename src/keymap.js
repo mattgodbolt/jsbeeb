@@ -2,6 +2,8 @@ import { runningInNode } from "./loader.js";
 
 export const userKeymap = [];
 
+export const KeyLayout = Object.freeze({ physical: "physical", natural: "natural", gaming: "gaming" });
+
 export const BBC = {
     SEMICOLON_PLUS: [7, 5],
     MINUS: [7, 1],
@@ -526,7 +528,7 @@ export function getKeyMap(keyLayout, keyForCharacter = bbcKeyForCharacter) {
     map(keyCodes.RIGHT, BBC.RIGHT);
     map(keyCodes.DOWN, BBC.DOWN);
 
-    if (keyLayout === "natural") {
+    if (keyLayout === KeyLayout.natural) {
         // Keyed by the character the host keyboard produces, not by where a key sits, so the
         // host's own layout never has to be guessed: press whatever gives a `@` and the BBC
         // gets a `@`.
@@ -549,7 +551,7 @@ export function getKeyMap(keyLayout, keyForCharacter = bbcKeyForCharacter) {
         map(keyCodes.CAPSLOCK, BBC.CAPSLOCK);
         map(keyCodes.DELETE, BBC.DELETE);
         map(keyCodes.BACKSPACE, BBC.DELETE);
-    } else if (keyLayout === "gaming") {
+    } else if (keyLayout === KeyLayout.gaming) {
         // gaming keyboard
 
         // 1st row
@@ -605,8 +607,7 @@ export function getKeyMap(keyLayout, keyForCharacter = bbcKeyForCharacter) {
 
         // not in correct location
         map(keyCodes.ALT_RIGHT, BBC.SHIFTLOCK);
-    } else {
-        // Physical, and default
+    } else if (keyLayout === KeyLayout.physical) {
         map(keyCodes.K1, BBC.K1);
         map(keyCodes.K2, BBC.K2);
         map(keyCodes.K3, BBC.K3);
@@ -649,6 +650,8 @@ export function getKeyMap(keyLayout, keyForCharacter = bbcKeyForCharacter) {
         map(keyCodes.BACKSLASH, BBC.PIPE_BACKSLASH);
         map(keyCodes.INTL_BACKSLASH, BBC.PIPE_BACKSLASH);
         map(keyCodes.PAGEUP, BBC.UNDERSCORE_POUND);
+    } else {
+        throw new Error(`Unknown key layout: ${keyLayout}`);
     }
 
     // Master

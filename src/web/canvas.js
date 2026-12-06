@@ -34,14 +34,17 @@ void main() {
 }`;
 const PhosphorTextureUnit = 1;
 
-const DISPLAY_MODE_FILTERS = {
-    pal: PALCompositeFilter,
-    rgb: PassthroughFilter,
-    xbr: XbrFilter,
+export const DisplayMode = Object.freeze({ rgb: "rgb", pal: "pal", xbr: "xbr" });
+
+const DisplayModeFilters = {
+    [DisplayMode.pal]: PALCompositeFilter,
+    [DisplayMode.rgb]: PassthroughFilter,
+    [DisplayMode.xbr]: XbrFilter,
 };
 
 export function getFilterForMode(mode) {
-    return DISPLAY_MODE_FILTERS[mode] || DISPLAY_MODE_FILTERS.rgb;
+    if (!Object.hasOwn(DisplayModeFilters, mode)) throw new Error(`Unknown display mode: ${mode}`);
+    return DisplayModeFilters[mode];
 }
 
 // Persistence is set as an afterglow time, the time constant of the fade in
@@ -59,7 +62,7 @@ export function persistenceFromMs(afterglowMs, fieldMs) {
 
 /** The display modes that simulate phosphor persistence, with the setting that holds each one's afterglow time. */
 export function persistenceSettings() {
-    return Object.entries(DISPLAY_MODE_FILTERS).flatMap(([mode, filterClass]) => {
+    return Object.entries(DisplayModeFilters).flatMap(([mode, filterClass]) => {
         const persistence = filterClass.getDisplayConfig().persistence;
         return persistence ? [{ mode, ...persistence }] : [];
     });
