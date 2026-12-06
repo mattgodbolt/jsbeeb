@@ -175,6 +175,10 @@ nobody asked.
 ### Git Workflow
 
 - When creating branches with Claude, use the `claude/` prefix (e.g., `claude/fix-esm-import-error`)
+- Every comment, review, issue and pull request description Claude writes starts with a first line saying it is from
+  Claude, before anything else: `*Claude here, writing on behalf of real-life human Matt.*`. Whether the author is a
+  person or a bot is context a reader needs before reading on (see mattgodbolt/owlet-editor#423). Commit messages are
+  not covered
 
 ### Local Review
 
