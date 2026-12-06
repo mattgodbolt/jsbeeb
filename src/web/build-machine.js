@@ -136,7 +136,8 @@ function resolveOptions(options) {
  * @param {object} [options.fittings] what is fitted: `tube`, `music5000`, `teletextAdaptor`, `amxMouse` and
  *   `videoNula` (booleans, off by default); `econet` (`{ stationId }`), `midi` (`{ address, interrupt, output }`, a
  *   MidiInterrupt and a MidiOutput) and `vdfs` (the folder VDFS serves), each null when not fitted; `extraRoms` (ROM
- *   names) and `bankRoms` (`{ bank, rom }` for named banks)
+ *   names) and `bankRoms` (`{ bank, rom }` for named banks); one the model cannot take (a co-processor, or what goes on
+ *   a 1MHz bus) is left off
  * @param {object} [options.input] `target`, where keys and pastes are listened for (the screen, given a tabindex if it
  *   has none); `monitor`, whose mouse events reach the machine (the screen); `imeResetField` (see KeyboardSetup);
  *   `keyLayout`, a KeyLayout (physical); `shortcuts`, `{ key, run(shift) }` run on Alt and a `keyCodes` key (none);
@@ -146,8 +147,9 @@ function resolveOptions(options) {
  * @param {object} [options.sound] `output`, an AudioOutputs (the speaker); `speakerAmount` (1); `muted`, making no
  *   audio context (no); `discNoise` (on)
  * @param {object} [options.drives] `tracks`, each drive's 40/80 switch, a DriveTracks (auto)
- * @param {{ load: () => object | null, save: (store: object) => void } | null} [options.cmos] where the CMOS is kept;
- *   in memory by default
+ * @param {{ load: () => object | null, save: (store: object) => void } | null} [options.cmos] where the CMOS is kept,
+ *   `load` giving the store of the chip the model has (a Compact's EEPROM as `EepromStorageFormat` parses it); in
+ *   memory by default
  * @param {object} [options.tuning] debugging and performance settings, not part of the kept API
  * @returns {BuiltMachine}
  */

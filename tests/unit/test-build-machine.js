@@ -271,7 +271,7 @@ describe("buildMachine", () => {
 
         it("fits a Music 5000 asked for to the sound as well as the processor", () => {
             stubWebAudio();
-            const machine = built({ hasMusic5000: true });
+            const machine = built({ fittings: { music5000: true } });
             expect(machine.audioHandler.music5000).not.toBeInstanceOf(FakeMusic5000);
             expect(machine.processor.music5000).toBe(machine.audioHandler.music5000);
             machine.dispose();
