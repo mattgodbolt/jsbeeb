@@ -108,6 +108,7 @@ describe("UserViaPanel", () => {
         via.write(DDRB, 0x00);
         panel.update();
         expect(meanings("PB")).toEqual(["+PB7", "+PB6", "+PB5", "-PB4", "+PB3", "+PB2", "+PB1", "-PB0"]);
+        expect(titles("PB")[0]).toBe("PB7 not on the joystick port: an input, read high");
         expect(titles("PB")[7]).toBe("PB0 on the joystick port: an input, read low");
     });
 });

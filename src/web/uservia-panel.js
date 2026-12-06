@@ -2,13 +2,14 @@ import { hexbyte } from "../hex.js";
 import { decodedPanel, DecodedRegisters, fixed, lit } from "./decoded-registers.js";
 import { Centred, StartEdge } from "./panel-layout.js";
 import { controlSection, portsSection, TimersSection } from "./via-registers.js";
+import { JoystickLines } from "../digital-joystick.js";
 
 const MinPanelSize = { w: 240, h: 120 };
 const PortLines = 8;
 const FirstPrintable = 0x20;
 const LastPrintable = 0x7e;
 
-const JoystickDirections = ["fire", "left", "down", "up", "right"];
+const JoystickDirections = Object.keys(JoystickLines);
 
 /** @returns {import("./via-registers.js").ViaWiring} the wiring, with CB1 and CB2 on the port that port B is */
 function wiring(port) {
@@ -51,16 +52,25 @@ function decodePortLines(where) {
     };
 }
 
-/** The Compact's joystick lines, most significant first, lit while pressed, and the lines above them lit while high. */
-function decodeJoystickPort(pins, { ddrb }) {
-    const lines = [];
-    for (let bit = PortLines - 1; bit >= JoystickDirections.length; --bit)
-        lines.push(portLine(pins, ddrb, bit, "not on the joystick port"));
-    for (let bit = JoystickDirections.length - 1; bit >= 0; --bit) {
-        const name = JoystickDirections[bit];
-        lines.push(lit(name, `PB${bit}, active low: the joystick's ${name}`, !(pins & (1 << bit))));
-    }
-    return lines;
+/**
+ * The Compact's port B, most significant first: the lines above the joystick port's lit while high, and the port's
+ * own named as the joystick's and lit while pressed, or with a mouse in its place lit while high.
+ */
+function decodeJoystickPort(named) {
+    return (pins, { ddrb }) => {
+        const lines = [];
+        for (let bit = PortLines - 1; bit >= JoystickDirections.length; --bit)
+            lines.push(portLine(pins, ddrb, bit, "not on the joystick port"));
+        for (let bit = JoystickDirections.length - 1; bit >= 0; --bit) {
+            const name = JoystickDirections[bit];
+            lines.push(
+                named
+                    ? lit(name, `PB${bit}, active low: the joystick's ${name}`, !(pins & (1 << bit)))
+                    : portLine(pins, ddrb, bit, "on the joystick port"),
+            );
+        }
+        return lines;
+    };
 }
 
 function sections({ model, digitalJoystick }) {
@@ -70,7 +80,9 @@ function sections({ model, digitalJoystick }) {
             a: { title: "Port A's lines: the printer's data", decode: decodePrinterData },
             b: {
                 title: `Port B's lines: the ${port}`,
-                decode: digitalJoystick ? decodeJoystickPort : decodePortLines(`on the ${port}`),
+                decode: model.hasDigitalJoystick
+                    ? decodeJoystickPort(!!digitalJoystick)
+                    : decodePortLines(`on the ${port}`),
             },
         }),
         control: controlSection(wiring(port)),
