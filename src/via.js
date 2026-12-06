@@ -62,6 +62,7 @@ const JoystickFire1 = 1 << 4;
 const JoystickFire2 = 1 << 5;
 const EepromData = 1 << 4;
 const EepromClock = 1 << 5;
+const eepromLines = (portbpins) => [!!(portbpins & EepromClock), !!(portbpins & EepromData)];
 
 class Via {
     constructor(cpu, scheduler, irq) {
@@ -895,7 +896,8 @@ export class SysVia extends WithKeyMatrix(Via) {
             if (state.cmos) this.cmos.restoreState(state.cmos);
             else this.cmos.followLines(this.portbpins, this.IC32);
         } else if (this.hasEeprom) {
-            this.cmos.restoreState(state.cmos);
+            if (state.cmos) this.cmos.restoreState(state.cmos);
+            else this.cmos.followLines(...eepromLines(this.portbpins));
         }
         this.recalculatePortAPins();
     }
@@ -1046,7 +1048,7 @@ export class SysVia extends WithKeyMatrix(Via) {
         this.video.setScreenHwScroll((this.IC32 >> 4) & 3);
 
         if (this.hasClockChip) this.cmos.writeControl(portbpins, this.portapins, this.IC32);
-        else if (this.hasEeprom) this.cmos.setLines(!!(portbpins & EepromClock), !!(portbpins & EepromData));
+        else if (this.hasEeprom) this.cmos.setLines(...eepromLines(portbpins));
 
         // Updating IC32 may have enabled peripherals attached to port A.
         this.recalculatePortAPins();

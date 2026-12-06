@@ -504,6 +504,16 @@ describe("SysVia on the Master Compact's EEPROM", () => {
     it("keeps the chip part way through a read in its snapshot", async () => {
         await expectSnapshotRoundTrips(compactSysVia, (via) => masterOn(via).startRead(11));
     });
+
+    it("takes the chip up idle from a snapshot without it, as an import is, keeping its bytes", () => {
+        const via = compactSysVia();
+        masterOn(via).write(11, 0xa3);
+        const { cmos, ...imported } = via.snapshotState();
+        expect(cmos).toBeDefined();
+        masterOn(via).startRead(11);
+        via.restoreState(imported);
+        expect(masterOn(via).read(11)).toBe(0xa3);
+    });
 });
 
 describe("SysVia natural keyboard shift override", () => {

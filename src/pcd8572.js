@@ -178,6 +178,11 @@ export class Pcd8572 {
         return { store: [...store], scl, sda, sdaOut, phase, clocks, shift, address, masterAcked };
     }
 
+    /** Takes up the lines idle, between accesses, acting on nothing and keeping its bytes. */
+    followLines(scl, sda) {
+        Object.assign(this, { scl, sda, sdaOut: true, phase: Phase.idle, clocks: 0 });
+    }
+
     /** Keeps nothing restored. */
     restoreState(state) {
         const { scl, sda, sdaOut, phase, clocks, shift, address, masterAcked } = state;
