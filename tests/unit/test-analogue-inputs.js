@@ -449,16 +449,19 @@ describe("AnalogueInputs", () => {
     });
 
     describe("a machine with no ADC", () => {
-        it("takes neither the mouse joystick nor the microphone, and says nothing that would turn either off", async () => {
-            deps.processor.model.hasAdc = false;
-            const inputs = make();
-            const initialise = vi.spyOn(inputs.microphoneInput, "initialise");
-            inputs.updateAdcSources(true, 2);
-            await inputs.setupMicrophone();
-            expect(initialise).not.toHaveBeenCalled();
-            expect(inputs.mouseJoystickSource.isEnabled()).toBe(false);
-            expect({ microphone, notices }).toEqual({ microphone: [], notices: [] });
-        });
+        it.each([2, 5])(
+            "takes neither the mouse joystick nor microphone channel %i, and says nothing that would turn either off",
+            async (channel) => {
+                deps.processor.model.hasAdc = false;
+                const inputs = make();
+                const initialise = vi.spyOn(inputs.microphoneInput, "initialise");
+                inputs.updateAdcSources(true, channel);
+                await inputs.setupMicrophone();
+                expect(initialise).not.toHaveBeenCalled();
+                expect(inputs.mouseJoystickSource.isEnabled()).toBe(false);
+                expect({ microphone, notices }).toEqual({ microphone: [], notices: [] });
+            },
+        );
     });
 
     describe("a microphone that cannot start", () => {
