@@ -971,7 +971,7 @@ export class MachineSession {
             fdc: () => cpu.fdc.inspect(),
             acia: () => cpu.acia.inspect(),
             serial: () => cpu.serial.inspect(),
-            adc: () => cpu.adconverter.inspect(),
+            ...(model.hasAdc && { adc: () => cpu.adconverter.inspect() }),
             ...(cpu.hasTube && { tube: () => cpu.tube.tube.inspect() }),
             ...(model.isMaster && { cmos: () => cpu.cmos.inspect() }),
             paging: () => cpu.inspectPaging(),
