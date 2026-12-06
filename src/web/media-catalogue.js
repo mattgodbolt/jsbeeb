@@ -1,7 +1,6 @@
 import { Provenance, describe as describeHfe } from "../bbcdiscs.js";
 import { Schemas, splitImage } from "../media-resolver.js";
 import { findModel } from "../models.js";
-import { Parameters } from "./parameters.js";
 import { readStored, writeStored } from "./stored-json.js";
 
 /**
@@ -129,15 +128,15 @@ export const MachineRequirements = Object.freeze({
 const machineRequirement = (machine) =>
     Object.hasOwn(MachineRequirements, machine) ? MachineRequirements[machine] : undefined;
 
-// Looked up when asked, since parameters.js imports this module by way of analytics-filters.js.
+/** The fittings a manifest entry's `needs` may name, each with the setting that fits it. */
+export const MediaNeeds = Object.freeze({ VideoNuLA: "hasVideoNula" });
+
 const settingNeededAs = (name) =>
-    typeof name === "string"
-        ? Object.entries(Parameters).find(([, { neededAs }]) => neededAs === name)?.[0]
-        : undefined;
+    typeof name === "string" && Object.hasOwn(MediaNeeds, name) ? MediaNeeds[name] : undefined;
 
 /**
  * A descriptor's `requires` for a manifest entry's `machine` and the fittings it `needs`, or undefined for neither; a
- * name outside `MachineRequirements` or the Parameters' `neededAs` is no requirement. A requirement with fittings has
+ * name outside `MachineRequirements` or `MediaNeeds` is no requirement. A requirement with fittings has
  * their names as `needs` and the settings that fit them as `fittings`, and leaves the model as it is unless it names a
  * machine too.
  */

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     MachineRequirements,
+    MediaNeeds,
     RecentMedia,
     browserDiscNames,
     describeBitshiftersEntry,
@@ -175,13 +176,9 @@ describe("the media catalogue", () => {
     });
 
     describe("the fittings an entry needs", () => {
-        const neededAs = Object.entries(Parameters).filter(([, { neededAs }]) => neededAs);
-
-        it("are the settings the Parameters table says a disc may need, by the names it gives them", () => {
-            expect(neededAs.map(([setting, { neededAs }]) => [setting, neededAs])).toEqual([
-                ["hasVideoNula", "VideoNuLA"],
-            ]);
-            for (const [setting, { type, takenFromHost, neededAs: name }] of neededAs) {
+        it("are settings in the Parameters table, each fitted by the name a manifest gives it", () => {
+            for (const [name, setting] of Object.entries(MediaNeeds)) {
+                const { type, takenFromHost } = Parameters[setting];
                 expect(type, setting).toBe("bool");
                 expect(takenFromHost, `${setting}, which the machine switch reads among the session's`).toBe(true);
                 expect(requirementOf({ needs: [name] }).fittings).toEqual({ [setting]: true });
@@ -216,7 +213,15 @@ describe("the media catalogue", () => {
         });
 
         it("ignore a name the table does not give, and a list that is not one", () => {
-            for (const needs of [["Chameleon"], ["constructor"], [undefined], "VideoNuLA", 7, undefined])
+            for (const needs of [
+                ["Chameleon"],
+                ["constructor"],
+                [undefined],
+                [["VideoNuLA"]],
+                "VideoNuLA",
+                7,
+                undefined,
+            ])
                 expect(requirementOf({ needs })).toBeUndefined();
             expect(requirementOf({ machine: "Master", needs: ["Chameleon"] })).toBe(MachineRequirements.Master);
         });

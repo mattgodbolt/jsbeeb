@@ -44,13 +44,14 @@ export class Display {
         lowLatency = true,
         fakeVideo = false,
         hasVideoNula = false,
+        replaceCanvas = false,
         onMissingVideoNula = null,
         onNulaOverComposite,
         onNotice,
         frameSkip = 0,
         makeCanvas = (canvasEl, filterClass) =>
             tryGl
-                ? canvasLib.bestCanvas(canvasEl, filterClass, lowLatency, { replaceElement: true })
+                ? canvasLib.bestCanvas(canvasEl, filterClass, lowLatency, { replaceElement: replaceCanvas })
                 : new canvasLib.Canvas(canvasEl, lowLatency),
     }) {
         this.screenCanvas = screenCanvas;

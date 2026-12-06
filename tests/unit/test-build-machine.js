@@ -10,6 +10,9 @@ import { MicrophoneEvent, MicrophoneState, ScreenClickEvent } from "../../src/we
 import { AudioStateEvent } from "../../src/web/audio-handler.js";
 import { LoadFailureEvent } from "../../src/web/machine-operations.js";
 import { NoticeEvent } from "../../src/notice.js";
+import { DefaultStationId } from "../../src/econet.js";
+import { buildMachine } from "../../src/web/build-machine.js";
+import { findModel } from "../../src/models.js";
 import { built, runningMachine, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { RepoRoot } from "../helpers/repo-files.js";
@@ -18,7 +21,7 @@ import { ssdImage, teardownDom } from "./helpers.js";
 
 const BuilderModule = "src/web/build-machine.js";
 const SiteOnlyModule =
-    /^src\/web\/(?:analytics|audio-warning|browser-storage|config[^/]*|console-surface|debug[^/]*|floating-panel|help|modals|page-actions|panel-[^/]*|[^/]*-panel|popup-menu|quick-settings|reporting|run-controls|settings|startup|toast|url-state)\.js$|^bootstrap/;
+    /^src\/web\/(?:analytics|audio-warning|browser-storage|config[^/]*|console-surface|debug[^/]*|floating-panel|help|machine-options|modals|page-actions|parameters|panel-[^/]*|[^/]*-panel|popup-menu|quick-settings|reporting|run-controls|settings|startup|toast|url-state)\.js$|^bootstrap/;
 // Both are gaps for #1956: labelPageShortcuts relabels the site's help, and the keyboard leaves the site's
 // paste box, media window and panel fields their keys.
 const KnownPageLookups = ["src/web/shortcuts.js", "src/web/keyboard-setup.js"];
@@ -115,11 +118,67 @@ describe("buildMachine", () => {
             await vi.waitFor(() => expect(cyclesRun(machine)).toBeGreaterThan(before));
         };
 
+        it("runs on a canvas and a model alone, taking its keys on the canvas", async () => {
+            stubWebAudio();
+            const canvas = document.body.appendChild(document.createElement("canvas"));
+            const parts = buildMachine({ canvas, model: findModel("B-DFS1.2") });
+            await parts.operations.start();
+            parts.loop.go();
+            await runsOn(parts);
+            canvas.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA", key: "a", keyCode: 65 }));
+            expect(parts.processor.sysvia.hasAnyKeyDown()).toBe(true);
+            parts.dispose();
+        });
+
+        it.each([
+            [null, "the canvas", "0"],
+            ["-1", "the canvas", "-1"],
+            [null, "elsewhere", null],
+        ])("gives a canvas whose tabindex is %s, taking the keys %s, the tabindex %s", (attribute, takes, tabindex) => {
+            const canvas = document.body.appendChild(document.createElement("canvas"));
+            if (attribute !== null) canvas.setAttribute("tabindex", attribute);
+            const target = takes === "elsewhere" ? document.body : null;
+            const parts = buildMachine({
+                canvas,
+                model: findModel("B-DFS1.2"),
+                input: { target },
+                tuning: { gl: false },
+            });
+            expect(canvas.getAttribute("tabindex")).toBe(tabindex);
+            parts.dispose();
+        });
+
+        it.each([
+            [{ tube: true }, ({ hasTube }) => hasTube],
+            [{ music5000: true }, ({ hasMusic5000 }) => hasMusic5000],
+            [{ teletextAdaptor: true }, ({ teletextAdaptor }) => !!teletextAdaptor],
+            [{ amxMouse: true }, ({ amxMouse }) => !!amxMouse],
+            [{ econet: { stationId: 7 } }, ({ econet }) => econet?.stationId === 7],
+            [{ econet: {} }, ({ econet }) => econet?.stationId === DefaultStationId],
+            [{ midi: {} }, ({ hasMidiInterface }) => hasMidiInterface],
+        ])("fits %o, and leaves it out by default", (fittings, fitted) => {
+            const fitting = built({ fittings });
+            const plain = built();
+            expect([fitted(fitting.processor), fitted(plain.processor)]).toEqual([true, false]);
+            fitting.dispose();
+            plain.dispose();
+        });
+
+        it.each([
+            [{ settings: {} }, "Unknown buildMachine options: settings"],
+            [{ fittings: { coProcessor: true } }, "Unknown fittings options: coProcessor"],
+            [{ fittings: { midi: { pin: "nmi" } } }, "Unknown fittings.midi options: pin"],
+            [{ tuning: { glEnabled: false } }, "Unknown tuning options: glEnabled"],
+        ])("refuses %o, an option it does not know", (options, error) => {
+            const canvas = document.body.appendChild(document.createElement("canvas"));
+            expect(() => buildMachine({ canvas, model: findModel("B-DFS1.2"), ...options })).toThrow(error);
+        });
+
         it("two run apart, and one disposed leaves the other running and nothing of its own on the page", async () => {
             const audio = stubWebAudio();
             const live = pageListeners();
 
-            const first = await runningMachine({ hasAmxMouse: true });
+            const first = await runningMachine({ fittings: { amxMouse: true } });
             const firstsContexts = [...audio.contexts];
             const firstsListeners = [...live];
             const second = await runningMachine();
@@ -154,7 +213,7 @@ describe("buildMachine", () => {
 
         it("a screen click is the machine's unless a listener takes it", async () => {
             stubWebAudio();
-            const parts = await runningMachine({ hasAmxMouse: true });
+            const parts = await runningMachine({ fittings: { amxMouse: true } });
             const pressed = () => parts.processor.amxMouse.buttons;
             const click = () => {
                 parts.screenCanvas.dispatchEvent(new MouseEvent("mousedown", { button: 0, buttons: 1, bubbles: true }));
@@ -212,7 +271,7 @@ describe("buildMachine", () => {
 
         it("fits a Music 5000 asked for to the sound as well as the processor", () => {
             stubWebAudio();
-            const machine = built({ hasMusic5000: true });
+            const machine = built({ fittings: { music5000: true } });
             expect(machine.audioHandler.music5000).not.toBeInstanceOf(FakeMusic5000);
             expect(machine.processor.music5000).toBe(machine.audioHandler.music5000);
             machine.dispose();
@@ -234,15 +293,25 @@ describe("buildMachine", () => {
             const audio = stubWebAudio();
             const live = pageListeners();
 
-            expect(() => built({}, { shortcuts: [{ key: "Sideways", run() {} }] })).toThrow("Unknown shortcut key");
+            expect(() => built({ input: { shortcuts: [{ key: "Sideways", run() {} }] } })).toThrow(
+                "Unknown shortcut key",
+            );
 
             expect(audio.contexts.map((context) => context.close.mock.calls.length)).toEqual([1]);
             expect([...live].map(named)).toEqual([]);
             expect(vi.getTimerCount()).toBe(0);
         });
 
+        it("takes a null option as one left out", async () => {
+            const parts = built({ input: { microphoneChannel: null } });
+            const said = hearing(parts, NoticeEvent, MicrophoneEvent);
+            await Promise.resolve();
+            expect(said).toEqual([]);
+            parts.dispose();
+        });
+
         it("tells a listener added after it returns what it said while being built", async () => {
-            const parts = built({ microphoneChannel: 5 });
+            const parts = built({ input: { microphoneChannel: 5 } });
             const said = hearing(parts, NoticeEvent, MicrophoneEvent);
             expect(said).toEqual([]);
             await Promise.resolve();
@@ -253,7 +322,7 @@ describe("buildMachine", () => {
         it("says nothing, of its build or at its start-up times, once disposed, and a second dispose does nothing more", async () => {
             vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
             const audio = stubWebAudio();
-            const parts = built({ microphoneChannel: 0, displayMode: "pal" });
+            const parts = built({ input: { microphoneChannel: 0 }, display: { mode: "pal" } });
             const said = hearing(parts, NoticeEvent, AudioStateEvent, MicrophoneEvent);
 
             parts.dispose();

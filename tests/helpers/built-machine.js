@@ -1,22 +1,7 @@
 import { vi } from "vitest";
 
 import { buildMachine } from "../../src/web/build-machine.js";
-import { GamePad } from "../../src/web/gamepads.js";
-import { DriveTracks } from "../../src/url-params.js";
 import { findModel } from "../../src/models.js";
-
-const settingsFor = (overrides) => ({
-    displayMode: "rgb",
-    keyLayout: "physical",
-    tubeCpuMultiplier: 1,
-    coProcessor: false,
-    hasMusic5000: false,
-    hasTeletextAdaptor: false,
-    hasMidiInterface: false,
-    hasEconet: false,
-    set() {},
-    ...overrides,
-});
 
 /** Gives each canvas in jsdom a 2D context that draws nothing; returns them by canvas. */
 export function stubCanvasContexts() {
@@ -34,28 +19,25 @@ export function stubCanvasContexts() {
     return contexts;
 }
 
-/** A Model B built on a canvas in the page, with `settings` and `options` over a plain set of each. */
-export function built(settings = {}, options = {}) {
-    const model = findModel("B-DFS1.2");
+/**
+ * A Model B built on a canvas in the page, its keys listened for on the canvas's parent, without WebGL or disc noise;
+ * `options` go over those, each group key by key.
+ */
+export function built({ input, tuning, sound, ...options } = {}) {
     const target = document.body.appendChild(document.createElement("div"));
-    const canvas = target.appendChild(document.createElement("canvas"));
     return buildMachine({
-        canvas,
-        model,
-        settings: settingsFor(settings),
-        parsedQuery: { glEnabled: false, noseek: true },
-        cmosStorage: () => window.localStorage,
-        keyboardTarget: target,
-        driveTracks: [DriveTracks.auto, DriveTracks.auto],
-        gamepad: new GamePad(model),
-        midiOutput: null,
+        canvas: target.appendChild(document.createElement("canvas")),
+        model: findModel("B-DFS1.2"),
+        input: { target, ...input },
+        tuning: { gl: false, ...tuning },
+        sound: { discNoise: false, ...sound },
         ...options,
     });
 }
 
 /** As `built`, started and running. */
-export async function runningMachine(settings) {
-    const parts = built(settings);
+export async function runningMachine(options) {
+    const parts = built(options);
     await parts.operations.start();
     parts.loop.go();
     return parts;
