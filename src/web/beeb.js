@@ -64,8 +64,8 @@ export class LoadFailureEvent extends Event {
 export class Beeb extends EventTarget {
     constructor({ machine, processor, model, loop, media, autoBoot, audioHandler, onLoadFailure, dispose }) {
         super();
-        this.errorListeners = new WeakMap();
-        this.lifetime = new AbortController();
+        this._errorListeners = new WeakMap();
+        this._lifetime = new AbortController();
         this._release = dispose;
         this.machine = machine;
         this.processor = processor;
@@ -96,24 +96,24 @@ export class Beeb extends EventTarget {
     /** `listener`, as the one stand-in that notes each event it is called for as heard. */
     _hearing(listener) {
         if (!listener) return listener;
-        let standIn = this.errorListeners.get(listener);
+        let standIn = this._errorListeners.get(listener);
         if (!standIn) {
             standIn = function (event) {
                 heardErrors.add(event);
                 return typeof listener === "function" ? listener.call(this, event) : listener.handleEvent(event);
             };
-            this.errorListeners.set(listener, standIn);
+            this._errorListeners.set(listener, standIn);
         }
         return standIn;
     }
 
     get destroyed() {
-        return this.lifetime.signal.aborted;
+        return this._lifetime.signal.aborted;
     }
 
     /** `promise`, or a rejection with an AbortError if the machine is destroyed first. */
     _unlessDestroyed(promise) {
-        const { signal } = this.lifetime;
+        const { signal } = this._lifetime;
         return new Promise((resolve, reject) => {
             signal.throwIfAborted();
             const onAbort = () => reject(signal.reason);
@@ -140,6 +140,7 @@ export class Beeb extends EventTarget {
         embedBasic,
         basicNeedsRun,
     } = {}) {
+        this._lifetime.signal.throwIfAborted();
         const { processor, onLoadFailure, autoBoot } = this;
         await this._unlessDestroyed(
             Promise.all([
@@ -259,7 +260,7 @@ export class Beeb extends EventTarget {
      * before the machine's state is touched.
      */
     async loadSnapshot(snapshot) {
-        this.lifetime.signal.throwIfAborted();
+        this._lifetime.signal.throwIfAborted();
         assertSnapshotFits(this.processor, this.model, snapshot);
         const resume = this.loop.hold("restoring state");
         try {
@@ -307,7 +308,7 @@ export class Beeb extends EventTarget {
      */
     destroy() {
         if (this.destroyed) return;
-        this.lifetime.abort(new DOMException("The machine was destroyed", "AbortError"));
+        this._lifetime.abort(new DOMException("The machine was destroyed", "AbortError"));
         this._release();
     }
 

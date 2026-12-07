@@ -28,14 +28,14 @@ describe("SpeechOutput", () => {
     it.each([
         [
             "finished speaking",
+            false,
             () => {
                 transmit(speech, "HELLO\r");
                 mockSpeak.mock.calls[0][0].onend();
             },
-            false,
         ],
-        ["something still to say", () => transmit(speech, "HELLO\r"), true],
-    ])("disposed when it has %s, cancels the page's speech: %s", (_state, before, cancels) => {
+        ["something still to say", true, () => transmit(speech, "HELLO\r")],
+    ])("disposed when it has %s, cancels the page's speech: %s", (_state, cancels, before) => {
         before();
         const spoken = mockSpeak.mock.calls.length;
         speech.dispose();

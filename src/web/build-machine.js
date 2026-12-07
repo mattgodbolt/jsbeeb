@@ -123,7 +123,7 @@ function resolveOptions(options) {
  * loop that runs it in real time, its keyboard and analogue inputs, and its drives and media. It touches no page
  * element but those it is given, and no storage but what `cmos.store` gives; what it has to say is dispatched on
  * `beeb`, what it said while being built in a microtask after it returns, so a listener added straight away hears
- * it. `beeb.initialise()` loads its ROMs and media, `beeb.boot()` boots it, and the loop's `go()` runs it.
+ * it. `beeb.initialise()` loads its ROMs and media, `beeb.boot()` boots it, and `beeb.start()` runs it.
  *
  * `dispose()` removes its listeners on the page, the keyboard target and the monitor; lets go of a pointer lock and
  * the microphone; closes its audio contexts; clears its timers, a paste being typed and the canvas's GL objects; puts

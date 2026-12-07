@@ -200,13 +200,13 @@ describe("Beeb", () => {
             afterEach(() => vi.useRealTimers());
 
             it.each([
-                ["a listener", (hear) => hear, true, false, false],
-                ["a listener object", (hear) => ({ handleEvent: hear }), true, false, false],
-                ["no listener", (hear) => hear, false, false, true],
-                ["a listener since removed", (hear) => hear, true, true, true],
+                ["a listener", false, (hear) => hear, true, false],
+                ["a listener object", false, (hear) => ({ handleEvent: hear }), true, false],
+                ["no listener", true, (hear) => hear, false, false],
+                ["a listener since removed", true, (hear) => hear, true, true],
             ])(
                 "with %s, says error once it has stopped in the debugger, and throws on: %s",
-                (_name, as, adds, removes, thrown) => {
+                (_name, thrown, as, adds, removes) => {
                     const { beeb, loop, processor } = parts;
                     const heard = [];
                     const listener = as(({ error }) => heard.push([error.message, loop.mode, loop.isRunning()]));
@@ -229,9 +229,9 @@ describe("Beeb", () => {
         });
 
         it.each([
-            ["start", (beeb) => beeb.start(), true, 1],
-            ["pause", (beeb) => beeb.pause(), false, 0],
-        ])("%s leaves the machine running %s and resumes its sound %i times", (_name, call, running, resumes) => {
+            ["start", true, 1, (beeb) => beeb.start()],
+            ["pause", false, 0, (beeb) => beeb.pause()],
+        ])("%s leaves the machine running %s and resumes its sound %i times", (_name, running, resumes, call) => {
             const { beeb, loop, audioHandler } = parts;
             loop.go();
             const resume = vi.spyOn(audioHandler, "tryResume");
