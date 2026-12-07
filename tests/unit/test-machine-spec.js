@@ -203,6 +203,8 @@ describe("cmosFor's initial bytes", () => {
         ["MasterCompact", stored(128, 0), { 128: 1 }, "There is no CMOS byte 128; they are 0 to 127"],
         ["MasterCompact", null, { [-1]: 1 }, "There is no CMOS byte -1"],
         ["MasterCompact", null, { "0x10": 1 }, "There is no CMOS byte 0x10"],
+        ["MasterCompact", null, { NaN: 1 }, "There is no CMOS byte NaN"],
+        ["MasterCompact", null, { 1.5: 1 }, "There is no CMOS byte 1.5"],
         ["Master", null, { 5: 0x100 }, "CMOS byte 5 cannot hold 256, which is not 0 to 255"],
     ])("refuses, on a %s stored in %o, %o", (name, store, initial, error) => {
         expect(() => cmosFor(findModel(name), store, null, initial)).toThrow(error);

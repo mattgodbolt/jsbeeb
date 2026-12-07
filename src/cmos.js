@@ -66,7 +66,7 @@ export function withInitialBytes(store, initial, firstByteAddress, chipBytes) {
     const count = chipBytes - firstByteAddress;
     const bytes = Object.entries(initial ?? {}).map(([key, value]) => [key, Number(key), value]);
     for (const [key, byte, value] of bytes) {
-        if (String(byte) !== key || byte < 0 || byte >= count)
+        if (String(byte) !== key || !Number.isInteger(byte) || byte < 0 || byte >= count)
             throw new Error(`There is no CMOS byte ${key}; they are 0 to ${count - 1}`);
         if (!Number.isInteger(value) || value < 0 || value > 0xff)
             throw new Error(`CMOS byte ${byte} cannot hold ${value}, which is not 0 to 255`);
