@@ -464,7 +464,6 @@ export class Beeb extends EventTarget {
         this.loop.stop(false);
     }
 
-    /** Gives the machine the keys as a click on its screen does, and resumes its sound. */
     /**
      * A PNG Blob of the last whole frame, 1024 by 625, or with `displayed` the 6845's displayed area of it (the whole
      * frame on a machine or frame without one).
@@ -474,6 +473,7 @@ export class Beeb extends EventTarget {
         return this._display.screenshot({ displayed });
     }
 
+    /** Gives the machine the keys as a click on its screen does, and resumes its sound. */
     focus() {
         if (this.destroyed) return;
         const target = this._keyTarget;

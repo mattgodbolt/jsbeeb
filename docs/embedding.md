@@ -70,8 +70,8 @@ await beeb.keyboard.type("RUN\r");
     the same names; `loadSnapshot(snapshot)` rejects, changing nothing, for one that does not fit, which `fits()`
     says beforehand.
   - `screenshot({ displayed })` resolves with a PNG `Blob` of the last whole frame, 1024 by 625, or with `displayed`
-    the 6845's displayed area of it (the whole frame where there is none, as on an Atom). It is the picture before the
-    display mode's filter.
+    the part of the 6845's displayed area of it inside the frame (the whole frame where there is none, as on an Atom).
+    It is the picture before the display mode's filter, opaque, with black where nothing was drawn.
   - `focus()` gives it the keys and resumes its sound; `destroy()` settles a start in flight and falls silent. A
     second call does nothing.
   - `model`, `lights` (a Set of `Light`), and `processor`, an escape hatch with no promise; Owlet stops needing it
@@ -118,7 +118,8 @@ await beeb.keyboard.type("RUN\r");
   1024 by 625 picture as RGBA bytes, valid only during the call), `width`, `height`, the painted extent `minx`, `miny`,
   `maxx` and `maxy`, `fieldCount`, and `displayed`, where the 6845's displayed area landed (`x`, `y`, `width`,
   `height` and `teletext`, or null). It is called once for each frame painted, whether or not that frame is presented;
-  a skipped frame calls nothing, nor does the debugger's paint of part of a frame while single-stepping.
+  a skipped frame calls nothing, nor does the debugger's paint of part of a frame while single-stepping. An Atom paints
+  one field in five. A callback that throws is reported as the page's uncaught error, and the machine runs on.
   `display: null`, for a host that draws the picture itself, comes later.
 - The host clock, designed with tier 1 and built as Owlet needs it: `createBeeb({ clock: Clock.host })` leaves the
   machine to the host, which calls `beeb.run(cycles)` from its own animation frame, as often as it likes, for `{

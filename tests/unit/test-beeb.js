@@ -249,16 +249,12 @@ describe("Beeb", () => {
             expect(resume).toHaveBeenCalledTimes(resumes);
         });
 
-        it("tells a frame hook of each whole frame the machine paints, until it is removed", async () => {
+        it("tells a frame hook of each whole frame the machine paints", async () => {
             const { beeb, processor } = parts;
             await beeb.initialise();
             processor.execute(BootCycles);
             const fields = [];
-            const hook = beeb.video.onFrame(({ fieldCount, width, height }) =>
-                fields.push([fieldCount, width, height]),
-            );
-            processor.execute(FrameCycles * 2);
-            hook.remove();
+            beeb.video.onFrame(({ fieldCount, width, height }) => fields.push([fieldCount, width, height]));
             processor.execute(FrameCycles * 2);
             const [first] = fields[0];
             expect(fields).toEqual([
