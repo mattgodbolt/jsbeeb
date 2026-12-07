@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.29.0](https://github.com/mattgodbolt/jsbeeb/compare/v2.28.3...v2.29.0) (2026-12-07)
+
+
+### Features
+
+* a jsbeeb/web entry, experimental until createBeeb ([#2031](https://github.com/mattgodbolt/jsbeeb/issues/2031)) ([d6e6b15](https://github.com/mattgodbolt/jsbeeb/commit/d6e6b15ce2b8bea9633db820131e1e5e002af236))
+* a Master Compact model, with its EEPROM, joystick, mouse, keyboard ([e569092](https://github.com/mattgodbolt/jsbeeb/commit/e5690925484c2ac14ea4e082de41ecabcd226b56))
+* a Master Compact model, with its EEPROM, joystick, mouse, keyboard and sound board ([#2015](https://github.com/mattgodbolt/jsbeeb/issues/2015)) ([e569092](https://github.com/mattgodbolt/jsbeeb/commit/e5690925484c2ac14ea4e082de41ecabcd226b56))
+* drop ordinary files onto a drive to put them on a DFS disc ([#1992](https://github.com/mattgodbolt/jsbeeb/issues/1992)) ([d485fb4](https://github.com/mattgodbolt/jsbeeb/commit/d485fb4d3931c6acbcd5e3f2e4472f0edaf08ddb))
+* list Eben Upton's Kestrelkeep among the GitHub discs ([#1998](https://github.com/mattgodbolt/jsbeeb/issues/1998)) ([320a60b](https://github.com/mattgodbolt/jsbeeb/commit/320a60b43a9fcc733a0a24ad537f53fc2119547b))
+* MachineSession saves and loads the page's snapshot files ([#1986](https://github.com/mattgodbolt/jsbeeb/issues/1986)) ([4aeb872](https://github.com/mattgodbolt/jsbeeb/commit/4aeb872e0b32b589946aefc369f42b19a5df119f))
+* open ordinary files from the media window's footer as a drop does ([#1997](https://github.com/mattgodbolt/jsbeeb/issues/1997)) ([1301969](https://github.com/mattgodbolt/jsbeeb/commit/13019692d4b1dc84eecdec15e764bbe61948906a))
+* Video says where the 6845's displayed area lands in the framebuffer ([#2032](https://github.com/mattgodbolt/jsbeeb/issues/2032)) ([8fb2005](https://github.com/mattgodbolt/jsbeeb/commit/8fb200598861cc85462e5164ef21769f56beb382))
+
+
+### Bug Fixes
+
+* a shared-session guest's media slots follow the blank discs its restore puts in ([#1982](https://github.com/mattgodbolt/jsbeeb/issues/1982)) ([36d850e](https://github.com/mattgodbolt/jsbeeb/commit/36d850e24931a4f58dfd320e14a2c8cff2b30d13))
+* check the PAL composite shader's FIR coefficients in ([#2021](https://github.com/mattgodbolt/jsbeeb/issues/2021)) ([1cf9ff3](https://github.com/mattgodbolt/jsbeeb/commit/1cf9ff3371ca366306e04ba599969e71c2c5dc60))
+* fit the fittings' ROMs in core, for Node sessions and the Atom, and let a rom= copy replace one ([#1978](https://github.com/mattgodbolt/jsbeeb/issues/1978)) ([58ae2d2](https://github.com/mattgodbolt/jsbeeb/commit/58ae2d2cd0c4d2f154b30b14d851548e262e6431))
+* forget the displayed area before the paint that would report it ([#2033](https://github.com/mattgodbolt/jsbeeb/issues/2033)) ([c006f34](https://github.com/mattgodbolt/jsbeeb/commit/c006f342c80ae23a05f7cdba42b2b0b89a30c3fb))
+* leave the key matrix out of Atom snapshots ([#2010](https://github.com/mattgodbolt/jsbeeb/issues/2010)) ([5e74d9e](https://github.com/mattgodbolt/jsbeeb/commit/5e74d9ef81d7437bd7a13d8447b1e8acd6110aa6))
+* load .ads images as the ADFS S discs they are ([#2012](https://github.com/mattgodbolt/jsbeeb/issues/2012)) ([ff350c4](https://github.com/mattgodbolt/jsbeeb/commit/ff350c4e4c50ab7daed7a7348c5dab31c21aba71))
+* the on-screen keyboard cancels a touchstart only when it can be cancelled ([#1972](https://github.com/mattgodbolt/jsbeeb/issues/1972)) ([e3af921](https://github.com/mattgodbolt/jsbeeb/commit/e3af9215acb2d9d5cf7402b5fad127682a12fe21))
+
 ## [2.28.3](https://github.com/mattgodbolt/jsbeeb/compare/v2.28.2...v2.28.3) (2026-12-04)
 
 
