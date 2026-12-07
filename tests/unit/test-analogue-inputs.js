@@ -281,6 +281,15 @@ describe("AnalogueInputs", () => {
         };
         it.each([
             ["lets go of the pointer lock it asked for", () => send("mousedown", { buttons: 1 }), [[]]],
+            [
+                "lets go of the pointer lock it asked for after another machine's request failed",
+                async () => {
+                    send("mousedown", { buttons: 1 });
+                    await Promise.resolve();
+                    document.dispatchEvent(new Event("pointerlockerror"));
+                },
+                [[]],
+            ],
             ["leaves another machine's lock on the same element alone", () => lockChanges(monitor), []],
             ["leaves another element's pointer lock alone", () => lockChanges(document.body), []],
             [

@@ -42,7 +42,14 @@ export class AmxMouseInput {
         this.listeners = new AbortController();
         const { signal } = this.listeners;
         target.addEventListener("contextmenu", (evt) => evt.preventDefault(), { signal });
-        document.addEventListener("pointerlockerror", () => this._refused(), { signal });
+        // Any request on the page fails here, so one that fails while this target holds the lock was another's.
+        document.addEventListener(
+            "pointerlockerror",
+            () => {
+                if (!this.locked) this._refused();
+            },
+            { signal },
+        );
         document.addEventListener(
             "pointerlockchange",
             () => {
