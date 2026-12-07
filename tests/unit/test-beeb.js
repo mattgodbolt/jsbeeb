@@ -24,6 +24,8 @@ const TypingDelayMs = 1000;
 const ShiftHoldMs = 1000;
 const Text = { text: "PRINT 1\n" };
 const MmcImage = "tapes/atom/TangledUEFhq.zip";
+// Long enough after a reset for the MOS to have read the ADC.
+const ReadsTheAdcCycles = 4_000_000;
 
 describe("Beeb", () => {
     afterEach(teardownDom);
@@ -290,19 +292,30 @@ describe("Beeb", () => {
             });
         });
 
-        it("focus gives the canvas the keys and resumes the sound", () => {
-            const machine = built({ input: { target: null } });
+        it.each([
+            ["the canvas", null, (machine) => machine.screenCanvas],
+            ["the document", document, () => document.body],
+        ])("focus with the keys on %s focuses it and resumes the sound", (_name, target, focused) => {
+            const machine = built({ input: { target } });
             const resume = vi.spyOn(machine.audioHandler, "tryResume");
             machine.beeb.focus();
-            expect(document.activeElement).toBe(machine.screenCanvas);
+            expect(document.activeElement).toBe(focused(machine));
             expect(resume).toHaveBeenCalledOnce();
             machine.dispose();
         });
 
-        it("reads each machine's own gamepads", () => {
-            const pads = [[{ id: "first" }], [{ id: "second" }]];
-            const machines = pads.map((own) => built({ input: { gamepads: () => own } }));
-            expect(machines.map(({ processor }) => processor.config.getGamepads())).toEqual(pads);
+        it("reads each machine's own gamepads, and not the browser's", async () => {
+            const browsers = vi.fn(() => []);
+            vi.stubGlobal("navigator", { ...navigator, getGamepads: browsers });
+            const readers = [vi.fn(() => []), vi.fn(() => [])];
+            const machines = readers.map((gamepads) => built({ input: { gamepads } }));
+            for (const { beeb, processor, loop } of machines) {
+                await beeb.initialise();
+                loop.advance(performance.now(), false);
+                processor.execute(ReadsTheAdcCycles);
+            }
+            expect(readers.map((reader) => reader.mock.calls.length > 0)).toEqual([true, true]);
+            expect(browsers).not.toHaveBeenCalled();
             for (const machine of machines) machine.dispose();
         });
 

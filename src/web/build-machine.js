@@ -5,7 +5,7 @@ import { Autoboot } from "./autoboot.js";
 import { Display, MissingVideoNulaNotice, NulaOverCompositeNotice } from "./display.js";
 import { Drives } from "./drives.js";
 import { EmulationLoop, TickEvent } from "./emulation-loop.js";
-import { KeyboardSetup, TypingFields } from "./keyboard-setup.js";
+import { KeyboardSetup } from "./keyboard-setup.js";
 import { fittingsFor, Machine } from "./machine.js";
 import { Beeb, LoadFailureEvent } from "./beeb.js";
 import { MediaLoader } from "./media-loader.js";
@@ -45,8 +45,8 @@ const OptionGroups = {
         imeResetField: null,
         keyLayout: KeyLayout.physical,
         keymap: Object.freeze([]),
-        keepKeys: TypingFields,
-        keepShortcuts: TypingFields,
+        keepKeys: undefined,
+        keepShortcuts: undefined,
         shortcuts: Object.freeze([]),
         gamepad: undefined,
         gamepads: undefined,

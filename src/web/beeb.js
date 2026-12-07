@@ -386,7 +386,8 @@ export class Beeb extends EventTarget {
     /** Gives the machine the keys, when they are listened for on an element, and resumes its sound. */
     focus() {
         if (this.destroyed) return;
-        if (this._keyTarget instanceof HTMLElement) this._keyTarget.focus();
+        if (this._keyTarget instanceof Element && this._keyTarget !== document.body)
+            this._keyTarget.focus({ preventScroll: true, focusVisible: false });
         this.audioHandler.tryResume();
     }
 

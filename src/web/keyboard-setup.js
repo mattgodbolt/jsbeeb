@@ -7,7 +7,7 @@ const SwitchKeys = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8"];
 
 const NotTypedIntoInputs = ["checkbox", "radio", "range", "file", "color", "button", "submit", "reset", "image"];
 /** The fields a person types into, whose keys and pastes are theirs and not the machine's. */
-export const TypingFields = [
+const TypingFields = [
     "textarea",
     "select",
     '[contenteditable]:not([contenteditable="false"])',
