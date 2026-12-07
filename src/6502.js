@@ -18,7 +18,7 @@ import { AtomMMC2 } from "./mmc.js";
 import { signExtend } from "./binary.js";
 import { hexbyte } from "./hex.js";
 import { assetUrl, loadData } from "./loader.js";
-import { MediaResolver } from "./media-resolver.js";
+import { MediaResolver, routeOf, splitImage } from "./media-resolver.js";
 import { BrkOpcode, Breakpoints } from "./breakpoints.js";
 import { DramRefresh } from "./dram-refresh.js";
 import { romsForFittings } from "./machine-spec.js";
@@ -27,10 +27,13 @@ async function romImage(name) {
     return (await new MediaResolver().resolve("rom", name)).data;
 }
 
+const HtmlSniffBytes = 64;
 const looksLikeHtml = (data) =>
-    String.fromCharCode(...data.subarray(0, 64))
+    String.fromCharCode(...data.subarray(0, HtmlSniffBytes))
         .trimStart()
         .startsWith("<");
+
+const romSource = (ref) => (routeOf(ref) === "folder" ? assetUrl(`roms/${splitImage(ref).image}`) : ref);
 
 function brokenRomError(kind, source, data) {
     const html = looksLikeHtml(data) ? ", which looks like an HTML page rather than a ROM" : "";
@@ -2369,7 +2372,7 @@ export class AtomCpu6502 extends Cpu6502 {
         const data = await romImage(name);
         const len = data.length;
         if (len !== 16384 && len !== 8192 && len !== 4096) {
-            throw brokenRomError("ROM", name, data);
+            throw brokenRomError("ROM", romSource(name), data);
         }
         this.ramRomOs.set(data, offset);
     }

@@ -170,7 +170,7 @@ describe("Cpu6502 broken ROM files", () => {
         ["tube ROM", "roms/tube/6502Tube.rom", () => fake6502(TEST_6502, { tube: true }).tube.loadOs()],
         ["OS ROM", "roms/os.rom", () => fake6502(TEST_6502).loadOs("os.rom")],
         ["Atom ROM", "roms/atom/Atom.rom", () => atom().loadOs("atom/Atom.rom")],
-        ["ROM", "extra.rom", () => atom().loadRom("extra.rom", 0)],
+        ["ROM", "roms/extra.rom", () => atom().loadRom("extra.rom", 0)],
     ])("names the %s and where it came from, and says when it looks like a web page", async (kind, source, load) => {
         const loadData = vi.spyOn(loader, "loadData");
 
