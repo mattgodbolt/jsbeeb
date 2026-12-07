@@ -162,14 +162,15 @@ same disc.
    `SourceRank`.
 3. In `src/media-resolver.js`: the schema in `Schemas`, and a `case` in `resolve` if an existing
    route does not fit. A schema with no source is marked `personal` there instead.
-4. In `src/web/archive-sources.js`, `addArchiveSources` constructs the archive and registers both
-   halves: `media.addSource(schema, fetcher)` and `media.addLister(source, lister)`. A source whose
-   entries can carry `requires` also registers `media.addDescriber(source, (path) => descriptor)`,
-   so a link that boots one of its discs can find the requirement without listing the catalogue.
-5. Register the fetcher in `src/machine-session.js` too, so the headless session and the MCP server
-   can load its references. A source whose route needs no fetcher, as GitHub's does not, has
-   nothing to register there.
+4. In `src/archive-fetchers.js`, `addArchiveFetchers` constructs the archive, registers its
+   fetcher with `resolver.addSource(schema, fetcher)` and returns the archive. This is the one
+   registration the site, `buildMachine` and the headless session (with the MCP server) all share.
+   A source whose route needs no fetcher, as GitHub's does not, has nothing to add there.
+5. In `src/web/archive-sources.js`, `addArchiveSources` takes the archive from
+   `addArchiveFetchers` and registers `media.addLister(source, lister)`. A source whose entries
+   can carry `requires` also registers `media.addDescriber(source, (path) => descriptor)`, so a
+   link that boots one of its discs can find the requirement without listing the catalogue.
 6. The README's list of `disc=` forms, and a mention in the media window paragraph.
 7. Tests: the archive (`fetch` stubbed with `vi.spyOn`, restored after each test), the
-   registration in `test-archive-sources.js`, the descriptor in the catalogue tests, the schema in
-   the resolver tests, and any new row behaviour in the media window tests.
+   fetcher in `test-archive-fetchers.js`, the lister in `test-archive-sources.js`, the descriptor
+   in the catalogue tests, the schema in the resolver tests, and any new row behaviour in the media window tests.
