@@ -60,8 +60,11 @@ describe("createBeeb", () => {
         await teardownDom();
     });
 
-    it("boots to the prompt given only a canvas", { timeout: PromptTimeoutMs }, async () => {
-        const beeb = await kept(created());
+    it.each([
+        ["only a canvas", {}],
+        ["null for each option of its own", { model: null, media: null, boot: null, text: null, start: null }],
+    ])("boots a B to the prompt given %s", { timeout: PromptTimeoutMs }, async (_, options) => {
+        const beeb = await kept(created(options));
         expect(beeb.model).toBe(findModel("B-DFS1.2"));
         await atThePrompt(beeb);
     });
