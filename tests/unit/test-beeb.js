@@ -438,6 +438,11 @@ describe("Beeb", () => {
 
             const Reference = "elite.ssd";
             const Bytes = { name: "blank.ssd", bytes: ssdImage() };
+            const loadNeverFetched = (source) => {
+                if (source === Reference)
+                    vi.spyOn(parts.media, "loadDiscImage").mockReturnValueOnce(new Promise(() => {}));
+                return parts.beeb.media.loadDisc(source);
+            };
             it.each([
                 ["a reference", "a reference", Reference, "Protection.ssd", "Protection.ssd"],
                 ["bytes", "a reference", Bytes, "Protection.ssd", "Protection.ssd"],
@@ -447,7 +452,7 @@ describe("Beeb", () => {
                 "rejects a load from %s that a later load from %s overtakes, keeping the later",
                 async (_a, _b, first, second, ref) => {
                     const { media } = parts.beeb;
-                    const loads = [media.loadDisc(first), media.loadDisc(second)];
+                    const loads = [loadNeverFetched(first), media.loadDisc(second)];
                     await expect(loads[0]).rejects.toMatchObject({ name: "AbortError" });
                     const kept = await loads[1];
                     expect([kept.ref, parts.media.slots.drive(0).ref]).toEqual([ref, kept.ref]);
@@ -458,7 +463,7 @@ describe("Beeb", () => {
                 ["a reference", Reference],
                 ["bytes", Bytes],
             ])("rejects a load from %s that an eject overtakes, leaving the drive empty", async (_shape, source) => {
-                const loading = parts.beeb.media.loadDisc(source);
+                const loading = loadNeverFetched(source);
                 parts.beeb.media.ejectDisc(0);
                 await expect(loading).rejects.toMatchObject({ name: "AbortError" });
                 expect(parts.media.slots.drive(0).media).toBeFalsy();
@@ -468,19 +473,8 @@ describe("Beeb", () => {
                 ["a reference", Reference],
                 ["bytes", Bytes],
             ])("rejects a load from %s the machine is destroyed during with an AbortError", async (_shape, source) => {
-                const loading = parts.beeb.media.loadDisc(source);
+                const loading = loadNeverFetched(source);
                 parts.beeb.destroy();
-                await expect(loading).rejects.toMatchObject({ name: "AbortError" });
-            });
-
-            it.each([
-                ["an eject", ({ media }) => media.ejectDisc(0)],
-                ["a later load", ({ media }) => media.loadDisc(Bytes)],
-                ["destroy", (beeb) => beeb.destroy()],
-            ])("rejects a load whose fetch never ends as soon as %s overtakes it", async (_what, overtake) => {
-                vi.spyOn(parts.media, "loadDiscImage").mockReturnValue(new Promise(() => {}));
-                const loading = parts.beeb.media.loadDisc(Reference);
-                overtake(parts.beeb);
                 await expect(loading).rejects.toMatchObject({ name: "AbortError" });
             });
 

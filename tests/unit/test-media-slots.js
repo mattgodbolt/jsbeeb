@@ -189,8 +189,7 @@ describe("MediaSlots", () => {
             ],
             ["ejects", () => slots.eject(slots.drive(0)), undefined],
         ])("%s, overtaking any load in flight", async (_, act, left) => {
-            const pending = deferred();
-            loader.loadDiscImage.mockReturnValue(pending.promise);
+            loader.loadDiscImage.mockReturnValue(new Promise(() => {}));
             const loading = slots.load(slots.drive(0), elite);
             act();
             expect(slots.drive(0).busy).toBeNull();
@@ -214,8 +213,7 @@ describe("MediaSlots", () => {
         it("keeps a disc changed where it is over a load into its drive still in flight", async () => {
             const disc = ssd("mine.ssd");
             slots.put(slots.drive(0), disc, "session:mine.ssd");
-            const pending = deferred();
-            loader.loadDiscImage.mockReturnValue(pending.promise);
+            loader.loadDiscImage.mockReturnValue(new Promise(() => {}));
             const loading = slots.load(slots.drive(0), elite);
             slots.rewrite(slots.drive(0), () => {});
             expect(slots.drive(0).busy).toBeNull();
