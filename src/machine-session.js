@@ -481,7 +481,7 @@ export class MachineSession {
      */
     snapshot({ includeRoms = true } = {}) {
         return {
-            fittings: { model: this.model.name, coProcessor: this.coProcessor, ...this._fittings() },
+            fittings: this._fittings(),
             machine: this._machine.snapshot({ includeRoms }),
             pendingOutput: this._pendingOutput.map((element) => ({ ...element })),
             capture: this._capture.snapshot(),
@@ -523,28 +523,30 @@ export class MachineSession {
     }
 
     /**
-     * What the session is fitted with beyond its model and co-processor, which a save file names in its own fields:
-     * the Econet station (null without Econet), and whether it has a VideoNuLA, a teletext adaptor and VDFS.
-     * The CPU multiplier and the sideways ROMs are not fittings a state depends on: a state runs at any speed, and a
-     * raw state carries its ROMs.
+     * What the session is fitted with, as a state records it: the model and co-processor, the Econet station (null
+     * without Econet), and whether it has a VideoNuLA, a teletext adaptor and VDFS. A state runs at any CPU
+     * multiplier, and a raw one carries its ROMs, so neither is a fitting here.
      */
     _fittings() {
         const cpu = this._machine.processor;
         return {
+            model: this.model.name,
+            coProcessor: this.coProcessor,
             econetStation: cpu.econet?.stationId ?? null,
-            videoNula: cpu.video.ula.hasVideoNula,
+            videoNula: !!cpu.video.ula.hasVideoNula,
             teletextAdaptor: cpu.hasTeletextAdaptor,
             vdfs: !!cpu.vdfs,
         };
     }
 
     /**
-     * Throws unless each of `fittings`, as snapshot() and saveSnapshot() record them, is as this session has it. A
-     * save file from the page records none beyond its model and co-processor, which loadSnapshot checks itself.
+     * Throws unless each fitting this session knows of that `fittings` records, as snapshot() and saveSnapshot()
+     * record them, is as this session has it; one it does not know, from a later version, is left to that version.
+     * A save file from the page records none, and loadSnapshot checks its model and co-processor itself.
      */
     _requireFitted(fittings) {
-        const fitted = { model: this.model.name, coProcessor: this.coProcessor, ...this._fittings() };
-        const differing = Object.keys(fittings).filter((name) => fittings[name] !== fitted[name]);
+        const fitted = this._fittings();
+        const differing = Object.keys(fitted).filter((name) => name in fittings && fittings[name] !== fitted[name]);
         if (!differing.length) return;
         const list = (from) => differing.map((name) => `${name} ${from[name]}`).join(", ");
         throw new Error(
@@ -560,7 +562,7 @@ export class MachineSession {
      * must already be in the drive. A `file:` reference, or a path outside the built-in folder, is refused, so that a
      * save file cannot read files from this computer.
      *
-     * Throws without changing anything if the state is from a different model or co-processor. If a disc cannot be
+     * Throws without changing anything if the state was saved with a different model or fittings. If a disc cannot be
      * restored it also throws, but drives already reloaded keep their new discs.
      *
      * As with restore(), the history restarts and breakpoints are kept. Pending output is discarded, and text capture
