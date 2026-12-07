@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TestMachine } from "../../src/test-machine.js";
 import { FakeVideo, Video } from "../../src/video.js";
 import { FbHeight, FbWidth, FrameCapturingVideo } from "../helpers/frame-capturing-video.js";
 import { bootedTestMachine } from "./helpers.js";
@@ -113,9 +114,23 @@ function litArea(fb32) {
     return { x: box.left, y: box.top, width: box.right + 1 - box.left, height: box.bottom + 1 - box.top };
 }
 
+/** A booted machine whose `painted` lists what displayedArea() said as each field was painted. */
+async function machineNotingAreas(model) {
+    const video = new FrameCapturingVideo({ isMaster: model.startsWith("Master"), isAtom: false });
+    const capture = video.paint_ext;
+    const painted = [];
+    video.paint_ext = (...args) => {
+        capture(...args);
+        painted.push(video.displayedArea());
+    };
+    const machine = await bootedTestMachine(model, { video });
+    return { machine, video, painted };
+}
+
 // The last character row's blank scanlines, two TV lines of two framebuffer rows each.
 const UnlitFootRows = { 3: 4, 6: 4 };
 const TeletextNewBackground = 0x9d;
+const CyclesPerScanline = 128;
 
 describe("where the displayed area lands in the framebuffer", () => {
     const standard = { x: 200, y: 64, width: 640, height: 512 };
@@ -134,37 +149,51 @@ describe("where the displayed area lands in the framebuffer", () => {
         ["B-DFS1.2", "*TV 254\nMODE 1", 1, { ...standard, y: 96 }],
         ["B-DFS1.2", "MODE 1:VDU 23,0,2,96;0;0;0;", 1, { ...standard, x: 216 }],
         ["B-DFS1.2", "MODE 1:VDU 23,0,7,33;0;0;0;", 1, { ...standard, y: 80 }],
+        ["B-DFS1.2", "MODE 1:VDU 23,0,6,40;0;0;0;", 1, null],
+        ["B-DFS1.2", "MODE 1:VDU 23,0,7,20;0;0;0;", 1, null],
         ["Master", "MODE 0", 0, standard],
         ["Master", "MODE 7", 7, teletext],
         ["Master", "*TV 3\nMODE 1", 1, { ...standard, y: 16 }],
     ])("is where a whole-screen background lights, on a %s after %j", async (model, commands, mode, expected) => {
-        const video = new FrameCapturingVideo({ isMaster: model.startsWith("Master"), isAtom: false });
-        const machine = await bootedTestMachine(model, { video });
+        const { machine, video, painted } = await machineNotingAreas(model);
         await machine.type(`${commands}:VDU 23,1,0;0;0;0;`);
         await machine.runUntilInput();
         const background = mode === Teletext ? TeletextNewBackground : litByte(mode);
         for (let address = ScreenBase[mode]; address < ScreenEnd; ++address) machine.writebyte(address, background);
         await machine.runFor(PictureCycles);
 
-        expect(video.displayedArea()).toEqual(expected);
+        // Both fields of an interlaced picture.
+        expect(painted.slice(-2)).toEqual([expected, expected]);
+        if (!expected) return;
         const unlitFootRows = UnlitFootRows[mode] ?? 0;
         expect(litArea(video.frame.fb32)).toEqual({ ...expected, height: expected.height - unlitFootRows });
     });
 
-    it("is unknown until a field is drawn from its start, and on a machine without a CRTC", async () => {
-        const video = new FrameCapturingVideo({ isMaster: false, isAtom: false });
-        expect(video.displayedArea()).toBeNull();
-        const machine = await bootedTestMachine("B-DFS1.2", { video });
-        await machine.runFor(PictureCycles);
-        const drawn = video.displayedArea();
-        expect(drawn).not.toBeNull();
+    it("is unknown until a frame is drawn from its start", async () => {
+        expect(new FrameCapturingVideo({ isMaster: false, isAtom: false }).displayedArea()).toBeNull();
 
-        video.restoreState(video.snapshotState());
-        expect(video.displayedArea()).toBeNull();
+        const { machine, video, painted } = await machineNotingAreas("B-DFS1.2");
         await machine.runFor(PictureCycles);
-        expect(video.displayedArea()).toEqual(drawn);
+        const teletext = video.displayedArea();
+        expect(teletext).not.toBeNull();
+        while (video.vertCounter === 0 || video.vertCounter >= video.regs[6]) await machine.runFor(CyclesPerScanline);
+        const teletextPartWay = video.snapshotState();
+        await machine.type("MODE 0");
+        await machine.runFor(PictureCycles);
 
-        expect(new Video(false, FbWidth * FbHeight, () => {}, { isAtom: true }).displayedArea()).toBeNull();
+        video.restoreState(teletextPartWay);
+        expect(video.displayedArea()).toBeNull();
+        painted.length = 0;
+        await machine.runFor(PictureCycles);
+        expect(painted[0]).toBeNull();
+        expect(video.displayedArea()).toEqual(teletext);
+    });
+
+    it("is never known on a machine without a CRTC", async () => {
+        const atom = new TestMachine("Atom");
+        await atom.initialise();
+        await atom.runFor(PictureCycles);
+        expect(atom.processor.video.displayedArea()).toBeNull();
         expect(new FakeVideo().displayedArea()).toBeNull();
     });
 });
