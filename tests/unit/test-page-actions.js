@@ -13,7 +13,7 @@ describe("PageActions", () => {
         deps = {
             loop: { isRunning: vi.fn(() => true) },
             processor: { sysvia: { hasAnyKeyDown: vi.fn(() => false) }, filestore: null },
-            operations: { reset: vi.fn() },
+            beeb: { reset: vi.fn() },
             modals: { show: vi.fn(), hide: vi.fn() },
             parsedQuery: {},
             version: "1.2.3",
@@ -49,7 +49,7 @@ describe("PageActions", () => {
     ])("the %s menu item resets the machine, hard %s", (id, hard) => {
         make();
         expect(click(id).defaultPrevented).toBe(true);
-        expect(deps.operations.reset.mock.calls).toEqual([[hard]]);
+        expect(deps.beeb.reset.mock.calls).toEqual([[hard]]);
     });
 
     describe("the filestore", () => {

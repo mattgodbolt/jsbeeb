@@ -30,8 +30,8 @@ async function readSnapshot(arrayBuffer) {
 
 /** Saving and restoring states: the menu item, the file input and the reload across a model change. */
 export class SnapshotUI {
-    constructor({ operations, processor, model, video, urlState, modals, loop }) {
-        this.operations = operations;
+    constructor({ beeb, processor, model, video, urlState, modals, loop }) {
+        this.beeb = beeb;
         this.processor = processor;
         this.model = model;
         this.video = video;
@@ -57,7 +57,7 @@ export class SnapshotUI {
         noteFeature(this.saveItem, "save");
         const resume = this.loop.hold("saving state");
         try {
-            const json = snapshotToJSON(this.operations.snapshot());
+            const json = snapshotToJSON(this.beeb.saveSnapshot());
             const blob = new Blob([await gzipCodec.compress(json)]);
             const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
             downloadBlob(blob, `jsbeeb-${this.model.name}-${timestamp}.json.gz`);
@@ -74,12 +74,12 @@ export class SnapshotUI {
         try {
             const arrayBuffer = preReadBuffer || (await file.arrayBuffer());
             const snapshot = await readSnapshot(arrayBuffer);
-            if (!this.operations.fits(snapshot)) {
+            if (!this.beeb.fits(snapshot)) {
                 leaveForNextPage(PendingStateKey, snapshotToJSON(snapshot));
                 reloadAsMachine(this.urlState, { model: snapshot.model, coProcessor: hasCoProcessor(snapshot) });
                 return true;
             }
-            await this.operations.restore(snapshot);
+            await this.beeb.loadSnapshot(snapshot);
             // Force a repaint so the display updates even while paused
             this.video.paint();
             return true;
@@ -96,7 +96,7 @@ export class SnapshotUI {
         const pendingState = takeFromLastPage(PendingStateKey);
         if (pendingState === null) return;
         try {
-            await this.operations.restore(snapshotFromJSON(pendingState));
+            await this.beeb.loadSnapshot(snapshotFromJSON(pendingState));
             if (!this.processor.debugInstruction.stopped) this.processor.execute(PostRestoreCycles);
         } catch (e) {
             this.modals.showError("restoring saved state", e);

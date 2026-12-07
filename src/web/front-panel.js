@@ -33,15 +33,15 @@ class PanelLight {
  * the speed readout, and the pop-up window the printer prints into.
  */
 export class FrontPanel {
-    constructor({ model, printer, loop, operations }) {
+    constructor({ model, printer, loop, beeb }) {
         this.model = model;
         this.printer = printer;
         this.printerWindow = null;
         this.printerTextArea = null;
         loop.addEventListener(TickEvent.type, () => this.syncSpeed());
-        this.lights = operations.fittedLights.map((light) => ({ light, shown: new PanelLight(LightIds[light]) }));
-        operations.addEventListener(LightsEvent.type, ({ lit }) => this.showLights(lit));
-        this.showLights(operations.lights);
+        this.lights = beeb.fittedLights.map((light) => ({ light, shown: new PanelLight(LightIds[light]) }));
+        beeb.addEventListener(LightsEvent.type, ({ lit }) => this.showLights(lit));
+        this.showLights(beeb.lights);
         printer.addEventListener(PrinterOutputEvent.type, ({ char }) => this.printChar(char));
         printer.addEventListener(FirstOutputEvent.type, () =>
             toast(`Printer output is being kept. Press ${shortcutLabel("Alt-B")} to open the printer window.`, {

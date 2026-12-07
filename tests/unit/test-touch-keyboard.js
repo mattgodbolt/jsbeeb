@@ -264,7 +264,7 @@ describe("touch keyboard", () => {
         });
     });
 
-    function onScreen(modelName, operations = Object.assign(new EventTarget(), { lights: new Set() })) {
+    function onScreen(modelName, beeb = Object.assign(new EventTarget(), { lights: new Set() })) {
         stubResizeObserver();
         vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {} }));
         return new TouchKeyboard({
@@ -273,7 +273,7 @@ describe("touch keyboard", () => {
             keyboard: {},
             layout: { reserveForTouchKeyboard() {}, cubMonitor: { offsetWidth: 0 } },
             loop: new EventTarget(),
-            operations,
+            beeb,
             forced: true,
             gamepadRemaps: {},
         });
@@ -303,15 +303,15 @@ describe("touch keyboard", () => {
         afterEach(teardownDom);
 
         it("follow the machine's while shown, and catch up when shown again", () => {
-            const operations = Object.assign(new EventTarget(), { lights: new Set() });
-            const keyboard = onScreen("B-DFS1.2", operations);
+            const beeb = Object.assign(new EventTarget(), { lights: new Set() });
+            const keyboard = onScreen("B-DFS1.2", beeb);
             const lit = () =>
                 [...document.querySelectorAll(".tk-leds span")]
                     .filter((light) => light.querySelector("i")?.classList.contains("on"))
                     .map((light) => light.textContent);
             const change = (...lights) => {
-                operations.lights = new Set(lights);
-                operations.dispatchEvent(new LightsEvent(operations.lights));
+                beeb.lights = new Set(lights);
+                beeb.dispatchEvent(new LightsEvent(beeb.lights));
             };
 
             change(Light.capsLock, Light.drive0);

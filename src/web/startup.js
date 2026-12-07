@@ -16,7 +16,7 @@ const BootFromUrl = Object.freeze({
 /**
  * What the URL asks the page to start with, on `model`.
  * @returns {{media: object, boot: string, autoType: string, bootMode: string, mayNeedAnotherModel: boolean,
- *   patch: string|undefined}} `media` is what `operations.start` loads, and `boot` a Boot; the rest is for
+ *   patch: string|undefined}} `media` is what `beeb.initialise` loads, and `boot` a Boot; the rest is for
  *   `startAsTheUrlAsks`
  */
 export function startupPlan(parsedQuery, model) {
@@ -46,7 +46,7 @@ export function startupPlan(parsedQuery, model) {
 }
 
 /**
- * Takes the started machine where the URL asked, unless its boot disc needs another machine first.
+ * Takes the initialised machine where the URL asked, unless its boot disc needs another machine first.
  * @param {ReturnType<typeof startupPlan>} plan
  * @param {object} deps
  * @param {Promise<object|null>|null} deps.bootDisc the description of the boot disc, when `plan.mayNeedAnotherModel`
@@ -55,7 +55,7 @@ export function startupPlan(parsedQuery, model) {
  */
 export async function startAsTheUrlAsks(
     plan,
-    { bootDisc, machineSwitch, drive0, renderer, noteStart, operations, dbgr, snapshots, loop },
+    { bootDisc, machineSwitch, drive0, renderer, noteStart, beeb, dbgr, snapshots, loop },
 ) {
     const disc = await bootDisc;
     if (
@@ -66,7 +66,7 @@ export async function startAsTheUrlAsks(
         return false;
     noteStart({ boot_mode: plan.bootMode, renderer });
 
-    operations.boot(plan.boot, { text: plan.autoType });
+    beeb.boot(plan.boot, { text: plan.autoType });
 
     if (plan.patch) dbgr.setPatch(plan.patch);
 

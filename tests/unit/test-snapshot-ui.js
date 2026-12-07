@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SnapshotUI, isSnapshotFile } from "../../src/web/snapshot-ui.js";
-import { MachineOperations } from "../../src/web/machine-operations.js";
+import { Beeb } from "../../src/web/beeb.js";
 import { Modals } from "../../src/web/modals.js";
 import { gzipCodec } from "../../src/archive.js";
 import { domFromIndexHtml, fakeUrlState, sentEvents, stubNavigation, teardownDom } from "./helpers.js";
@@ -49,7 +49,7 @@ describe("SnapshotUI", () => {
 
     afterEach(teardownDom);
 
-    const make = () => new SnapshotUI({ ...deps, operations: new MachineOperations(deps) });
+    const make = () => new SnapshotUI({ ...deps, beeb: new Beeb(deps) });
     const unreadable = new Uint8Array([0x00, 0x01, 0x02]).buffer;
     const snapshotJson = (snapshot) =>
         JSON.stringify({

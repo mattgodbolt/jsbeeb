@@ -18,7 +18,7 @@ export class ResetEvent extends Event {
     }
 }
 
-/** The processor is initialised, its ROMs in, before `start` has the audio ready or loads any media. */
+/** The processor is initialised, its ROMs in, before `initialise` has the audio ready or loads any media. */
 export class InitialisedEvent extends Event {
     static type = "machine-initialised";
 
@@ -43,10 +43,10 @@ export class LoadFailureEvent extends Event {
 }
 
 /**
- * What is done to the running machine as a whole, by the page or an embedder, with its events. `lights` is the Set
- * of lights on, of those in `fittedLights`, and a LightsEvent says when it changes.
+ * A BBC Micro on the page, as the site and an embedder drive it: what is done to the machine as a whole, and its
+ * events. `lights` is the Set of lights on, of those in `fittedLights`, and a LightsEvent says when it changes.
  */
-export class MachineOperations extends EventTarget {
+export class Beeb extends EventTarget {
     constructor({ machine, processor, model, loop, media, autoBoot, audioHandler, onLoadFailure }) {
         super();
         this.machine = machine;
@@ -63,10 +63,10 @@ export class MachineOperations extends EventTarget {
     }
 
     /**
-     * Initialises the machine and starts every image `media` names, each reporting its own failure without stopping
-     * the start (#808). A BASIC program is in place for when the OS goes idle by the time it resolves.
+     * Initialises the machine and loads every image `media` names, each reporting its own failure without stopping
+     * the rest (#808). A BASIC program is in place for when the OS goes idle by the time it resolves.
      */
-    async start({
+    async initialise({
         discImage,
         discImageInUrl = true,
         secondDiscImage,
@@ -144,7 +144,7 @@ export class MachineOperations extends EventTarget {
         return Promise.all(imageLoads);
     }
 
-    /** Boots the started machine as `boot`, a Boot, typing `text` for Boot.type. */
+    /** Boots the initialised machine as `boot`, a Boot, typing `text` for Boot.type. */
     boot(boot, { text = "" } = {}) {
         const { autoBoot } = this;
         switch (boot) {
@@ -168,7 +168,7 @@ export class MachineOperations extends EventTarget {
     }
 
     /** The machine's state now, with what puts its discs back, as `createSnapshot` gives it. */
-    snapshot() {
+    saveSnapshot() {
         return createSnapshot(this.processor, this.model, snapshotMedia(this.media.slots.driveSlots));
     }
 
@@ -181,7 +181,7 @@ export class MachineOperations extends EventTarget {
      * Puts the machine back as `snapshot` had it, the discs it names first, so that its own changes to them go over
      * the discs they were made to. A disc that cannot be put back throws before the machine's state is touched.
      */
-    async restore(snapshot) {
+    async loadSnapshot(snapshot) {
         const resume = this.loop.hold("restoring state");
         try {
             const { media, model, processor } = this;

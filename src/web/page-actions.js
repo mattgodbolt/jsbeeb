@@ -12,7 +12,7 @@ const UnloadWarning =
  * can ask for, and the version stamp.
  */
 export class PageActions {
-    constructor({ loop, processor, operations, modals, parsedQuery, version }) {
+    constructor({ loop, processor, beeb, modals, parsedQuery, version }) {
         this.processor = processor;
         this.modals = modals;
         this.pageListeners = new AbortController();
@@ -33,11 +33,11 @@ export class PageActions {
 
         document.getElementById("hard-reset").addEventListener("click", (event) => {
             event.preventDefault();
-            operations.reset(true);
+            beeb.reset(true);
         });
         document.getElementById("soft-reset").addEventListener("click", (event) => {
             event.preventDefault();
-            operations.reset(false);
+            beeb.reset(false);
         });
         if (!processor.econet) document.getElementById("fsmenuitem").style.display = "none";
         document.getElementById("download-filestore-link").addEventListener("click", () => this.downloadFilestore());
