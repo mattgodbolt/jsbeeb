@@ -173,4 +173,5 @@ same disc.
 6. The README's list of `disc=` forms, and a mention in the media window paragraph.
 7. Tests: the archive (`fetch` stubbed with `vi.spyOn`, restored after each test), the
    fetcher in `test-archive-fetchers.js`, the lister in `test-archive-sources.js`, the descriptor
-   in the catalogue tests, the schema in the resolver tests, and any new row behaviour in the media window tests.
+   in the catalogue tests, the schema in the resolver tests, and any new row behaviour in the
+   media window tests.
