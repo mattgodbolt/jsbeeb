@@ -167,7 +167,7 @@ export class MediaSlots extends EventTarget {
      * @param {boolean} [options.inUrl] whether the URL names what was loaded; a file opened this session never is
      * @param {boolean} [options.recent] whether it counts as loaded recently; what a page starts with does not
      * @param {string} [options.entry] how the load was asked for: `list`, `recent`, `retry`, `create`, `url`,
-     *   `default` or `menu`
+     *   `default` or `menu`, or `api` from `Beeb`'s media facet, which reports through `attempt`
      * @returns {Promise<string>} a LoadResult
      */
     async load(slot, descriptor, { entry, ...options } = {}) {

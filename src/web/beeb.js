@@ -161,25 +161,31 @@ class BeebMedia {
         signal.throwIfAborted();
         const loader = this._loader;
         const { slots } = loader;
-        let descriptor;
-        let fetch;
-        if (typeof source === "string") descriptor = describeRef(source, kind);
-        else {
-            descriptor = { ...describeRef(source.name, kind), ref: undefined, source: "session" };
-            const bytes = source.bytes instanceof Uint8Array ? source.bytes : new Uint8Array(source.bytes);
-            fetch = async () => {
+        const fromBytes = typeof source !== "string";
+        const descriptor = fromBytes
+            ? { ...describeRef(source.name, kind), ref: undefined, source: "session" }
+            : describeRef(source, kind);
+        let name = descriptor.title;
+        // A copy, so that a caller who reuses its buffer leaves this disc, and the file kept for it, as they were.
+        const bytes =
+            fromBytes && new Uint8Array(source.bytes instanceof ArrayBuffer ? source.bytes.slice(0) : source.bytes);
+        const fetch =
+            fromBytes &&
+            (async () => {
                 const made = await loader.mediaFromFile(source.name, bytes, slot.index, kind);
                 name = made.name;
                 return made;
-            };
-        }
-        let name = descriptor.title;
-        const { result, ref, error } = await slots.attempt(slot, descriptor, { fetch, awaited: true });
+            });
+        const {
+            result,
+            ref = descriptor.ref,
+            error,
+        } = await slots.attempt(slot, descriptor, { fetch: fetch || undefined, awaited: true });
         slots.reportLoad({ slot, entry: ApiEntry, ref, source: descriptor.source, result, error });
         signal.throwIfAborted();
         if (result === LoadResult.failed) throw error;
         if (result === LoadResult.overtaken)
-            throw new DOMException(`A later load into ${slot.name} overtook ${name}`, "AbortError");
+            throw new DOMException(`${slot.name} was changed while ${name} was loading`, "AbortError");
         if (result === LoadResult.nothing) throw new Error(`${name} gave nothing to load`);
         return { name, ref };
     }
