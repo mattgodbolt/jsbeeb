@@ -27,12 +27,10 @@ export class SessionKeyboard {
         return this._session.type(text);
     }
 
-    /** As the session's `keyDown`. */
     keyDown(code, shiftDown = false) {
         this._session.keyDown(code, shiftDown);
     }
 
-    /** As the session's `keyUp`. */
     keyUp(code) {
         this._session.keyUp(code);
     }
@@ -69,17 +67,14 @@ export class SessionKeyboard {
         this._session._keyboard.clearKeys();
     }
 
-    /** As the session's `keyDownRaw`. */
     keyDownRaw(colRow) {
         this._session.keyDownRaw(colRow);
     }
 
-    /** As the session's `keyUpRaw`. */
     keyUpRaw(colRow) {
         this._session.keyUpRaw(colRow);
     }
 
-    /** As the session's `heldKeys`. */
     held() {
         return this._session.heldKeys();
     }
@@ -87,7 +82,7 @@ export class SessionKeyboard {
 
 /**
  * `session.media`: the members a web `Beeb`'s media has. A source is a reference, as the session's `loadDiscImage`
- * takes one, or `{ name, bytes }`, a zip opened for the image in it.
+ * takes one, or `{ name, bytes }`, a zip opened for the image in it; `loadBasic` says what it takes.
  */
 export class SessionMedia {
     constructor(session) {
@@ -131,7 +126,8 @@ export class SessionMedia {
 
     /**
      * Puts a BASIC program in memory, as the session's `loadBasic` does, and with `run` types RUN. A reference is
-     * what the page's `loadBasic=` takes: an `https:` or `file:` URL, or a path in the built-in folder.
+     * an `http:`, `https:` or `file:` URL, or a path in the repository's `public/` folder or else its root; bytes are
+     * the program's text.
      */
     async loadBasic(source, { run = true } = {}) {
         const bytes = typeof source === "string" ? await loadData(source) : source.bytes;
