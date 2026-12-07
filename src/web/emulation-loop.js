@@ -428,9 +428,9 @@ export class EmulationLoop extends EventTarget {
                         snapshotMs,
                     );
             } catch (e) {
+                this.stop(true);
                 const said = new LoopErrorEvent(e);
                 this.dispatchEvent(said);
-                this.stop(true);
                 if (!said.defaultPrevented) throw e;
                 return;
             }

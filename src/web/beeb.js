@@ -66,7 +66,7 @@ export class Beeb extends EventTarget {
         super();
         this.errorListeners = new WeakMap();
         this.lifetime = new AbortController();
-        this.dispose = dispose;
+        this._release = dispose;
         this.machine = machine;
         this.processor = processor;
         this.model = model;
@@ -259,7 +259,7 @@ export class Beeb extends EventTarget {
         const resume = this.loop.hold("restoring state");
         try {
             const { media, model, processor } = this;
-            await reloadSnapshotMedia({ media, model, fdc: processor.fdc }, snapshot.media);
+            await this._unlessDestroyed(reloadSnapshotMedia({ media, model, fdc: processor.fdc }, snapshot.media));
             await this.replaceState(() => restoreSnapshot(processor, model, snapshot));
         } finally {
             resume();
@@ -302,7 +302,7 @@ export class Beeb extends EventTarget {
     destroy() {
         if (this.destroyed) return;
         this.lifetime.abort(new DOMException("The machine was destroyed", "AbortError"));
-        this.dispose();
+        this._release();
     }
 
     _followLights() {

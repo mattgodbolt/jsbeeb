@@ -28,6 +28,7 @@ export class SpeechOutput {
         this._buffer = "";
         this._escapeNext = false;
         this._enabled = false;
+        this._speaking = new Set();
     }
 
     get enabled() {
@@ -42,9 +43,15 @@ export class SpeechOutput {
         }
     }
 
-    /** Stops speaking, without cutting off another machine's speech when this one has said nothing. */
+    /**
+     * Stops for good. What it is still saying is cut off, which cancels the whole page's speech, as speechSynthesis
+     * cancels nothing less; so it is done only when this machine has something still to say.
+     */
     dispose() {
-        if (this._enabled) this.enabled = false;
+        this._enabled = false;
+        this._buffer = "";
+        if (this._speaking.size && typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+        this._speaking.clear();
     }
 
     /** RS-423 handler interface: called for each byte the BBC transmits. */
@@ -83,6 +90,9 @@ export class SpeechOutput {
         const text = this._buffer.trim();
         this._buffer = "";
         if (!text || typeof speechSynthesis === "undefined") return;
-        speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+        const utterance = new SpeechSynthesisUtterance(text);
+        this._speaking.add(utterance);
+        utterance.onend = utterance.onerror = () => this._speaking.delete(utterance);
+        speechSynthesis.speak(utterance);
     }
 }

@@ -14,5 +14,5 @@ export { AudioOutputs } from "../audio-output.js";
 export { NoticeEvent, NoticeKind } from "../notice.js";
 export { AudioState, AudioStateEvent } from "./audio-handler.js";
 export { Light, LightsEvent } from "./lights.js";
-export { LoadFailureEvent, ResetEvent } from "./beeb.js";
+export { LoadFailureEvent, MachineErrorEvent, ResetEvent } from "./beeb.js";
 export { MicrophoneEvent, MicrophoneState } from "./analogue-inputs.js";

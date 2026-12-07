@@ -25,6 +25,26 @@ describe("SpeechOutput", () => {
         mockCancel.mockClear();
     });
 
+    it.each([
+        ["said nothing", () => {}, false],
+        [
+            "finished speaking",
+            () => {
+                transmit(speech, "HELLO\r");
+                mockSpeak.mock.calls[0][0].onend();
+            },
+            false,
+        ],
+        ["something still to say", () => transmit(speech, "HELLO\r"), true],
+    ])("disposed when it has %s, cancels the page's speech: %s", (_state, before, cancels) => {
+        before();
+        const spoken = mockSpeak.mock.calls.length;
+        speech.dispose();
+        transmit(speech, "AGAIN\r");
+        expect(mockCancel).toHaveBeenCalledTimes(cancels ? 1 : 0);
+        expect(mockSpeak).toHaveBeenCalledTimes(spoken);
+    });
+
     it("tryReceive always returns -1", () => {
         expect(speech.tryReceive()).toBe(-1);
     });

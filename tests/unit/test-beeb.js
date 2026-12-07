@@ -7,6 +7,7 @@ import { ReplacingStateEvent, RunMode, TickEvent } from "../../src/web/emulation
 import { TickMs } from "../../src/emulation-tick.js";
 import { SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
 import { discFor } from "../../src/fdc.js";
+import { LoadSD } from "../../src/mmc.js";
 import { Light, LightsEvent } from "../../src/web/lights.js";
 import { ReplayHistory } from "../../src/replay.js";
 import { BBC } from "../../src/keymap.js";
@@ -22,6 +23,7 @@ const ShiftLockLatch = 7;
 const TypingDelayMs = 1000;
 const ShiftHoldMs = 1000;
 const Text = { text: "PRINT 1\n" };
+const MmcImage = "tapes/atom/TangledUEFhq.zip";
 
 describe("Beeb", () => {
     afterEach(teardownDom);
@@ -149,65 +151,80 @@ describe("Beeb", () => {
                 },
             );
 
-            it("leaves the machine's state and history alone, and running, when a disc cannot be put back", async () => {
-                parts.loop.go();
-                const disc = withDisc();
+            it.each([
+                [
+                    "a disc that cannot be put back",
+                    (snapshot, disc) => (snapshot.media.disc1Crc32 = disc.originalImageCrc32 + 1),
+                    "has changed since this state was saved",
+                ],
+                ["another model", (snapshot) => (snapshot.model = "Master"), "Master"],
+            ])(
+                "leaves the machine's state, history and discs alone, and running, for %s",
+                async (_name, spoil, message) => {
+                    parts.loop.go();
+                    const disc = withDisc();
+                    const snapshot = parts.beeb.saveSnapshot();
+                    spoil(snapshot, disc);
+                    parts.media.slots.eject(parts.media.slots.drive(0));
+                    const seen = watched();
+
+                    await expect(parts.beeb.loadSnapshot(snapshot)).rejects.toThrow(message);
+
+                    expect(seen).toEqual([]);
+                    expect(parts.loop.isRunning()).toBe(true);
+                },
+            );
+
+            it("destroyed while putting the discs back, rejects with an AbortError and restores no state", async () => {
+                withDisc();
                 const snapshot = parts.beeb.saveSnapshot();
-                snapshot.media.disc1Crc32 = disc.originalImageCrc32 + 1;
+                parts.media.slots.eject(parts.media.slots.drive(0));
                 const seen = watched();
 
-                await expect(parts.beeb.loadSnapshot(snapshot)).rejects.toThrow(
-                    "has changed since this state was saved",
-                );
+                const loading = parts.beeb.loadSnapshot(snapshot);
+                parts.beeb.destroy();
 
-                expect(seen).toEqual([]);
-                expect(parts.loop.isRunning()).toBe(true);
+                await expect(loading).rejects.toMatchObject({ name: "AbortError" });
+                expect(seen).toEqual(["installed drive 0", "changed drive 0"]);
             });
         });
 
         describe("a machine that throws while running", () => {
             beforeEach(() => {
                 vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
-                vi.advanceTimersByTime(1000);
+                // The loop takes a time of zero to mean it has never ticked.
+                vi.advanceTimersByTime(TickMs);
                 fakeAnimationFrames();
             });
 
             afterEach(() => vi.useRealTimers());
 
             it.each([
-                [true, false],
-                [false, true],
-            ])("heard %s, says error once, stops in the debugger, and throws on: %s", (listened, thrown) => {
-                const { beeb, loop, processor } = parts;
-                const said = [];
-                if (listened) beeb.addEventListener(MachineErrorEvent.type, ({ error }) => said.push(error.message));
-                vi.spyOn(processor, "execute").mockImplementation(() => {
-                    throw new Error("bad opcode");
-                });
-                beeb.start();
-                vi.advanceTimersByTime(0);
+                ["a listener", true, false, false],
+                ["no listener", false, false, true],
+                ["a listener since removed", true, true, true],
+            ])(
+                "with %s, says error once it has stopped in the debugger, and throws on: %s",
+                (_name, adds, removes, thrown) => {
+                    const { beeb, loop, processor } = parts;
+                    const heard = [];
+                    const listener = ({ error }) => heard.push([error.message, loop.mode, loop.isRunning()]);
+                    if (adds) beeb.addEventListener(MachineErrorEvent.type, listener);
+                    if (removes) beeb.removeEventListener(MachineErrorEvent.type, listener);
+                    vi.spyOn(processor, "execute").mockImplementation(() => {
+                        throw new Error("bad opcode");
+                    });
+                    beeb.start();
+                    vi.advanceTimersByTime(0);
 
-                const tick = () => vi.advanceTimersByTime(TickMs * 5);
-                if (thrown) expect(tick).toThrow("bad opcode");
-                else expect(tick).not.toThrow();
+                    const tick = () => vi.advanceTimersByTime(TickMs * 5);
+                    if (thrown) expect(tick).toThrow("bad opcode");
+                    else expect(tick).not.toThrow();
 
-                expect(said).toEqual(listened ? ["bad opcode"] : []);
-                expect(loop.mode).toBe(RunMode.debugging);
-                expect(loop.isRunning()).toBe(false);
-            });
-
-            it("throws on once its only listener is removed", () => {
-                const { beeb, processor } = parts;
-                const listener = () => {};
-                beeb.addEventListener(MachineErrorEvent.type, listener);
-                beeb.removeEventListener(MachineErrorEvent.type, listener);
-                vi.spyOn(processor, "execute").mockImplementation(() => {
-                    throw new Error("bad opcode");
-                });
-                beeb.start();
-                vi.advanceTimersByTime(0);
-                expect(() => vi.advanceTimersByTime(TickMs * 5)).toThrow("bad opcode");
-            });
+                    expect(heard).toEqual(adds && !removes ? [["bad opcode", RunMode.debugging, false]] : []);
+                    expect(loop.mode).toBe(RunMode.debugging);
+                },
+            );
         });
 
         describe("once destroyed", () => {
@@ -321,6 +338,7 @@ describe("Beeb", () => {
                 autoBoot: { insertBasic: vi.fn().mockResolvedValue() },
                 audioHandler: { initialise: initialised("audio") },
                 onLoadFailure: vi.fn(),
+                dispose: () => {},
             };
         });
 
@@ -385,6 +403,29 @@ describe("Beeb", () => {
         it("only loads an MMC image on an Atom", async () => {
             await make().initialise({ mmcImage: "sd.img" });
             expect(deps.processor.atommc.SetMMCData).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            [false, 1],
+            [true, 0],
+        ])("on an Atom destroyed %s while its MMC image loads, puts it in %i times", async (destroyed, times) => {
+            deps.model.isAtom = true;
+            const beeb = make();
+            vi.stubGlobal(
+                "XMLHttpRequest",
+                class extends FileBackedXhr {
+                    send(...args) {
+                        if (destroyed) beeb.destroy();
+                        return super.send(...args);
+                    }
+                },
+            );
+            const initialising = beeb.initialise({ mmcImage: MmcImage });
+            if (destroyed) await expect(initialising).rejects.toMatchObject({ name: "AbortError" });
+            else await initialising;
+            // A second load of the same image, begun after the machine's, is done after it.
+            await LoadSD(MmcImage);
+            expect(deps.processor.atommc.SetMMCData).toHaveBeenCalledTimes(times);
         });
 
         it("inserts a BASIC program to run when asked", async () => {

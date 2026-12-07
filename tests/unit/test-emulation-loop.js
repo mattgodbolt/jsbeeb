@@ -551,8 +551,10 @@ describe("EmulationLoop", () => {
             const loop = started();
             loop.dispose();
             expect(loop.isRunning()).toBe(false);
+            const hold = vi.spyOn(loop, "hold");
             hide();
             show();
+            expect(hold).not.toHaveBeenCalled();
             expect(loop.isRunning()).toBe(false);
         });
 
