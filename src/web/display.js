@@ -30,6 +30,9 @@ const SpeedyFrameSkip = 9;
 // afterglow a field keeps 96%, and this many take that below a level.
 const MaxDecayFields = 250;
 
+const FrameWidth = 1024;
+const FrameHeight = 625;
+
 /**
  * The picture: the canvas and its filter, the video chip that paints into a
  * framebuffer of our own, and the animation frame that presents it. A stalled
@@ -59,6 +62,9 @@ export class Display {
         this.fieldMs = 1000 / (model.isAtom ? 60 : 50);
         this.frames = 0;
         this.frameSkip = frameSkip;
+        this._frameListeners = new Set();
+        // The last whole frame, kept while the debugger paints part of the next over it.
+        this._heldFrame = null;
         this.paintMsThisTick = 0;
         this.presentMsMax = 0;
         this.presentScheduled = false;
@@ -138,10 +144,11 @@ export class Display {
      * skipped.
      */
     onPaint(video, minx, miny, maxx, maxy, paintedTo) {
+        const wholeFrame = paintedTo === undefined;
         // The debugger's paint replaces the picture: its beam dot would otherwise
         // outshine the black it moved off and stay, every step leaving another.
-        const replacesPicture = video.paintsAfresh || paintedTo !== undefined;
-        if (paintedTo === undefined) {
+        const replacesPicture = video.paintsAfresh || !wholeFrame;
+        if (wholeFrame) {
             paintedTo = maxy;
             if (!video.frameSkipCount) {
                 this.frames++;
@@ -150,6 +157,8 @@ export class Display {
             }
         }
         const start = performance.now();
+        if (wholeFrame) this._heldFrame = null;
+        else this._heldFrame ??= this.canvas.fb32.slice();
         this.canvas.fb32.set(video.fb32.subarray(miny * 1024, paintedTo * 1024), miny * 1024);
         this.pendingFrame.lineGrid.set(video.lineGrid.subarray(miny, paintedTo), miny);
         Object.assign(this.pendingFrame, {
@@ -176,6 +185,7 @@ export class Display {
         this.pendingFrame.fields = this.fieldsSincePresent;
         this.lastPaintedFieldCount = video.fieldCount;
         this.paintMsThisTick += performance.now() - start;
+        if (wholeFrame && this._frameListeners.size) this._tellFrame(video, minx, miny, maxx, maxy);
         this.presented = false;
         if (!this.presentScheduled) {
             this.presentScheduled = true;
@@ -184,6 +194,60 @@ export class Display {
                 this.present();
             });
         }
+    }
+
+    /**
+     * Calls `callback` with each whole frame painted, as docs/embedding.md's frame hook says.
+     * @returns {{ remove: () => void }}
+     */
+    onFrame(callback) {
+        this._frameListeners.add(callback);
+        return { remove: () => this._frameListeners.delete(callback) };
+    }
+
+    _tellFrame(video, minx, miny, maxx, maxy) {
+        const frame = {
+            pixels: new Uint8ClampedArray(video.fb32.buffer, video.fb32.byteOffset, video.fb32.byteLength),
+            width: FrameWidth,
+            height: FrameHeight,
+            minx,
+            miny,
+            maxx,
+            maxy,
+            fieldCount: video.fieldCount,
+            displayed: video.displayedArea(),
+        };
+        for (const callback of this._frameListeners) callback(frame);
+    }
+
+    /**
+     * The RGBA pixels of the last whole frame, or with `displayed` the 6845's displayed area of it, the whole frame
+     * where there is none.
+     */
+    frameImage({ displayed = false } = {}) {
+        const pixels = this._heldFrame ?? this.canvas.fb32;
+        const area = (displayed && this.video.displayedArea()) || {
+            x: 0,
+            y: 0,
+            width: FrameWidth,
+            height: FrameHeight,
+        };
+        const { x, y, width, height } = area;
+        const data = new Uint8ClampedArray(width * height * 4);
+        const words = new Uint32Array(data.buffer);
+        for (let row = 0; row < height; row++) {
+            const from = (y + row) * FrameWidth + x;
+            words.set(pixels.subarray(from, from + width), row * width);
+        }
+        return { width, height, data };
+    }
+
+    /** A PNG of `frameImage(options)`. */
+    async screenshot(options) {
+        const { width, height, data } = this.frameImage(options);
+        const canvas = new OffscreenCanvas(width, height);
+        canvas.getContext("2d").putImageData(new ImageData(data, width, height), 0, 0);
+        return canvas.convertToBlob({ type: "image/png" });
     }
 
     present() {
@@ -275,6 +339,7 @@ export class Display {
      */
     dispose() {
         this.disposed = true;
+        this._frameListeners.clear();
         this.canvas.dispose();
         if (this.screenCanvas !== this.givenCanvas) this.screenCanvas.replaceWith(this.givenCanvas);
     }

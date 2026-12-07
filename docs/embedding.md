@@ -69,8 +69,9 @@ await beeb.keyboard.type("RUN\r");
   - `saveSnapshot()` gives the versioned `jsbeeb-snapshot` object, the format `MachineSession` writes and reads under
     the same names; `loadSnapshot(snapshot)` rejects, changing nothing, for one that does not fit, which `fits()`
     says beforehand.
-  - `screenshot({ displayed })` resolves with a PNG `Blob` of the last whole frame, 1024 by 625, or the part the monitor
-    shows.
+  - `screenshot({ displayed })` resolves with a PNG `Blob` of the last whole frame, 1024 by 625, or with `displayed`
+    the 6845's displayed area of it (the whole frame where there is none, as on an Atom). It is the picture before the
+    display mode's filter.
   - `focus()` gives it the keys and resumes its sound; `destroy()` settles a start in flight and falls silent. A
     second call does nothing.
   - `model`, `lights` (a Set of `Light`), and `processor`, an escape hatch with no promise; Owlet stops needing it
@@ -114,10 +115,11 @@ await beeb.keyboard.type("RUN\r");
 #### Owlet's frame hook, host clock and facets
 
 - Frame hook, built in tier 1: `beeb.video.onFrame(callback)` returns `{ remove }`. The callback is given `pixels` (the
-  1024 by 625 picture, valid only during the call), `width`, `height`, the painted extent `minx`, `miny`, `maxx` and
-  `maxy`, `fieldCount`, and `displayed`, the part the monitor shows. It is called once for each frame painted, whether
-  or not that frame is presented; a skipped frame calls nothing, nor does the debugger's paint of part of a frame while
-  single-stepping. `display: null`, for a host that draws the picture itself, comes later.
+  1024 by 625 picture as RGBA bytes, valid only during the call), `width`, `height`, the painted extent `minx`, `miny`,
+  `maxx` and `maxy`, `fieldCount`, and `displayed`, where the 6845's displayed area landed (`x`, `y`, `width`,
+  `height` and `teletext`, or null). It is called once for each frame painted, whether or not that frame is presented;
+  a skipped frame calls nothing, nor does the debugger's paint of part of a frame while single-stepping.
+  `display: null`, for a host that draws the picture itself, comes later.
 - The host clock, designed with tier 1 and built as Owlet needs it: `createBeeb({ clock: Clock.host })` leaves the
   machine to the host, which calls `beeb.run(cycles)` from its own animation frame, as often as it likes, for `{
 cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or null. Cycles are the model's own. It
