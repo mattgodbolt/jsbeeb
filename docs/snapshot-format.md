@@ -54,6 +54,8 @@ The headless `MachineSession` writes and reads the same file with `saveSnapshotF
 - It reloads references through its own `MediaResolver`. Only the page can load a `local:`, `gd:` or `session:` reference, so for those, and for a disc with no source, a matching disc must already be in the drive.
 - It refuses to load a `file:` reference or a path outside the built-in folder.
 
+A file `MachineSession` writes also has `fittings`, what it was fitted with beyond its model and co-processor: `econetStation` (the Econet station number, or null without Econet), and `videoNula`, `teletextAdaptor` and `vdfs` (booleans). A session refuses, changing nothing, a file whose `fittings` differ from its own; the page ignores the field, and a file without it (one the page wrote) is checked for its model and co-processor only. The field is new without a version bump, since a reader that does not know it loses nothing.
+
 When `discNCrc32` is present, it is compared against the CRC32 of the reloaded disc image. The restore fails with an error if the reloaded image does not match, or if the state carries a CRC but no source and the disc already in the drive does not match; the dirty track overlays below would otherwise be laid over the wrong disc.
 
 ### Version history

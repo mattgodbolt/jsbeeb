@@ -481,6 +481,7 @@ export class MachineSession {
      */
     snapshot({ includeRoms = true } = {}) {
         return {
+            fittings: { model: this.model.name, coProcessor: this.coProcessor, ...this._fittings() },
             machine: this._machine.snapshot({ includeRoms }),
             pendingOutput: this._pendingOutput.map((element) => ({ ...element })),
             capture: this._capture.snapshot(),
@@ -491,9 +492,11 @@ export class MachineSession {
      * Put back a state from snapshot().  `elapsedCycles` rewinds with the
      * machine; breakpoints belong to the session, not the machine, so they and
      * their hit flags are left alone, and `frameCount` keeps counting the way it
-     * does across a hard reset.
+     * does across a hard reset. Throws, changing nothing, for a state from a
+     * session of another model or fitted otherwise.
      */
     restore(state) {
+        this._requireFitted(state.fittings);
         this._machine.restore(state.machine);
         this._restartHistory();
         this._pendingOutput = state.pendingOutput.map((element) => ({ ...element }));
@@ -516,7 +519,37 @@ export class MachineSession {
             media: drive.disc,
             ref: this._discRefs[index],
         }));
-        return createSnapshot(processor, model, snapshotMedia(drives));
+        return { ...createSnapshot(processor, model, snapshotMedia(drives)), fittings: this._fittings() };
+    }
+
+    /**
+     * What the session is fitted with beyond its model and co-processor, which a save file names in its own fields:
+     * the Econet station (null without Econet), and whether it has a VideoNuLA, a teletext adaptor and VDFS.
+     * The CPU multiplier and the sideways ROMs are not fittings a state depends on: a state runs at any speed, and a
+     * raw state carries its ROMs.
+     */
+    _fittings() {
+        const cpu = this._machine.processor;
+        return {
+            econetStation: cpu.econet?.stationId ?? null,
+            videoNula: cpu.video.ula.hasVideoNula,
+            teletextAdaptor: cpu.hasTeletextAdaptor,
+            vdfs: !!cpu.vdfs,
+        };
+    }
+
+    /**
+     * Throws unless each of `fittings`, as snapshot() and saveSnapshot() record them, is as this session has it. A
+     * save file from the page records none beyond its model and co-processor, which loadSnapshot checks itself.
+     */
+    _requireFitted(fittings) {
+        const fitted = { model: this.model.name, coProcessor: this.coProcessor, ...this._fittings() };
+        const differing = Object.keys(fittings).filter((name) => fittings[name] !== fitted[name]);
+        if (!differing.length) return;
+        const list = (from) => differing.map((name) => `${name} ${from[name]}`).join(", ");
+        throw new Error(
+            `Fittings mismatch: the state was saved with ${list(fittings)} but this session has ${list(fitted)}`,
+        );
     }
 
     /**
@@ -537,6 +570,7 @@ export class MachineSession {
     async loadSnapshot(snapshot) {
         const { processor, model } = this._machine;
         assertSnapshotFits(processor, model, snapshot);
+        this._requireFitted(snapshot.fittings ?? {});
         await reloadSnapshotDiscs(model, snapshot.media, {
             load: async (ref, layout) => {
                 if (PageOnlyRoutes.has(routeOf(ref))) return null;

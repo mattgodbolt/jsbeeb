@@ -429,6 +429,29 @@ describe("MachineSession fittings", () => {
         expect(session.historyState()).toMatchObject(PageHistory);
         session.destroy();
     });
+
+    it.each([
+        ["B-DFS1.2", {}, "Master", {}, /model BBC B with 8271 \(DFS 1.2\)/],
+        ["Master", { tube: true }, "Master", {}, /coProcessor Tube65C102/],
+        ["Master", { econet: true, stationId: 42 }, "Master", { econet: true }, /econetStation 42/],
+        ["B-DFS1.2", { hasVideoNula: true }, "B-DFS1.2", {}, /videoNula true/],
+        ["B-DFS1.2", { hasTeletextAdaptor: true }, "B-DFS1.2", {}, /teletextAdaptor true/],
+        ["B-DFS1.2", { vdfsFolder: tmpdir() }, "B-DFS1.2", {}, /vdfs true/],
+    ])(
+        "refuses a %s's state given %o in a %s given %o, changing nothing",
+        async (fromModel, from, intoModel, into, why) => {
+            const [saved, session] = await Promise.all([initialised(fromModel, from), initialised(intoModel, into)]);
+            const before = session.snapshot();
+
+            expect(() => session.restore(saved.snapshot())).toThrow(why);
+            await expect(session.loadSnapshot(saved.saveSnapshot())).rejects.toThrow(/mismatch/);
+
+            expect(session.snapshot()).toEqual(before);
+            session.restore(before);
+            saved.destroy();
+            session.destroy();
+        },
+    );
 });
 
 describe("MachineSession breakpoints in sideways ROM", () => {

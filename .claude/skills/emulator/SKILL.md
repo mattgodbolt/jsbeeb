@@ -72,13 +72,16 @@ writeFileSync("/tmp/screen.png", png);
 ## Save states
 
 - `session.snapshot()` / `session.restore(state)` keep a state in memory, with the ROMs, every disc track and the
-  text captured but not yet drained. For going back within one run.
+  text captured but not yet drained. For going back within one run. `restore` throws, changing nothing, if the state
+  is from a session with a different model or fittings (co-processor, Econet station, VideoNuLA, teletext adaptor,
+  VDFS or OS image).
 - `await session.saveSnapshotFile()` returns the bytes of a web page save file (`docs/snapshot-format.md`), and
   `session.saveSnapshot()` the same state as an object. A disc loaded by reference (`loadDiscImage`, `bootDisc`) is
   saved as that reference; one from a path (`loadDisc`), from bytes (`media.loadDisc`) or a `file:` URL is embedded.
 - `await session.loadSnapshotFile(bytes)` (or `loadSnapshot(object)`) loads a save file made by Node or the page,
-  reloading any discs it has references to. It throws if the file is from a different model or co-processor. Text not
-  yet drained is discarded, and the history restarts, as with `restore()`.
+  reloading any discs it has references to. It throws if the file is from a different model or fittings; a page's file
+  records only its model and co-processor. Text not yet drained is discarded, and the history restarts, as with
+  `restore()`.
 
 ## Example: Atom program
 
