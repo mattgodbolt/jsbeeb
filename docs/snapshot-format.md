@@ -57,7 +57,7 @@ When `discNCrc32` is present, it is compared against the CRC32 of the reloaded d
 - **v1** — Initial release. CPU, memory, VIA, video, sound, ACIA, ADC.
 - **v2** — Added FDC, disc drive, and disc track data. Dirty track persistence, embedded disc image data for local files, and CRC32 verification. v1 snapshots load with FDC state unchanged.
 - **v3** — Added second processor state (`state.tube`) and the top-level `coProcessor` flag. Nothing before v3 captured tube state, so earlier snapshots are always host-only and load into a machine without a co-processor unchanged.
-- **v4**: TypedArrays of 1024 bytes or more are deflated before their base64 encoding (see [TypedArray encoding](#typedarray-encoding)). The state itself is unchanged, and plain base64 arrays from earlier versions still load.
+- **v4**: TypedArrays of 1024 bytes or more are deflated before their base64 encoding (see [TypedArray encoding](#typedarray-encoding)). The state itself is unchanged, and plain base64 arrays from earlier versions still load. Later v4 snapshots also carry `coProcessorModel` when a co-processor is fitted; without it the one sold for the model is taken (see [Model compatibility](#model-compatibility)).
 
 The benchmark workloads in `public/benchmarks` are snapshots in this format, restored in CI, which also checks they are what `npm run benchmark:workloads` builds (`npm run test:benchmark-workloads`). After a change to the snapshot format or to what a boot does, that command rebuilds them.
 

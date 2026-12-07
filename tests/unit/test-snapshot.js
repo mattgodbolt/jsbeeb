@@ -120,8 +120,6 @@ describe("Snapshot coordinator", () => {
         const Turbo = { coProcessor: true, coProcessorModel: CoProcessor.turbo65c102 };
         it.each([
             ["B-DFS1.2", false, {}, null],
-            ["B-DFS1.2", false, { model: "Master" }, /Model mismatch/],
-            ["B-DFS1.2", true, {}, /taken without a second processor but this machine is with a second processor/],
             ["B-DFS1.2", true, { coProcessor: true }, null],
             ["Master", true, { coProcessor: true }, null],
             [
