@@ -433,7 +433,14 @@ describe("MachineSession fittings", () => {
     const differs = (name, saved, has) => new RegExp(`saved with ${name} ${saved} but this session has ${name} ${has}`);
 
     it.each([
-        ["B-DFS1.2", {}, "Master", {}, /model BBC B with 8271 \(DFS 1\.2\)/, "Model mismatch"],
+        [
+            "B-DFS1.2",
+            {},
+            "Master",
+            {},
+            differs("model", "BBC B with 8271 \\(DFS 1\\.2\\)", "BBC Master 128 \\(DFS\\)"),
+            "Model mismatch",
+        ],
         ["Master", { tube: true }, "Master", {}, differs("coProcessor", "Tube65C102", null), "Co-processor mismatch"],
         ["Master", { econet: true, stationId: 42 }, "Master", { econet: true }, differs("econetStation", 42, 101)],
         ["B-DFS1.2", { hasVideoNula: true }, "B-DFS1.2", {}, differs("videoNula", true, false)],
