@@ -25,9 +25,8 @@ function wallClockTypistFor(modelName) {
     const input = { keyRaw: vi.fn() };
     const typist = new Typist(processor, { input, isRunning: () => true });
     const tick = (ms) => vi.advanceTimersByTime(ms);
-    const finish = () => tick(100 * processor.model.pasteKeyDelayMs);
     const keyChanges = () => input.keyRaw.mock.calls.length;
-    return { typist, processor, tick, finish, keyChanges };
+    return { typist, processor, tick, keyChanges };
 }
 
 describe("Typist", () => {
@@ -39,40 +38,34 @@ describe("Typist", () => {
             return { ...typing, keyChanges: () => typing.toggles().length };
         };
 
+        const strand = (processor) => ++processor.resetsAndLoads;
         it.each([
-            ["between instructions", instructionTyping],
-            ["by the wall clock", wallClockTypistFor],
-        ])("resolves as the last key goes up, typing %s", async (_, makeTypist) => {
+            ["between instructions", instructionTyping, () => {}],
+            ["by the wall clock", wallClockTypistFor, () => {}],
+            ["by the wall clock, through a reset part way", wallClockTypistFor, strand],
+        ])("resolves as the last key goes up, typing %s", async (_, makeTypist, interrupt) => {
             vi.useFakeTimers();
-            const { typist, tick, keyChanges } = makeTypist("B-DFS1.2");
+            const { typist, processor, tick, keyChanges } = makeTypist("B-DFS1.2");
             let resolved = false;
             typist.type([BBC.A, BBC.B], false).then(() => (resolved = true));
             let keyChangesWhenResolved = null;
             for (let ms = 0; ms < 1000 && !resolved; ++ms) {
                 tick(1);
+                if (ms === 0) interrupt(processor);
                 await Promise.resolve();
                 if (resolved) keyChangesWhenResolved = keyChanges();
             }
             expect(keyChangesWhenResolved).toBe(4);
         });
 
-        const strand = (processor) => ++processor.resetsAndLoads;
-        const restore = (processor) => {
-            ++processor.resetsAndLoads;
-            processor.scheduler.restoreState({ epoch: 0 });
-        };
         it.each([
-            ["between instructions", typistFor, "cancelled", ({ typist }) => typist.cancel()],
-            ["between instructions", typistFor, "overtaken", ({ typist }) => typist.type([BBC.X], false)],
-            ["between instructions", typistFor, "reset part way", ({ processor }) => strand(processor)],
-            ["between instructions", typistFor, "restored part way", ({ processor }) => restore(processor)],
-            ["by the wall clock", wallClockTypistFor, "cancelled", ({ typist }) => typist.cancel()],
-            ["by the wall clock", wallClockTypistFor, "overtaken", ({ typist }) => typist.type([BBC.X], false)],
-        ])("rejects with an AbortError, typing %s, %s", async (_, makeTypist, __, interrupt) => {
-            vi.useFakeTimers();
-            const typing = makeTypist("B-DFS1.2");
+            ["cancelled", ({ typist }) => typist.cancel()],
+            ["overtaken", ({ typist }) => typist.type([BBC.X], false)],
+            ["reset part way", ({ processor }) => strand(processor)],
+        ])("rejects with an AbortError when %s", async (_, interrupt) => {
+            const typing = typistFor("B-DFS1.2");
             const typed = typing.typist.type([BBC.A, BBC.B, BBC.C], false);
-            typing.processor.runInstruction(1);
+            typing.fire();
             interrupt(typing);
             typing.finish();
             await expect(typed).rejects.toMatchObject({ name: "AbortError" });

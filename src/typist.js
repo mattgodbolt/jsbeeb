@@ -117,8 +117,9 @@ export class Typist {
      * @param {boolean} checkCapsAndShiftLocks bracket the keys with a lock toggle when
      *   the machine's lock lights say the letters would come out in the wrong case
      * @returns {Promise<void>} resolves once the last key is up; rejects with an `AbortError` if the typing is
-     *   cancelled, overtaken by another `type`, or (typing between instructions) stranded by a reset or a restore;
-     *   one the wall clock times types on through either. A caller that does not await it hears nothing either way.
+     *   cancelled or overtaken by another `type`. Typing between instructions is also abandoned, and rejects, when
+     *   a reset or a restore strands it; typing the wall clock times carries on through them. A caller that does not
+     *   await the promise hears nothing either way.
      */
     type(keys, checkCapsAndShiftLocks) {
         if (this.isTyping) this._abandonWith("overtaken by more typing");
