@@ -131,6 +131,8 @@ async function machineNotingAreas(model) {
 const UnlitFootRows = { 3: 4, 6: 4 };
 const TeletextNewBackground = 0x9d;
 const CyclesPerScanline = 128;
+const CrtcAddress = 0xfe00;
+const CrtcData = 0xfe01;
 
 describe("where the displayed area lands in the framebuffer", () => {
     const standard = { x: 200, y: 64, width: 640, height: 512 };
@@ -167,6 +169,23 @@ describe("where the displayed area lands in the framebuffer", () => {
         if (!expected) return;
         const unlitFootRows = UnlitFootRows[mode] ?? 0;
         expect(litArea(video.frame.fb32)).toEqual({ ...expected, height: expected.height - unlitFootRows });
+    });
+
+    it.each([
+        [6, 40],
+        [7, 20],
+    ])("is unknown from the first paint after R%i becomes %i", async (register, value) => {
+        const { machine, painted } = await machineNotingAreas("B-DFS1.2");
+        await machine.type("MODE 1");
+        await machine.runUntilInput();
+        await machine.runUntilVblank();
+        expect(painted.at(-1)).toEqual(standard);
+
+        machine.writebyte(CrtcAddress, register);
+        machine.writebyte(CrtcData, value);
+        painted.length = 0;
+        await machine.runUntilVblank();
+        expect(painted).toEqual([null]);
     });
 
     it("is unknown until a frame is drawn from its start", async () => {
