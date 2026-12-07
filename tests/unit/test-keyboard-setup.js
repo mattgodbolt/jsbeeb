@@ -58,6 +58,7 @@ describe("KeyboardSetup", () => {
 
     const listenOn = (target, options) => {
         setup.dispose();
+        processor.sysvia.clearKeys.mockClear();
         setup = new KeyboardSetup({
             actions,
             accessibilitySwitches,

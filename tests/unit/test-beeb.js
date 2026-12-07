@@ -260,10 +260,12 @@ describe("Beeb", () => {
             it.each([
                 ["cancelTyping", (keyboard) => keyboard.cancelTyping()],
                 ["releaseAll", (keyboard) => keyboard.releaseAll()],
+                ["a reset", (_keyboard, beeb) => beeb.reset()],
+                ["a state restore", (_keyboard, beeb) => beeb.replaceState(() => {})],
             ])("%s stops the typing, which rejects with an AbortError", async (_name, stop) => {
                 const { keyboard } = parts.beeb;
                 const typing = keyboard.type("AAAA");
-                stop(keyboard);
+                stop(keyboard, parts.beeb);
                 await expect(typing).rejects.toMatchObject({ name: "AbortError" });
                 expect(keyboard.typing).toBe(false);
             });
@@ -298,6 +300,7 @@ describe("Beeb", () => {
                 ["a layout", (beeb) => (beeb.keyboard.layout = KeyLayout.natural)],
                 ["typing", (beeb) => beeb.keyboard.type("B").catch(() => {})],
                 ["the window losing focus", () => window.dispatchEvent(new Event("blur"))],
+                ["destroy", (beeb) => beeb.destroy()],
             ])("lets go of its keys through a shared session's input on %s", (_what, change) => {
                 const input = throughASession();
                 parts.beeb.keyboard.keyDown(keyCodes.A);

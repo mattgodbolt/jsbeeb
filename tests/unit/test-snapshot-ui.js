@@ -34,6 +34,7 @@ describe("SnapshotUI", () => {
             },
             model: { name: "B-DFS1.2", hasDiscDrives: true },
             video: { paint: vi.fn() },
+            keyboard: { cancelPaste: vi.fn() },
             media: {
                 slots: { restored: vi.fn() },
             },

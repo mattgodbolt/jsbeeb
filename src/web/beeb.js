@@ -364,6 +364,7 @@ export class Beeb extends EventTarget {
      * was saved stopped there.
      */
     async replaceState(apply) {
+        this.keyboard.cancelTyping();
         this.loop.replacingState();
         await apply();
         this.media.slots.restored();
@@ -396,6 +397,7 @@ export class Beeb extends EventTarget {
     /** BREAK, or power off and on again when `hard`. */
     reset({ hard = false } = {}) {
         if (this.destroyed) return;
+        this.keyboard.cancelTyping();
         resetFromHost(this.processor, hard);
         this.dispatchEvent(new ResetEvent(hard));
     }

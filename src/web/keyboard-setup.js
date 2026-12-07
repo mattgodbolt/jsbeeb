@@ -117,5 +117,6 @@ export class KeyboardSetup {
     dispose() {
         this.listeners.abort();
         this.keyboard.cancelPaste();
+        this.keyboard.clearKeys();
     }
 }
