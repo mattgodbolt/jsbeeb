@@ -4,17 +4,15 @@ import path from "node:path";
 
 import { RepoRoot } from "./repo-files.js";
 
-const StaticImport = /^(?:import|export)\b[^;]*?\bfrom\s+"([^"]+)";|^import\s+"([^"]+)";/gm;
+const StaticImport = /^(?:(?:import|export)\b[^;]*?\bfrom\s+|import\s+)"([^"]+)"(?:\s+with\s*\{[^}]*\})?;/gm;
 const DynamicImport = /\bimport\(\s*"([^"]+)"\s*\)/g;
 const PackageImports = JSON.parse(readFileSync(path.join(RepoRoot, "package.json"), "utf8")).imports;
 const NodeBuiltins = new Set(builtinModules);
 const BrowserPackages = ["pako", "smoothie"];
 const ViteQueries = ["raw", "worker&url"];
 
-const withoutComments = (text) => text.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
-
 /** The comment-free code of `file`, a path from the repository's root. */
-export const codeOf = (file) => withoutComments(readFileSync(path.join(RepoRoot, file), "utf8"));
+const codeOf = (file) => readFileSync(path.join(RepoRoot, file), "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
 
 /** Each import in `code`, static or written out in an import(): its `specifier` and its `query` ("" for none). */
 const importsIn = (code) =>
@@ -77,7 +75,7 @@ export const BrowserRules = Object.freeze({
     "a Node global": ({ code }) =>
         [
             ...code.matchAll(
-                /(?<![.\w])(?:process\.|Buffer\.|require\(|__dirname\b|__filename\b|import\.meta\.(?:dirname|filename)\b)/g,
+                /(?<![.\w])(?:(?:process|Buffer)(?:\.|\?\.|\[)|require\(|__dirname\b|__filename\b|import\.meta\.(?:dirname|filename)\b)/g,
             ),
         ].map(([found]) => found),
 });

@@ -62,20 +62,34 @@ describe("buildMachine", () => {
             ],
             ["a Vite query beyond those allowed", 'import shader from "./a.glsl?inline";', "?inline"],
             ["an import of JSON", 'import discs from "./discs.json";', "./discs.json"],
+            ["an import of JSON", 'import discs from "./discs.json" with { type: "json" };', "./discs.json"],
             ["an import() of a name not written out", "await import(`./${name}.js`);", "import(`./${name}.js`)"],
             ["a Node global", "const home = process.env.HOME;", "process."],
+            ["a Node global", "const home = process?.env.HOME;", "process?."],
             ["a Node global", "Buffer.from(bytes);", "Buffer."],
             ["a Node global", 'const fs = require("fs");', "require("],
             ["a Node global", "const here = import.meta.dirname;", "import.meta.dirname"],
+            ["a Node global", "const here = import.meta.filename;", "import.meta.filename"],
+            ["a Node global", "const here = __dirname;", "__dirname"],
+            ["a Node global", "const here = __filename;", "__filename"],
         ])("would find %s in `%s`", (rule, line, found) => {
             expect(BrowserRules[rule](moduleOf("sample.js", line))).toEqual([found]);
         });
 
         it.each([
-            ["src/test-machine.js", "src/test-machine.js: a Node built-in: node:path"],
-            ["src/machine-session.js", "src/machine-session.js: a package not known to bundle for the browser: sharp"],
-        ])("would find what makes %s Node's", (root, breach) => {
-            expect(browserBreaches(importGraph(root))).toContain(breach);
+            ["src/test-machine.js", ["a Node built-in: node:path"]],
+            [
+                "src/machine-session.js",
+                [
+                    "a Node built-in: fs",
+                    "a package not known to bundle for the browser: sharp",
+                    "a Node global: Buffer.",
+                ],
+            ],
+        ])("would find what makes %s Node's", (root, breaches) => {
+            expect(browserBreaches(importGraph(root))).toEqual(
+                expect.arrayContaining(breaches.map((breach) => `${root}: ${breach}`)),
+            );
         });
     });
 
