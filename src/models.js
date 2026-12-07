@@ -380,6 +380,29 @@ export function tubeModelFor(model) {
     return model.isMaster ? TurboTubeModel : TubeModel;
 }
 
+/** A second processor to fit whatever the machine, named as its model is. */
+export const CoProcessor = Object.freeze({ tube6502: TubeModel.name, turbo65c102: TurboTubeModel.name });
+
+/**
+ * @param {Model} model the machine
+ * @param {boolean | string} tube false for none, true for the one sold for `model`, or a CoProcessor
+ * @returns {Model | null} the second processor's model, or null for none
+ */
+export function coProcessorModelFor(model, tube) {
+    switch (tube) {
+        case false:
+            return null;
+        case true:
+            return tubeModelFor(model);
+        case CoProcessor.tube6502:
+            return TubeModel;
+        case CoProcessor.turbo65c102:
+            return TurboTubeModel;
+        default:
+            throw new Error(`Unknown co-processor: ${tube}`);
+    }
+}
+
 for (const model of [...allModels, TEST_6502, TEST_65C02, TEST_65C12, basicOnly]) {
     Object.freeze(model.os);
     Object.freeze(model.synonyms);

@@ -8,7 +8,7 @@ import {
     snapshotMedia,
 } from "../../src/snapshot.js";
 import { DiscLayout } from "../../src/disc.js";
-import { TEST_6502, TEST_65C12 } from "../../src/models.js";
+import { CoProcessor, TEST_6502, TEST_65C12 } from "../../src/models.js";
 import { ssdDisc } from "../helpers/disc-builders.js";
 import { RomBankBytes } from "../../src/6502.js";
 import { machineWithRealChips } from "./helpers.js";
@@ -43,6 +43,7 @@ describe("Snapshot coordinator", () => {
     describe("restoreSnapshot", () => {
         const host = () => cpu;
         const withCoProcessor = () => machineWithRealChips(TEST_6502, { tube: true });
+        const withTurbo = () => machineWithRealChips(TEST_6502, { tube: CoProcessor.turbo65c102 });
 
         it.each([
             ["a different model", { restoreModel: { name: "Completely Different Machine" } }, /Model mismatch/],
@@ -54,6 +55,16 @@ describe("Snapshot coordinator", () => {
                 /Co-processor mismatch/,
             ],
             ["a co-processor snapshot into a machine without one", { from: withCoProcessor }, /Co-processor mismatch/],
+            [
+                "a snapshot with one co-processor into a machine with another",
+                { from: withTurbo, into: withCoProcessor },
+                /snapshot was taken with a Tube65C102 but this machine has a Tube65C02/,
+            ],
+            [
+                "a snapshot naming no co-processor into a machine with other than the model's own",
+                { from: withCoProcessor, mutate: (s) => delete s.coProcessorModel, into: withTurbo },
+                /snapshot was taken with a Tube65C02 but this machine has a Tube65C102/,
+            ],
         ])("refuses %s", (_, { from = host, mutate = () => {}, into = host, restoreModel = model }, error) => {
             const snapshot = createSnapshot(from(), model);
             mutate(snapshot);
@@ -102,6 +113,24 @@ describe("Snapshot coordinator", () => {
             await restored.initialise();
             loadDisc(restored);
 
+            expect(() => restoreSnapshot(restored, model, snapshot)).not.toThrow();
+        });
+
+        it.each([
+            ["the co-processor it was taken with", withTurbo, () => {}, withTurbo],
+            [
+                "no co-processor named, into the model's own",
+                withCoProcessor,
+                (s) => delete s.coProcessorModel,
+                withCoProcessor,
+            ],
+        ])("restores a snapshot naming %s", async (_, from, mutate, into) => {
+            const source = from();
+            await source.initialise();
+            const snapshot = createSnapshot(source, model);
+            mutate(snapshot);
+            const restored = into();
+            await restored.initialise();
             expect(() => restoreSnapshot(restored, model, snapshot)).not.toThrow();
         });
 
@@ -286,14 +315,17 @@ describe("Snapshot coordinator", () => {
 
     describe("co-processor", () => {
         it("records that no co-processor was fitted", () => {
-            expect(createSnapshot(cpu, model).coProcessor).toBe(false);
+            const snapshot = createSnapshot(cpu, model);
+            expect(snapshot.coProcessor).toBe(false);
+            expect(snapshot).not.toHaveProperty("coProcessorModel");
         });
 
-        it("records a fitted co-processor and its state", () => {
-            const tubeCpu = machineWithRealChips(TEST_6502, { tube: true });
+        it("records a fitted co-processor, which one, and its state", () => {
+            const tubeCpu = machineWithRealChips(TEST_6502, { tube: CoProcessor.turbo65c102 });
             const snapshot = createSnapshot(tubeCpu, model);
 
             expect(snapshot.coProcessor).toBe(true);
+            expect(snapshot.coProcessorModel).toBe(CoProcessor.turbo65c102);
             expect(snapshot.state.tube.ula).toBeDefined();
         });
     });

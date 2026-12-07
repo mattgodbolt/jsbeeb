@@ -1,5 +1,5 @@
 import { deflate } from "pako";
-import { findModel } from "./models.js";
+import { findModel, tubeModelFor } from "./models.js";
 import { inflate } from "./archive.js";
 import { DiscLayout } from "./disc.js";
 import { discFor } from "./fdc.js";
@@ -90,6 +90,7 @@ export function createSnapshot(cpu, model, media) {
         // The model name cannot distinguish a Turbo from a plain Master: the co-processor is
         // emulation config rather than part of the model.
         coProcessor: cpu.hasTube,
+        ...(cpu.hasTube && { coProcessorModel: cpu.config.tube.name }),
         timestamp: new Date().toISOString(),
         state,
     };
@@ -99,7 +100,7 @@ export function createSnapshot(cpu, model, media) {
 
 /**
  * Throws unless the snapshot is one restoreSnapshot can put into this machine: a known format and version,
- * the same model and the same co-processor.
+ * the same model and the same co-processor, the one sold for the model when the snapshot does not name it.
  * @param {import('./6502.js').Cpu6502} cpu
  * @param {object} model - the current model definition
  * @param {object} snapshot
@@ -119,6 +120,12 @@ export function assertSnapshotFits(cpu, model, snapshot) {
         throw new Error(
             `Co-processor mismatch: snapshot was taken ${fitted(hasCoProcessor(snapshot))} ` +
                 `but this machine is ${fitted(cpu.hasTube)}`,
+        );
+    }
+    const savedTube = snapshot.coProcessorModel ?? tubeModelFor(model).name;
+    if (cpu.hasTube && savedTube !== cpu.config.tube.name) {
+        throw new Error(
+            `Co-processor mismatch: snapshot was taken with a ${savedTube} but this machine has a ${cpu.config.tube.name}`,
         );
     }
 }

@@ -2,7 +2,7 @@
 
 import { FakeAtomVideo, FakeVideo } from "./video.js";
 import { FakeSoundChip } from "./soundchip.js";
-import { TEST_6502, TEST_65C02, TEST_65C12, tubeModelFor } from "./models.js";
+import { coProcessorModelFor, TEST_6502, TEST_65C02, TEST_65C12 } from "./models.js";
 import { machineSpec, nullIo } from "./machine-spec.js";
 import { DefaultStationId, Econet, FileServerStationId } from "./econet.js";
 
@@ -39,7 +39,7 @@ export function fake6502(model, opts = {}) {
             cmosInitial: cmosInitialFrom(opts.cmos ?? {}),
         }),
         config: machineSpec({
-            tube: opts.tube ? tubeModelFor(model) : null,
+            tube: coProcessorModelFor(model, opts.tube ?? false),
             tubeCpuMultiplier: opts.tubeCpuMultiplier,
             cpuMultiplier: opts.cpuMultiplier,
             hasMusic5000: opts.hasMusic5000,

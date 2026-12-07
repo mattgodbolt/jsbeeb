@@ -134,11 +134,12 @@ function resolveOptions(options) {
  * @param {object} options
  * @param {HTMLCanvasElement} options.canvas the screen
  * @param {object} options.model the machine, from models.js
- * @param {object} [options.fittings] what is fitted: `tube`, `music5000`, `teletextAdaptor`, `amxMouse` and
- *   `videoNula` (booleans, off by default); `econet` (`{ stationId }`), `midi` (`{ address, interrupt, output }`, a
- *   MidiInterrupt and a MidiOutput, whose bytes are timed from the start of each tick) and `vdfs` (the folder VDFS
- *   serves), each null when not fitted; `extraRoms` (ROM names) and `bankRoms` (`{ bank, rom }` for named banks); one
- *   the model cannot take (a co-processor, or what goes on a 1MHz bus) is left off
+ * @param {object} [options.fittings] what is fitted: `tube` (true for the co-processor sold for the model, or a
+ *   CoProcessor); `music5000`, `teletextAdaptor`, `amxMouse` and `videoNula` (booleans, off by default); `econet`
+ *   (`{ stationId }`), `midi` (`{ address, interrupt, output }`, a MidiInterrupt and a MidiOutput, whose bytes are
+ *   timed from the start of each tick) and `vdfs` (the folder VDFS serves), each null when not fitted; `extraRoms`
+ *   (ROM names) and `bankRoms` (`{ bank, rom }` for named banks); one the model cannot take (a co-processor, or what
+ *   goes on a 1MHz bus) is left off
  * @param {object} [options.input] `target`, where keys and pastes are listened for (the screen, given a tabindex if it
  *   has none), and focused by a press on the monitor unless it is the document or the body; `monitor`, whose mouse
  *   events reach the machine (the screen); `imeResetField` (see KeyboardSetup); `keyLayout`, a KeyLayout (physical);

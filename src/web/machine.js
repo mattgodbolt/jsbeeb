@@ -1,12 +1,13 @@
 import { cmosFor, machineSpec } from "../machine-spec.js";
 import { Econet } from "../econet.js";
-import { tubeModelFor } from "../models.js";
+import { coProcessorModelFor } from "../models.js";
 import { NoticeEvent } from "../notice.js";
 
 /** The `fittings` asked for that `model` can take, as the CPU wants them handed over. */
-export function fittingsFor(model, { tube, music5000, teletextAdaptor, midi }) {
+export function fittingsFor(model, { tube = false, music5000, teletextAdaptor, midi }) {
+    const tubeModel = coProcessorModelFor(model, tube);
     return {
-        tube: tube && model.takesCoProcessor ? tubeModelFor(model) : null,
+        tube: model.takesCoProcessor ? tubeModel : null,
         hasMusic5000: music5000 && model.has1MHzBus,
         hasTeletextAdaptor: teletextAdaptor && model.has1MHzBus,
         hasMidiInterface: !!midi && model.has1MHzBus,

@@ -69,7 +69,8 @@ export class MachineSession {
      * @param {Object} [opts]
      * @param {string} [opts.discImage] - path to an .ssd or .dsd disc image to put in drive 0; it is loaded,
      *   not booted, so follow with autoboot() to SHIFT+BREAK it
-     * @param {boolean} [opts.tube] - attach a 65C02 second processor (Tube co-processor)
+     * @param {boolean|string} [opts.tube] - fit a second processor over the Tube: true for the one sold for the model
+     *   (a 65C02, or on a Master the 65C102 Turbo), or a CoProcessor from models.js to choose
      * @param {number} [opts.cpuMultiplier] - run the CPU this many times faster than the peripherals
      * @param {boolean} [opts.hasTeletextAdaptor] - fit the Acorn teletext adaptor, with its ATS ROM
      * @param {boolean} [opts.hasVideoNula] - fit a VideoNuLA in place of the video ULA
