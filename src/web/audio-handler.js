@@ -72,6 +72,7 @@ export class BeebAudio extends EventTarget {
     /** Why the state is `failed`. */
     get reason() {
         if (this._closed) return "the page closed its audio";
+        if (!this.context && !this.noWorklet) return "this browser has no Web Audio";
         return this.state === AudioState.failed ? "its audio context was closed" : undefined;
     }
 
@@ -111,6 +112,7 @@ export class BeebAudio extends EventTarget {
     }
 
     close() {
+        if (this._closed) return;
         this._closed = true;
         for (const context of [this.context, this._music5000Context])
             context?.close().catch((error) => console.error("Error closing audio context:", error));
@@ -227,8 +229,8 @@ export class AudioHandler {
     }
 
     _createMusic5000() {
-        if (!this.audioContext) return new FakeMusic5000();
-        const context = this.audio.music5000Context();
+        const context = this.audioContext && this.audio.music5000Context();
+        if (!context) return new FakeMusic5000();
         this.audioContextM5000 = context;
         this.audio
             .addModule(context, music5000WorkletUrl)

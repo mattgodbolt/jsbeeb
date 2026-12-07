@@ -545,6 +545,19 @@ describe("AudioHandler", () => {
             ]);
         });
 
+        it("builds a silent machine on one the page has closed, the Music 5000 included", async () => {
+            const shared = createAudio();
+            shared.close();
+            const handler = makeHandler({ audio: shared, hasMusic5000: true });
+            shared.close();
+            await handler.ready;
+            expect([contexts.length, contexts[0].close.mock.calls.length, handler.audioContextM5000]).toEqual([
+                1,
+                1,
+                null,
+            ]);
+        });
+
         it("asks again for a module that failed to load for an earlier machine", async () => {
             stubAudio({ addModule: vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue() });
             const shared = createAudio();
