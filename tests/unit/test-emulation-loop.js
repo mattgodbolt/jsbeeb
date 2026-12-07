@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TickMs } from "../../src/emulation-tick.js";
+import { FramesPerSecond, TickMs } from "../../src/emulation-tick.js";
 import {
     EmulationLoop,
     FrameCaptureEvent,
@@ -9,6 +9,7 @@ import {
     PauseEvent,
     ReplacingStateEvent,
     RewindCaptureEvent,
+    RewindCaptureInterval,
     RunMode,
     RunModeEvent,
     RunningEvent,
@@ -18,6 +19,7 @@ import {
 import { fakeAnimationFrames, teardownDom } from "./helpers.js";
 
 const ClocksPerSecond = 2000000;
+const TicksBeforeARewindCapture = (RewindCaptureInterval * 1000) / FramesPerSecond / TickMs - 1;
 
 describe("EmulationLoop", () => {
     let deps;
@@ -420,12 +422,21 @@ describe("EmulationLoop", () => {
         expect(deps.processor.execute).not.toHaveBeenCalled();
     });
 
-    it("runs nothing more of a tick whose listener disposed of it", () => {
+    it.each([
+        [TickEvent.type, []],
+        [FrameCaptureEvent.type, ["execute", "frame"]],
+        [RewindCaptureEvent.type, ["execute", "frame", "rewind"]],
+    ])("runs nothing more of a tick whose %s listener disposed of it", (type, ran) => {
         const loop = started();
-        loop.addEventListener(TickEvent.type, () => loop.dispose());
-        deps.processor.execute.mockClear();
+        vi.advanceTimersByTime(TicksBeforeARewindCapture * TickMs);
+        const seen = [];
+        deps.processor.execute.mockImplementation(() => (seen.push("execute"), true));
+        loop.addEventListener(FrameCaptureEvent.type, () => seen.push("frame"));
+        loop.addEventListener(RewindCaptureEvent.type, () => seen.push("rewind"));
+        loop.addEventListener(TickEvent.type, () => seen.push("tick"));
+        loop.addEventListener(type, () => loop.dispose());
         vi.advanceTimersByTime(TickMs);
-        expect(deps.processor.execute).not.toHaveBeenCalled();
+        expect(seen.filter((what) => what !== "tick")).toEqual(ran);
     });
 
     it("announces every tick it runs the machine on", () => {

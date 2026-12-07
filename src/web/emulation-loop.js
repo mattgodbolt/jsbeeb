@@ -413,9 +413,11 @@ export class EmulationLoop extends EventTarget {
                     // A tick of several frames captures once, and leaves no backlog of frames behind it.
                     this.frameCycleCounter %= this.frameCycles;
                     this.dispatchEvent(new FrameCaptureEvent());
+                    if (this.disposed) return;
                     if (rewindDue) {
                         this.rewindCycleCounter -= this.rewindCaptureCycles;
                         this.dispatchEvent(new RewindCaptureEvent());
+                        if (this.disposed) return;
                     }
                     snapshotMs = performance.now() - end;
                 }
