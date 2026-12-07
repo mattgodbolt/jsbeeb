@@ -107,8 +107,9 @@ await beeb.keyboard.type("RUN\n");
 - Touches no storage, URL, service worker or analytics. Listens only on the element it is given, and on the window
   and document for focus and visibility.
 - Several machines per page; `destroy()` leaves nothing behind but an `audio` object the page passed in.
-- Assets resolve via `import.meta.url`; `assets` overrides, once per page: a machine naming another base than the
-  one in use throws, and one naming none uses it.
+- Assets resolve via `import.meta.url`, to the package's `public/`, which holds while its `src/` is served as it is
+  (as with Vite's `optimizeDeps.exclude`) and not bundled into the page's own; `assets` overrides, once per page: a
+  machine naming another base than the one in use throws, and one naming none uses it.
 - `buildMachine` is internal: the site and the tests use it, and it is not exported.
 - Ships types and a prebuilt bundle (no bundler needed). The on-screen keyboard is a separate reusable part.
 
@@ -140,9 +141,9 @@ cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or 
   documented snapshot version.
 - Not kept: `jsbeeb/src/*`, `beeb.processor`, a notice's `quietKey` (the site's storage key), tuning and debug
   parameters, cycle-exact replay across versions, the full site's look.
-- Kept in `jsbeeb/web` from tier 1 on: what this doc says of `createBeeb`'s options, `createAudio`, and the `Beeb`'s
-  members, facets and events, `tuning` and `processor` aside. Each stable Link parameter maps to `createBeeb` options,
-  which `LinkOptions` in src/web/create-beeb.js records and a test holds to the list above.
+- Kept in `jsbeeb/web` from tier 1 on: what this doc says of the `createBeeb` options built, `createAudio`, and the
+  `Beeb`'s members, facets and events, `tuning` and `processor` aside. Each stable Link parameter maps to
+  `createBeeb` options, which `LinkOptions` in src/web/create-beeb.js records and a test holds to the list above.
 - One npm package. A break takes `!` and a major. Something deprecated warns and lasts until the next major. Changes
   are announced on a pinned issue.
 - Bundling jsbeeb brings the GPL; framing it does not.

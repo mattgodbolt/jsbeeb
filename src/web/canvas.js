@@ -319,7 +319,6 @@ export class GlCanvas {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.texture);
         this.useFilterProgram();
-        this.viewportWidth = this.viewportHeight = 0;
         drawingOn.set(gl, this);
     }
 

@@ -87,19 +87,12 @@ function loadMedia(beeb, { disc1, disc2, tape, basic }) {
  *
  * @returns {Promise<import("./beeb.js").Beeb>}
  */
-export async function createBeeb({
-    model = DefaultModel.name,
-    media,
-    boot = Boot.none,
-    text = "",
-    start = true,
-    audio,
-    assets,
-    fittings,
-    sound,
-    ...options
-} = {}) {
+export async function createBeeb({ model, media, boot, text, start, audio, assets, fittings, sound, ...options } = {}) {
+    model ??= DefaultModel.name;
     media ??= {};
+    boot ??= Boot.none;
+    text ??= "";
+    start ??= true;
     const unknown = Object.keys(options).filter((key) => !CreateBeebOptions.includes(key));
     const unknownMedia = Object.keys(media).filter((key) => !MediaOptions.includes(key));
     if (unknown.length) throw new Error(`Unknown createBeeb options: ${unknown.join(", ")}`);

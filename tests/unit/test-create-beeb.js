@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { findModel } from "../../src/models.js";
 import { createAudio } from "../../src/web/audio-handler.js";
+import { Boot } from "../../src/web/autoboot.js";
 import { LoadFailureEvent } from "../../src/web/beeb.js";
 import { OptionGroups } from "../../src/web/build-machine.js";
 import { createBeeb, CreateBeebOptions, LinkOptions, MediaOptions } from "../../src/web/create-beeb.js";
@@ -63,6 +64,19 @@ describe("createBeeb", () => {
         const beeb = await kept(created());
         expect(beeb.model).toBe(findModel("B-DFS1.2"));
         await atThePrompt(beeb);
+    });
+
+    it.each([
+        ["typing at boot", { boot: Boot.type, text: "PRINT 6*7\n" }],
+        ["a BASIC program it runs", { media: { basic: { text: "10 PRINT 6*7", run: true } } }],
+    ])("runs what it is given, %s", { timeout: PromptTimeoutMs }, async (_, options) => {
+        const beeb = await kept(created(options));
+        await vi.waitFor(() => expect(screenText(beeb)).toMatch(/\b42\b/), { timeout: PromptTimeoutMs });
+    });
+
+    it("builds but does not run a machine with start: false", async () => {
+        const beeb = await kept(created({ start: false }));
+        expect(beeb.loop.isRunning()).toBe(false);
     });
 
     it.each([
