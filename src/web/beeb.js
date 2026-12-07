@@ -114,21 +114,28 @@ class BeebMedia {
     }
 
     /**
-     * Loads a disc from a reference a link takes, or `{ name, bytes }`. Rejects when it fails, with an AbortError when
-     * another load into the drive or `destroy()` overtakes it, and tells no `mediaerror` listener.
+     * Loads a disc from a reference a link takes, or `{ name, bytes }` with the bytes an ArrayBuffer or Uint8Array.
+     * Rejects when it fails, with an AbortError when a later load into the drive or `destroy()` overtakes it, and
+     * tells no `mediaerror` listener.
      * @returns {Promise<{ name: string, ref: string }>}
      */
-    loadDisc(source, { drive = 0 } = {}) {
-        return this._load(this._loader.slots.drive(drive), "disc", source);
+    async loadDisc(source, { drive = 0 } = {}) {
+        return this._load(this._drive(drive), "disc", source);
     }
 
     /** As `loadDisc`, into the deck. */
-    loadTape(source) {
+    async loadTape(source) {
         return this._load(this._loader.slots.deck, "tape", source);
     }
 
     ejectDisc(drive = 0) {
-        if (!this._lifetime.signal.aborted) this._loader.slots.eject(this._loader.slots.drive(drive));
+        if (!this._lifetime.signal.aborted) this._loader.slots.eject(this._drive(drive));
+    }
+
+    _drive(index) {
+        const slot = this._loader.slots.drive(index);
+        if (!slot || !this._loader.model.hasDiscDrives) throw new RangeError(`This machine has no drive ${index}`);
+        return slot;
     }
 
     ejectTape() {
@@ -146,26 +153,35 @@ class BeebMedia {
         const text = ref === undefined ? source.text : String.fromCharCode.apply(null, await loadData(ref));
         signal.throwIfAborted();
         await this._autoBoot.insertBasic(Promise.resolve(text), run);
+        signal.throwIfAborted();
     }
 
     async _load(slot, kind, source) {
         const { signal } = this._lifetime;
         signal.throwIfAborted();
-        const { slots } = this._loader;
-        if (typeof source !== "string") {
-            const put = await this._loader.putFile(kind, source.name, source.bytes, slot.index, ApiEntry);
-            signal.throwIfAborted();
-            return put;
+        const loader = this._loader;
+        const { slots } = loader;
+        let descriptor;
+        let fetch;
+        if (typeof source === "string") descriptor = describeRef(source, kind);
+        else {
+            descriptor = { ...describeRef(source.name, kind), ref: undefined, source: "session" };
+            const bytes = source.bytes instanceof Uint8Array ? source.bytes : new Uint8Array(source.bytes);
+            fetch = async () => {
+                const made = await loader.mediaFromFile(source.name, bytes, slot.index, kind);
+                name = made.name;
+                return made;
+            };
         }
-        const descriptor = describeRef(source, kind);
-        const { result, ref = source, error } = await slots.attempt(slot, descriptor, { awaited: true });
+        let name = descriptor.title;
+        const { result, ref, error } = await slots.attempt(slot, descriptor, { fetch, awaited: true });
         slots.reportLoad({ slot, entry: ApiEntry, ref, source: descriptor.source, result, error });
         signal.throwIfAborted();
         if (result === LoadResult.failed) throw error;
         if (result === LoadResult.overtaken)
-            throw new DOMException(`Another load into ${slot.name} overtook ${descriptor.title}`, "AbortError");
-        if (result === LoadResult.nothing) throw new Error(`${descriptor.title} gave nothing to load`);
-        return { name: descriptor.title, ref };
+            throw new DOMException(`A later load into ${slot.name} overtook ${name}`, "AbortError");
+        if (result === LoadResult.nothing) throw new Error(`${name} gave nothing to load`);
+        return { name, ref };
     }
 }
 
@@ -294,7 +310,7 @@ export class Beeb extends EventTarget {
         basicNeedsRun,
     } = {}) {
         this._lifetime.signal.throwIfAborted();
-        const { processor, onLoadFailure, autoBoot } = this;
+        const { processor, onLoadFailure } = this;
         await this._unlessDestroyed(
             Promise.all([
                 this.audioHandler.initialise(),
@@ -351,13 +367,7 @@ export class Beeb extends EventTarget {
         if (loadBasic) {
             await this._unlessDestroyed(
                 startImageLoad(`BASIC program ${loadBasic}`, () =>
-                    autoBoot.insertBasic(
-                        (async () => {
-                            const data = await loadData(loadBasic);
-                            return String.fromCharCode.apply(null, data);
-                        })(),
-                        basicNeedsRun,
-                    ),
+                    this.media.loadBasic(loadBasic, { run: basicNeedsRun }),
                 ),
             );
         }
@@ -365,7 +375,7 @@ export class Beeb extends EventTarget {
         if (embedBasic) {
             await this._unlessDestroyed(
                 startImageLoad("the BASIC program from the URL", () =>
-                    autoBoot.insertBasic(Promise.resolve(embedBasic), true),
+                    this.media.loadBasic({ text: embedBasic }, { run: true }),
                 ),
             );
         }

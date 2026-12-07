@@ -167,7 +167,7 @@ export class MediaSlots extends EventTarget {
      * @param {boolean} [options.inUrl] whether the URL names what was loaded; a file opened this session never is
      * @param {boolean} [options.recent] whether it counts as loaded recently; what a page starts with does not
      * @param {string} [options.entry] how the load was asked for: `list`, `recent`, `retry`, `create`, `url`,
-     *   `default`, `menu` or `api`
+     *   `default` or `menu`
      * @returns {Promise<string>} a LoadResult
      */
     async load(slot, descriptor, { entry, ...options } = {}) {
@@ -179,10 +179,10 @@ export class MediaSlots extends EventTarget {
     /**
      * Loads as `load` does, but leaves the report to the caller.
      * @param {object} [options] as `load`'s, and `awaited`, whether whoever asked hears a failure, so that
-     *   `onLoadFailure` need not
+     *   `onLoadFailure` need not; the caller reports the load, `Beeb`'s media facet with the entry `api`
      * @returns {Promise<{ result: string, ref?: string, error?: unknown }>}
      */
-    async attempt(slot, descriptor, { fetch, inUrl, recent = true, awaited = false }) {
+    async attempt(slot, descriptor, { fetch, inUrl, recent = true, awaited = false } = {}) {
         if (this.disposed) return { result: LoadResult.overtaken };
         const claim = (slot.claim = {});
         const overtaken = () => slot.claim !== claim || this.disposed;

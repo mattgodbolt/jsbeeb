@@ -83,8 +83,8 @@ await beeb.keyboard.type("RUN\r");
     dropped, and held keys are let go as the page's are: on typing, a change of layout, focus leaving the key target
     or the window, and `destroy()`.
   - `media`: `loadDisc(source, { drive })` resolves `{ name, ref }`; `loadTape(source)`, `ejectDisc(drive)`,
-    `ejectTape()`, `loadBasic(source, { run })`. A source is any reference a link takes, or `{ name, bytes }`. These
-    loads reject when they fail, and fire no `mediaerror`.
+    `ejectTape()`, `loadBasic(source, { run })`. A source is any reference a link takes, or `{ name, bytes }` with
+    the bytes an `ArrayBuffer` or `Uint8Array`. These loads reject when they fail, and fire no `mediaerror`.
 - `MachineSession` takes the same facets in tier 1: `session.keyboard` and `session.media`, where `type()` runs the
   machine until the last key is up, beside the methods it has now, which stay; `fittings` and `cmos: { initial }`
   options; `session.model`; and `saveSnapshot()` for the Atom too.

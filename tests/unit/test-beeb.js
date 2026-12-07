@@ -27,7 +27,7 @@ const TypingDelayMs = 1000;
 const ShiftHoldMs = 1000;
 const Text = { text: "PRINT 1\n" };
 const MmcImage = "tapes/atom/TangledUEFhq.zip";
-const ZippedTape = readFileSync(`public/${MmcImage}`);
+const ZippedTape = "tapes/atom/TangledUEFhq.zip";
 // Long enough after a reset for the MOS to have read the ADC.
 const ReadsTheAdcCycles = 4_000_000;
 
@@ -361,30 +361,41 @@ describe("Beeb", () => {
         });
 
         describe("the media", () => {
+            const ReadMeText = "discs/README.Irq-Timing";
             const slotFor = (kind) => (kind === "tape" ? parts.media.slots.deck : parts.media.slots.drive(1));
             const load = (kind, source) =>
                 kind === "tape" ? parts.beeb.media.loadTape(source) : parts.beeb.media.loadDisc(source, { drive: 1 });
+            const session = expect.stringMatching(/^session:/);
 
             it.each([
                 ["disc", "a bare name", "elite.ssd", { name: "elite.ssd", ref: "elite.ssd" }],
+                ["disc", "a Uint8Array", { name: "blank.ssd", bytes: ssdImage() }, { name: "blank.ssd", ref: session }],
                 [
                     "disc",
-                    "bytes",
-                    { name: "blank.ssd", bytes: ssdImage() },
-                    { name: "blank.ssd", ref: expect.stringMatching(/^session:.*blank\.ssd$/) },
+                    "an ArrayBuffer",
+                    { name: "blank.ssd", bytes: ssdImage().buffer },
+                    { name: "blank.ssd", ref: session },
                 ],
                 ["tape", "a bare name", "Welcome.uef", { name: "Welcome.uef", ref: "Welcome.uef" }],
                 [
                     "tape",
                     "a zip's bytes",
-                    { name: "Tangled.zip", bytes: new Uint8Array(ZippedTape) },
-                    { name: expect.stringMatching(/\.uef$/i), ref: expect.stringMatching(/^session:/) },
+                    { name: "Tangled.zip", bytes: readFileSync(`public/${ZippedTape}`) },
+                    { name: "TangledUEFhq.uef", ref: session },
                 ],
-            ])("loads a %s from %s, resolving its name and reference", async (kind, _shape, source, expected) => {
-                const loaded = await load(kind, source);
-                expect(loaded).toEqual(expected);
-                expect(slotFor(kind)).toMatchObject({ ref: loaded.ref, media: expect.anything() });
-            });
+            ])(
+                "loads a %s from %s, resolving its name and reference, and says so",
+                async (kind, _shape, source, expected) => {
+                    const said = [];
+                    parts.media.slots.addEventListener(MediaLoadEvent.type, ({ entry, result }) =>
+                        said.push({ entry, result }),
+                    );
+                    const loaded = await load(kind, source);
+                    expect(loaded).toEqual(expected);
+                    expect(slotFor(kind)).toMatchObject({ ref: loaded.ref, media: expect.anything() });
+                    expect(said).toEqual([{ entry: "api", result: "loaded" }]);
+                },
+            );
 
             it.each([
                 ["an awaited loadDisc", true, false, ({ beeb }) => beeb.media.loadDisc("missing.ssd")],
@@ -404,37 +415,63 @@ describe("Beeb", () => {
                 expect([outcome, mediaErrors.length > 0]).toEqual([rejects, heard]);
             });
 
-            it("rejects a load another overtakes with an AbortError, and keeps the later one", async () => {
-                const { media } = parts.beeb;
-                const first = media.loadDisc("elite.ssd");
-                const second = media.loadDisc("Protection.ssd");
-                await expect(first).rejects.toMatchObject({ name: "AbortError" });
-                await expect(second).resolves.toMatchObject({ name: "Protection.ssd" });
-                expect(parts.media.slots.drive(0).ref).toBe("Protection.ssd");
+            const Reference = "elite.ssd";
+            const Bytes = { name: "blank.ssd", bytes: ssdImage() };
+            it.each([
+                ["a reference", "a reference", Reference, "Protection.ssd", "Protection.ssd"],
+                ["bytes", "a reference", Bytes, "Protection.ssd", "Protection.ssd"],
+                ["a reference", "bytes", Reference, Bytes, session],
+                ["bytes", "bytes", { name: "first.ssd", bytes: ssdImage() }, Bytes, session],
+            ])(
+                "rejects a load from %s that a later load from %s overtakes, keeping the later",
+                async (_a, _b, first, second, ref) => {
+                    const { media } = parts.beeb;
+                    const loads = [media.loadDisc(first), media.loadDisc(second)];
+                    await expect(loads[0]).rejects.toMatchObject({ name: "AbortError" });
+                    const kept = await loads[1];
+                    expect([kept.ref, parts.media.slots.drive(0).ref]).toEqual([ref, kept.ref]);
+                },
+            );
+
+            it.each([
+                ["a reference", Reference],
+                ["bytes", Bytes],
+            ])("rejects a load from %s the machine is destroyed during with an AbortError", async (_shape, source) => {
+                const loading = parts.beeb.media.loadDisc(source);
+                parts.beeb.destroy();
+                await expect(loading).rejects.toMatchObject({ name: "AbortError" });
+            });
+
+            it("rejects a drive the machine does not have, and ejecting from it", async () => {
+                await expect(parts.beeb.media.loadDisc(Reference, { drive: 2 })).rejects.toThrow(RangeError);
+                expect(() => parts.beeb.media.ejectDisc(2)).toThrow(RangeError);
             });
 
             it.each([
-                ["a disc", () => parts.beeb.media.ejectDisc(1), "drive 1"],
-                ["the tape", () => parts.beeb.media.ejectTape(), "the deck"],
-            ])("ejects %s", async (_what, eject, slotName) => {
-                await load(
-                    slotName === "the deck" ? "tape" : "disc",
-                    slotName === "the deck" ? "Welcome.uef" : "elite.ssd",
-                );
-                eject();
-                expect(parts.media.slots.all.find(({ name }) => name === slotName).media).toBeFalsy();
+                ["a disc", "disc", "elite.ssd", ({ media }) => media.ejectDisc(1)],
+                ["the tape", "tape", "Welcome.uef", ({ media }) => media.ejectTape()],
+            ])("ejects %s", async (_what, kind, source, eject) => {
+                await load(kind, source);
+                eject(parts.beeb);
+                expect(slotFor(kind).media).toBeFalsy();
             });
 
             it.each([
-                ["its text", { text: "PRINT 1" }, true],
-                ["a reference", { ref: "discs/README.Irq-Timing" }, false],
-                ["a bare reference", "discs/README.Irq-Timing", false],
-            ])("puts a BASIC program in from %s, running it: %s", async (_shape, source, run) => {
+                ["its text", { text: "PRINT 1" }, true, "PRINT 1"],
+                ["a reference", { ref: ReadMeText }, false, readFileSync(`public/${ReadMeText}`, "latin1")],
+                ["a bare reference", ReadMeText, false, readFileSync(`public/${ReadMeText}`, "latin1")],
+            ])("puts a BASIC program in from %s, running it: %s", async (_shape, source, run, expected) => {
                 const insert = vi.spyOn(parts.beeb.autoBoot, "insertBasic").mockResolvedValue();
                 await parts.beeb.media.loadBasic(source, { run });
                 const [program, runs] = insert.mock.lastCall;
-                const expected = source.text ?? readFileSync(`public/${source.ref ?? source}`, "latin1");
                 expect([await program, runs]).toEqual([expected, run]);
+            });
+
+            it("rejects BASIC the machine is destroyed while putting in with an AbortError", async () => {
+                vi.spyOn(parts.beeb.autoBoot, "insertBasic").mockImplementation(async () => parts.beeb.destroy());
+                await expect(parts.beeb.media.loadBasic({ text: "PRINT 1" })).rejects.toMatchObject({
+                    name: "AbortError",
+                });
             });
         });
 
