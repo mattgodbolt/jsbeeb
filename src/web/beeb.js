@@ -470,7 +470,7 @@ export class Beeb extends EventTarget {
      */
     async screenshot({ displayed = false } = {}) {
         this._lifetime.signal.throwIfAborted();
-        return this._display.screenshot({ displayed });
+        return this._unlessDestroyed(this._display.screenshot({ displayed }));
     }
 
     /** Gives the machine the keys as a click on its screen does, and resumes its sound. */

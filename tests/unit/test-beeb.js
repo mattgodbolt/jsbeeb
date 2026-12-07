@@ -651,6 +651,13 @@ describe("Beeb", () => {
                 parts.beeb.destroy();
                 await expect(call(parts)).rejects.toMatchObject({ name: "AbortError" });
             });
+
+            it("rejects a screenshot still being encoded with an AbortError", async () => {
+                vi.spyOn(parts.display, "screenshot").mockReturnValue(new Promise(() => {}));
+                const screenshot = parts.beeb.screenshot();
+                parts.beeb.destroy();
+                await expect(screenshot).rejects.toMatchObject({ name: "AbortError" });
+            });
         });
 
         describe("lights", () => {
