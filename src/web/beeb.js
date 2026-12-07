@@ -286,6 +286,7 @@ export class Beeb extends EventTarget {
 
     /** Runs the machine, and resumes its sound: call it from a click or a key, which the browser asks for. */
     start() {
+        if (this.destroyed) return;
         this.loop.go();
         this.audioHandler.tryResume();
     }

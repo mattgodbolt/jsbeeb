@@ -261,6 +261,7 @@ export class MediaSlots extends EventTarget {
     }
 
     reportLoad(load) {
+        if (this.disposed) return;
         this.dispatchEvent(new MediaLoadEvent(load));
     }
 

@@ -5,7 +5,7 @@ import { Beeb, InitialisedEvent, MachineErrorEvent, ResetEvent } from "../../src
 import { Boot } from "../../src/web/autoboot.js";
 import { ReplacingStateEvent, RunMode, TickEvent } from "../../src/web/emulation-loop.js";
 import { TickMs } from "../../src/emulation-tick.js";
-import { SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
+import { MediaLoadEvent, SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
 import { discFor } from "../../src/fdc.js";
 import { LoadSD } from "../../src/mmc.js";
 import { Light, LightsEvent } from "../../src/web/lights.js";
@@ -265,7 +265,11 @@ describe("Beeb", () => {
                 const stateNow = () => ({ ...beeb.saveSnapshot(), timestamp: undefined });
                 const state = stateNow();
                 const { mode } = loop;
-                const said = [vi.spyOn(beeb, "dispatchEvent"), vi.spyOn(loop, "dispatchEvent")];
+                const said = [
+                    vi.spyOn(beeb, "dispatchEvent"),
+                    vi.spyOn(loop, "dispatchEvent"),
+                    vi.spyOn(parts.audioHandler, "tryResume"),
+                ];
                 const console_ = ["log", "warn", "error"].map((level) => vi.spyOn(console, level));
 
                 call(parts);
@@ -314,20 +318,25 @@ describe("Beeb", () => {
         });
 
         it.each([
-            [false, "elite.ssd"],
-            [true, undefined],
-        ])("destroyed %s, it loads %s, or rejects with an AbortError", async (destroyed, loaded) => {
+            ["never", "elite.ssd", ["initialised", "loaded"]],
+            ["at once", undefined, []],
+            ["while the disc is fetched", undefined, ["initialised"]],
+        ])("destroyed %s, it loads %s and says %j", async (when, loaded, says) => {
             const { beeb, media } = built();
             const said = [];
+            media.slots.addEventListener(MediaLoadEvent.type, ({ result }) => said.push(result));
             beeb.addEventListener(InitialisedEvent.type, () => said.push("initialised"));
+            media.slots.addEventListener(SlotChangedEvent.type, ({ slot }) => {
+                if (when === "while the disc is fetched" && slot.busy) beeb.destroy();
+            });
             const initialising = beeb.initialise({ discImage: "elite.ssd" });
-            if (destroyed) beeb.destroy();
+            if (when === "at once") beeb.destroy();
 
-            if (destroyed) await expect(initialising).rejects.toMatchObject({ name: "AbortError" });
-            else await initialising;
+            if (when === "never") await initialising;
+            else await expect(initialising).rejects.toMatchObject({ name: "AbortError" });
 
             expect(media.slots.drive(0).media?.name).toBe(loaded);
-            expect(said).toEqual(destroyed ? [] : ["initialised"]);
+            expect(said).toEqual(says);
             beeb.destroy();
         });
     });

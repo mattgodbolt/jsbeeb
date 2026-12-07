@@ -386,6 +386,7 @@ export class EmulationLoop extends EventTarget {
         const { processor, display, audioHandler } = this;
         if (!this.lockstep) this.gamepad.update(processor);
         this.dispatchEvent(new TickEvent());
+        if (this.disposed) return;
         if (this.emulatedTo !== 0) {
             let cycles;
             if (!speedy) {

@@ -420,6 +420,14 @@ describe("EmulationLoop", () => {
         expect(deps.processor.execute).not.toHaveBeenCalled();
     });
 
+    it("runs nothing more of a tick whose listener disposed of it", () => {
+        const loop = started();
+        loop.addEventListener(TickEvent.type, () => loop.dispose());
+        deps.processor.execute.mockClear();
+        vi.advanceTimersByTime(TickMs);
+        expect(deps.processor.execute).not.toHaveBeenCalled();
+    });
+
     it("announces every tick it runs the machine on", () => {
         const loop = started();
         const ticks = vi.fn();
