@@ -47,15 +47,15 @@ await beeb.keyboard.type("RUN\r");
 
 - `createBeeb(options)` builds the machine, loads its ROMs and the media named, boots it and starts it running, then
   resolves with the `Beeb`. Only `canvas` is needed:
-  - `model`: a name `findModel` knows, or one of the site's older names (`MasterTurbo`, `BMusic5000`, `BTeletext`),
-    which bring their fittings with them unless `fittings` says otherwise (`B-DFS1.2`);
+  - `model` (`B-DFS1.2`): a name `findModel` knows, or one of the site's older names (`MasterTurbo`, `BMusic5000`,
+    `BTeletext`), which bring their fittings with them unless `fittings` says otherwise;
   - `media`: `disc1`, `disc2` and `tape`, each a reference or `{ name, bytes }`, and `basic`, `{ text }` or `{ ref }`
     with `run`;
   - `boot`, a `Boot` (`none`), with `text` for `Boot.type`; `start: false` leaves it built but not running;
   - `fittings`, `input`, `display`, `sound`, `drives` and `cmos` (`{ store, initial }`), grouped as now; among them
     `fittings.tube` (`true` for the co-processor sold for the model, or a `CoProcessor`), `input.keymap`,
-    `input.gamepads` (a function giving the gamepads to read, `navigator.getGamepads` by default) and `input.keepKeys` and
-    `input.keepShortcuts` (selectors for focused elements that keep keys from the machine, and that stop the Alt
+    `input.gamepads` (a function giving the gamepads to read, `navigator.getGamepads` by default) and `input.keepKeys`
+    and `input.keepShortcuts` (selectors for focused elements that keep keys from the machine, and that stop the Alt
     shortcuts of `input.shortcuts` from running; the page's typing fields by default);
   - `audio`, a `BeebAudio` from `createAudio()`; `assets`, the base URL of the built-in ROMs, discs and sounds;
     `archives` (`true`), whether `sth:`, `hfe:` and `bitshifters:` load from the public archives.
@@ -69,7 +69,8 @@ await beeb.keyboard.type("RUN\r");
   - `saveSnapshot()` gives the versioned `jsbeeb-snapshot` object, the format `MachineSession` writes and reads under
     the same names; `loadSnapshot(snapshot)` rejects, changing nothing, for one that does not fit, which `fits()`
     says beforehand.
-  - `screenshot({ displayed })` resolves with a PNG `Blob` of the last whole frame, 1024 by 625, or the part the monitor shows.
+  - `screenshot({ displayed })` resolves with a PNG `Blob` of the last whole frame, 1024 by 625, or the part the monitor
+    shows.
   - `focus()` gives it the keys and resumes its sound; `destroy()` settles a start in flight and falls silent. A
     second call does nothing.
   - `model`, `lights` (a Set of `Light`), and `processor`, an escape hatch with no promise; Owlet stops needing it
@@ -81,11 +82,14 @@ await beeb.keyboard.type("RUN\r");
   - `media`: `loadDisc(source, { drive })` resolves `{ name, ref }`; `loadTape(source)`, `ejectDisc(drive)`,
     `ejectTape()`, `loadBasic(source, { run })`. A source is any reference a link takes, or `{ name, bytes }`. These
     loads reject when they fail, and fire no `mediaerror`.
-- Events: `notice`, `error`, `mediaerror`, `audiostate`, `lights` and `reset`, each an exported class whose static
-  type is its name. `error` (`MachineErrorEvent`) says the machine threw while running and has stopped; what it threw
-  goes on to the page as well only when nothing listens. `mediaerror` (`LoadFailureEvent`) is for media `createBeeb`
-  was given, which cannot reject without stopping the start. What happens before `createBeeb` resolves is dispatched in a task after, so a
-  listener added then hears it.
+- `MachineSession` takes the same facets in tier 1: `session.keyboard` and `session.media`, where `type()` runs the
+  machine until the last key is up, beside the methods it has now, which stay; `fittings` and `cmos: { initial }`
+  options; `session.model`; and `saveSnapshot()` for the Atom too.
+- Events: `notice`, `error`, `mediaerror`, `audiostate`, `lights` and `reset`, each an exported class whose static type
+  is its name. `reset` (`ResetEvent`) was `machine-reset` before tier 1. `error` (`MachineErrorEvent`) says the machine
+  threw while running and has stopped; what it threw goes on to the page as well only when nothing listens. `mediaerror`
+  (`LoadFailureEvent`) is for media `createBeeb` was given, which cannot reject without stopping the start. What happens
+  before `createBeeb` resolves is dispatched in a task after, so a listener added then hears it.
 - Audio: `createAudio()` makes a `BeebAudio`, an EventTarget that owns the audio contexts and worklets, with
   `resume()`, `state`, `audiostate` and `close()`. Machines given the same one share its contexts, each with its own
   sound chip and nodes, so a page that swaps machines keeps its sound running and its permission to play. Without
@@ -103,18 +107,19 @@ await beeb.keyboard.type("RUN\r");
 
 #### Owlet's frame hook, host clock and facets
 
-- Frame hook, built in tier 1: `beeb.video.onFrame(callback)` returns `{ remove }`. The callback is given `pixels`
-  (the 1024 by 625 picture, valid only during the call), `width`, `height`, the painted extent `minx`, `miny`,
-  `maxx` and `maxy`, `fieldCount`, and `displayed`, the part the monitor shows. It is called once for each frame
-  painted, whether or not that frame is presented; a skipped frame calls nothing, nor does the debugger's paint of part of a
-  frame while single-stepping. `display: null`, for a host that draws the picture itself, comes later.
-- Designed with tier 1 and built as Owlet needs them, the host clock: `createBeeb({ clock: Clock.host })` leaves the machine to the host, which calls `beeb.run(cycles)` from
-  its own animation frame, as often as it likes, for `{ cyclesRun, stopped }`, where `stopped` is a `StopReason`
-  (a breakpoint, say) or null. Cycles are the model's own. It paints as the real-time loop does, and the host paces
-  the sound. The loop is split for it: a stepper (gamepads, execution, the sound chip's events, frame and rewind
-  counts, errors as `error`) under a real-time clock (timers, animation frames, visibility, holds, turbo).
-- Likewise, the facets on a `MachineCore` that `Beeb` and `MachineSession` share: `registers` (`get()` gives plain values,
-  `set(partial)`); `memory` (`read`, `write` and `peek`, with `{ bank, shadow }`, and `paging()`); `cycles`,
+- Frame hook, built in tier 1: `beeb.video.onFrame(callback)` returns `{ remove }`. The callback is given `pixels` (the
+  1024 by 625 picture, valid only during the call), `width`, `height`, the painted extent `minx`, `miny`, `maxx` and
+  `maxy`, `fieldCount`, and `displayed`, the part the monitor shows. It is called once for each frame painted, whether
+  or not that frame is presented; a skipped frame calls nothing, nor does the debugger's paint of part of a frame while
+  single-stepping. `display: null`, for a host that draws the picture itself, comes later.
+- The host clock, designed with tier 1 and built as Owlet needs it: `createBeeb({ clock: Clock.host })` leaves the
+  machine to the host, which calls `beeb.run(cycles)` from its own animation frame, as often as it likes, for `{
+cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or null. Cycles are the model's own. It
+  paints as the real-time loop does, and the host paces the sound. The loop is split for it: a stepper (gamepads,
+  execution, the sound chip's events, frame and rewind counts, errors as `error`) under a real-time clock (timers,
+  animation frames, visibility, holds, turbo).
+- Likewise, the facets on a `MachineCore` that `Beeb` and `MachineSession` share: `registers` (`get()` gives plain
+  values, `set(partial)`); `memory` (`read`, `write` and `peek`, with `{ bank, shadow }`, and `paging()`); `cycles`,
   read-only; `debug` (`onInstruction`, `onRead`, `onWrite`, `onInterrupt`, each returning `{ remove }`); `hardware`
   (`inspect(Device.x)`); and `sound.capture()`.
 

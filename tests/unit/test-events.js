@@ -13,7 +13,7 @@ const sources = (folder) =>
         .filter((file) => file.endsWith(".js"))
         .map((file) => ({ file, text: readFileSync(path.join(RepoRoot, file), "utf8") }));
 
-// The doc promises these before they are built.
+// The doc names these before an event has the type: `error` is new, and `reset` is ResetEvent's `machine-reset`.
 const NotYetBuilt = ["error", "reset"];
 
 const ourTypes = (files) =>
