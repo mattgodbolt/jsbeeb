@@ -76,7 +76,7 @@ export function resultLine(result) {
 // The slots are told what the workload put in the drives first, as a restored state's are, so that the
 // restore after it puts the workload's own fresh discs in behind them.
 async function leaveAtStart(workload, processor, beeb) {
-    const { slots } = beeb.media;
+    const { slots } = beeb.loader;
     for (const slot of slots.driveSlots) {
         const ref = workload.snapshot.media?.[`disc${slot.index + 1}`];
         if (ref)

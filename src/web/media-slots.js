@@ -167,7 +167,7 @@ export class MediaSlots extends EventTarget {
      * @param {boolean} [options.inUrl] whether the URL names what was loaded; a file opened this session never is
      * @param {boolean} [options.recent] whether it counts as loaded recently; what a page starts with does not
      * @param {string} [options.entry] how the load was asked for: `list`, `recent`, `retry`, `create`, `url`,
-     *   `default` or `menu`
+     *   `default`, `menu` or `api`
      * @returns {Promise<string>} a LoadResult
      */
     async load(slot, descriptor, { entry, ...options } = {}) {
@@ -176,7 +176,13 @@ export class MediaSlots extends EventTarget {
         return result;
     }
 
-    async attempt(slot, descriptor, { fetch, inUrl, recent = true }) {
+    /**
+     * Loads as `load` does, but leaves the report to the caller.
+     * @param {object} [options] as `load`'s, and `awaited`, whether whoever asked hears a failure, so that
+     *   `onLoadFailure` need not
+     * @returns {Promise<{ result: string, ref?: string, error?: unknown }>}
+     */
+    async attempt(slot, descriptor, { fetch, inUrl, recent = true, awaited = false }) {
         if (this.disposed) return { result: LoadResult.overtaken };
         const claim = (slot.claim = {});
         const overtaken = () => slot.claim !== claim || this.disposed;
@@ -197,7 +203,7 @@ export class MediaSlots extends EventTarget {
             if (overtaken()) return { result: LoadResult.overtaken };
             slot.busy = null;
             if (!fetch) slot.failed = { descriptor, error };
-            this.onLoadFailure(`${descriptor.title} from ${sourceName(descriptor.source)}`, error);
+            if (!awaited) this.onLoadFailure(`${descriptor.title} from ${sourceName(descriptor.source)}`, error);
             this.changed(slot);
             return { result: LoadResult.failed, error };
         }

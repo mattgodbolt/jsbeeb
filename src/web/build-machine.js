@@ -384,7 +384,7 @@ function assemble({
         processor,
         model,
         loop,
-        media,
+        loader: media,
         autoBoot,
         audioHandler,
         keyboard,

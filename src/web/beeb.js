@@ -4,6 +4,7 @@ import { LoadSD } from "../mmc.js";
 import { loadData } from "../loader.js";
 import { Boot } from "./autoboot.js";
 import { describeRef } from "./media-catalogue.js";
+import { LoadResult } from "./media-slots.js";
 import { reloadSnapshotMedia } from "./snapshot-media.js";
 import { LoopErrorEvent, TickEvent } from "./emulation-loop.js";
 import { clearFocusForKeys, keysOnPage } from "./keyboard-setup.js";
@@ -102,6 +103,72 @@ class BeebKeyboard {
     }
 }
 
+const ApiEntry = "api";
+
+/** What is in the machine's drives and deck, as docs/embedding.md describes the `media` facet. */
+class BeebMedia {
+    constructor({ loader, autoBoot, lifetime }) {
+        this._loader = loader;
+        this._autoBoot = autoBoot;
+        this._lifetime = lifetime;
+    }
+
+    /**
+     * Loads a disc from a reference a link takes, or `{ name, bytes }`. Rejects when it fails, with an AbortError when
+     * another load into the drive or `destroy()` overtakes it, and tells no `mediaerror` listener.
+     * @returns {Promise<{ name: string, ref: string }>}
+     */
+    loadDisc(source, { drive = 0 } = {}) {
+        return this._load(this._loader.slots.drive(drive), "disc", source);
+    }
+
+    /** As `loadDisc`, into the deck. */
+    loadTape(source) {
+        return this._load(this._loader.slots.deck, "tape", source);
+    }
+
+    ejectDisc(drive = 0) {
+        if (!this._lifetime.signal.aborted) this._loader.slots.eject(this._loader.slots.drive(drive));
+    }
+
+    ejectTape() {
+        if (!this._lifetime.signal.aborted) this._loader.slots.eject(this._loader.slots.deck);
+    }
+
+    /**
+     * Puts a BASIC program, `{ text }` or a reference (`{ ref }` or the bare string), into memory once the OS is
+     * idle, and with `run` runs it.
+     */
+    async loadBasic(source, { run = false } = {}) {
+        const { signal } = this._lifetime;
+        signal.throwIfAborted();
+        const ref = typeof source === "string" ? source : source.ref;
+        const text = ref === undefined ? source.text : String.fromCharCode.apply(null, await loadData(ref));
+        signal.throwIfAborted();
+        await this._autoBoot.insertBasic(Promise.resolve(text), run);
+    }
+
+    async _load(slot, kind, source) {
+        const { signal } = this._lifetime;
+        signal.throwIfAborted();
+        const { slots } = this._loader;
+        if (typeof source !== "string") {
+            const put = await this._loader.putFile(kind, source.name, source.bytes, slot.index, ApiEntry);
+            signal.throwIfAborted();
+            return put;
+        }
+        const descriptor = describeRef(source, kind);
+        const { result, ref = source, error } = await slots.attempt(slot, descriptor, { awaited: true });
+        slots.reportLoad({ slot, entry: ApiEntry, ref, source: descriptor.source, result, error });
+        signal.throwIfAborted();
+        if (result === LoadResult.failed) throw error;
+        if (result === LoadResult.overtaken)
+            throw new DOMException(`Another load into ${slot.name} overtook ${descriptor.title}`, "AbortError");
+        if (result === LoadResult.nothing) throw new Error(`${descriptor.title} gave nothing to load`);
+        return { name: descriptor.title, ref };
+    }
+}
+
 const sameLights = (a, b) => a.size === b.size && [...a].every((light) => b.has(light));
 
 /** Media named to the machine that could not be loaded; a failed load into a slot is also a MediaLoadEvent. */
@@ -127,7 +194,7 @@ export class Beeb extends EventTarget {
         processor,
         model,
         loop,
-        media,
+        loader,
         autoBoot,
         audioHandler,
         keyboard,
@@ -141,10 +208,11 @@ export class Beeb extends EventTarget {
         this._release = dispose;
         this._keyTarget = keyTarget;
         this.keyboard = new BeebKeyboard({ keyboard, autoBoot, lifetime: this._lifetime });
+        this.media = new BeebMedia({ loader, autoBoot, lifetime: this._lifetime });
         this.machine = machine;
         this.processor = processor;
         this.model = model;
-        this.media = media;
+        this.loader = loader;
         this.loop = loop;
         this.autoBoot = autoBoot;
         this.audioHandler = audioHandler;
@@ -255,7 +323,7 @@ export class Beeb extends EventTarget {
         }
 
         // The slots report their own failures; the page's default disc is not named in the URL.
-        const { slots } = this.media;
+        const { slots } = this.loader;
         if (discImage)
             startImageLoad(`disc ${discImage}`, () =>
                 slots.load(slots.drive(0), describeRef(discImage, "disc"), {
@@ -331,7 +399,7 @@ export class Beeb extends EventTarget {
 
     /** The machine's state now, with what puts its discs back, as `createSnapshot` gives it. */
     saveSnapshot() {
-        return createSnapshot(this.processor, this.model, snapshotMedia(this.media.slots.driveSlots));
+        return createSnapshot(this.processor, this.model, snapshotMedia(this.loader.slots.driveSlots));
     }
 
     /** Whether `snapshot` was taken of a machine like this one; one that is not needs the page built for it. */
@@ -350,8 +418,10 @@ export class Beeb extends EventTarget {
         assertSnapshotFits(this.processor, this.model, snapshot);
         const resume = this.loop.hold("restoring state");
         try {
-            const { media, model, processor } = this;
-            await this._unlessDestroyed(reloadSnapshotMedia({ media, model, fdc: processor.fdc }, snapshot.media));
+            const { loader, model, processor } = this;
+            await this._unlessDestroyed(
+                reloadSnapshotMedia({ media: loader, model, fdc: processor.fdc }, snapshot.media),
+            );
             await this.replaceState(() => restoreSnapshot(processor, model, snapshot));
         } finally {
             resume();
@@ -367,7 +437,7 @@ export class Beeb extends EventTarget {
         this.keyboard.cancelTyping();
         this.loop.replacingState();
         await apply();
-        this.media.slots.restored();
+        this.loader.slots.restored();
         if (this.processor.debugInstruction.stopped) this.loop.stop(true);
     }
 

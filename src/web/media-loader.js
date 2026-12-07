@@ -164,6 +164,20 @@ export class MediaLoader extends EventTarget {
     }
 
     /**
+     * Puts a file's bytes, or the one image in a zip of them, in a drive or the deck as `kind` says.
+     * @returns {Promise<{ name: string, ref: string }>} the image's name and the `session:` reference it is known by
+     */
+    async putFile(kind, fileName, bytes, driveIndex, entry) {
+        const { name, data, ignored } = await openIfZip(fileName, bytes);
+        this.noteIgnoredFiles(name, ignored);
+        const ref =
+            kind === "tape"
+                ? await this.loadTapeFile(name, data, entry)
+                : this.loadDiscFile(name, data, driveIndex, entry);
+        return { name, ref };
+    }
+
+    /**
      * Keeps a file opened this session for the list, and says so with a FilesChangedEvent.
      * A file with the same name and bytes as one already kept is that one again.
      *
