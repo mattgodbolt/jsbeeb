@@ -617,3 +617,66 @@ describe("Canvas", () => {
         expect(() => Canvas.prototype.dispose.call({})).not.toThrow();
     });
 });
+
+describe("two canvases on one element", () => {
+    const frame = { lineGrid: new Uint8Array(0), lineBaseEven: 0, lineBaseOdd: 0, phaseBaseEven: 0, phaseBaseOdd: 0 };
+    const bindings = ["bindFramebuffer", "bindTexture", "useProgram"];
+
+    it.each([
+        ["nothing", () => {}, false],
+        ["another canvas built", (element) => new GlCanvas(element, PassthroughFilter), true],
+        [
+            "another canvas that failed to build",
+            (element, gl) => {
+                const sources = new Map();
+                gl.shaderSource = (shader, source) => sources.set(shader, source);
+                gl.getShaderParameter = (shader) => !sources.get(shader)?.includes("uPhosphor");
+                expect(() => new GlCanvas(element, PassthroughFilter)).toThrow(/phosphor copy/);
+            },
+            true,
+        ],
+        ["another canvas built and disposed", (element) => new GlCanvas(element, PassthroughFilter).dispose(), true],
+        [
+            "another canvas setting a filter after this one painted",
+            (element, gl, first) => {
+                const second = new GlCanvas(element, PassthroughFilter);
+                first.paint(0, 0, 1024, 625, frame);
+                second.setFilter(PassthroughFilter);
+            },
+            true,
+        ],
+    ])("paints after %s, binding its own state again only if another canvas changed it", (_, between, rebinds) => {
+        const gl = recordingGl();
+        const element = fakeCanvasElement(gl);
+        const first = new GlCanvas(element, PassthroughFilter);
+        first.paint(0, 0, 1024, 625, frame);
+        between(element, gl, first);
+        const calls = recordCalls(gl, bindings);
+
+        first.paint(0, 0, 1024, 625, frame);
+
+        const own = [
+            ["bindFramebuffer", gl.FRAMEBUFFER, null],
+            ["bindTexture", gl.TEXTURE_2D, first.texture],
+            ["useProgram", first.filter.program],
+        ];
+        expect(calls).toEqual(rebinds ? own : []);
+    });
+
+    it("leaves the picture of a 2D canvas already drawing on the element as it was", () => {
+        const fillRect = vi.fn();
+        const context = {
+            fillRect,
+            createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+        };
+        vi.spyOn(document, "createElement").mockReturnValue({ getContext: () => context });
+        try {
+            const element = { getContext: () => context };
+            new Canvas(element);
+            new Canvas(element);
+            expect(fillRect).not.toHaveBeenCalled();
+        } finally {
+            vi.restoreAllMocks();
+        }
+    });
+});

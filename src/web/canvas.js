@@ -149,7 +149,7 @@ export class Canvas {
 
 const width = 1024;
 const height = 1024;
-// An element hands out one WebGL context however many canvases draw on it, so the one whose state is bound there.
+// The canvas whose state is bound on each context: an element hands out one however many canvases draw on it.
 const drawingOn = new WeakMap();
 
 export class GlCanvas {

@@ -95,6 +95,7 @@ describe("createBeeb", () => {
     it.each([
         ["MasterTurbo", undefined, "Master", true],
         ["MasterTurbo", { tube: false }, "Master", false],
+        ["MasterTurbo", { tube: undefined }, "Master", true],
         ["Master", undefined, "Master", false],
     ])("builds %s with fittings %o as a %s, with a co-processor: %s", async (model, fittings, name, tube) => {
         const beeb = await kept(created({ model, fittings, start: false }));

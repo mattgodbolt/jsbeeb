@@ -51,6 +51,8 @@ function useAssets(assets) {
     setAssetBase(pageAssets);
 }
 
+const given = (options) => Object.fromEntries(Object.entries(options ?? {}).filter(([, value]) => value != null));
+
 /** `model`, a model or its name, as the model and the fittings an older name brings with it. */
 function machineFor(model) {
     if (typeof model !== "string") return { model, fittings: {} };
@@ -108,7 +110,7 @@ export async function createBeeb({
         {
             ...options,
             model: machine.model,
-            fittings: { ...machine.fittings, ...fittings },
+            fittings: { ...machine.fittings, ...given(fittings) },
             sound: audio ? { ...sound, audio } : sound,
         },
         { holdReports: true },
