@@ -120,6 +120,7 @@ class BeebMedia {
      * @returns {Promise<{ name: string, ref: string }>}
      */
     async loadDisc(source, { drive = 0 } = {}) {
+        this._lifetime.signal.throwIfAborted();
         return this._load(this._drive(drive), "disc", source);
     }
 
