@@ -118,9 +118,10 @@ await beeb.keyboard.type("RUN\r");
   1024 by 625 picture as RGBA bytes, valid only during the call), `width`, `height`, the painted extent `minx`, `miny`,
   `maxx` and `maxy`, `fieldCount`, and `displayed`, where the 6845's displayed area landed (`x`, `y`, `width`,
   `height` and `teletext`, or null). It is called once for each frame painted, whether or not that frame is presented;
-  a skipped frame calls nothing, nor does the debugger's paint of part of a frame while single-stepping. An Atom paints
-  one field in five. A callback that throws is reported as the page's uncaught error, and the machine runs on.
-  `display: null`, for a host that draws the picture itself, comes later.
+  a skipped frame calls nothing, nor does the debugger's paint of part of a frame while single-stepping, though a
+  repaint of the same frame (a change of display mode, say) calls it again. An Atom paints one field in five. Rows
+  the chip did not paint are left transparent. A callback that throws is reported as the page's uncaught error, and
+  the machine runs on. `display: null`, for a host that draws the picture itself, comes later.
 - The host clock, designed with tier 1 and built as Owlet needs it: `createBeeb({ clock: Clock.host })` leaves the
   machine to the host, which calls `beeb.run(cycles)` from its own animation frame, as often as it likes, for `{
 cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or null. Cycles are the model's own. It

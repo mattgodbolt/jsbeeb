@@ -174,7 +174,7 @@ export class Display {
         const start = performance.now();
         if (wholeFrame) {
             this._heldFrame = null;
-            this._frameArea = video.displayedArea();
+            this._frameArea = Object.freeze(video.displayedArea());
         } else {
             this._heldFrame ??= this.canvas.fb32.slice();
         }

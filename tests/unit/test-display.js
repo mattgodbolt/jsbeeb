@@ -404,6 +404,12 @@ describe("Display", () => {
                 [636, 512, opaque(4)],
             ],
             [
+                "the part in the frame, of an area past its bottom",
+                true,
+                { x: 80, y: 600, width: 640, height: 50 },
+                [640, 25, opaque(4)],
+            ],
+            [
                 "the whole frame, where the area is empty",
                 true,
                 { x: 80, y: 12, width: 0, height: 512 },
