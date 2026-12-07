@@ -34,7 +34,7 @@ Parameters go in the query or the fragment of a `bbc.xania.org` URL. A flag may 
 - A corner link back to the full site; `attribution=off` hides it.
 - `?embed` on the full site redirects here client-side, keeping the query and fragment.
 - `postMessage`, protocol version 1. Methods: `loadDisc`, `ejectDisc`, `loadTape`, `loadBasic`, `type`, `reset`,
-  `start`, `pause`, `focus`, `snapshot`, `restore`. Events: `ready`, `notice`, `error`, `audiostate`.
+  `start`, `pause`, `focus`, `snapshot`, `restore`. Events: `ready`, `notice`, `mediaerror`, `audiostate`.
   `connectPlayer(iframe)` from `jsbeeb/player-client` wraps them.
 
 ### Library: `jsbeeb/web`
@@ -45,7 +45,7 @@ await beeb.keyboard.type("RUN\r");
 ```
 
 - `beeb`: `start`, `pause`, `reset`, `snapshot`, `restore`, `screenshot`, `focus`, `destroy`. Events: `notice`,
-  `error` (media that could not be loaded), `audiostate`, `lights`.
+  `mediaerror` (media that could not be loaded), `audiostate`, `lights`.
 - Facets: `keyboard`, `media`. Owlet has asked (#1958) for `registers`, `memory`, `cycles`, `debug`, video state, a
   frame hook and a host-driven clock (`run(cycles)` in place of real time); they are designed with tier 1 and built as
   Owlet needs them. `MachineSession` drives the same facets, and snapshots are one format in Node and the browser.

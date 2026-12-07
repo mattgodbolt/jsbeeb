@@ -8,8 +8,6 @@ import { LightsEvent } from "../../src/web/lights.js";
 import { LoadFailureEvent } from "../../src/web/machine-operations.js";
 import { filesUnder, RepoRoot } from "../helpers/repo-files.js";
 
-const AlsoTheDomsTypes = ["error"];
-
 const sources = (folder) =>
     filesUnder(folder)
         .filter((file) => file.endsWith(".js"))
@@ -30,9 +28,8 @@ describe("our own events", () => {
     });
 
     it("are named by their class, not by a bare string", () => {
-        const ownNames = types.filter((type) => !AlsoTheDomsTypes.includes(type));
         const bare = new RegExp(
-            String.raw`(?:addEventListener|removeEventListener|new (?:Custom)?Event)\(\s*"(${ownNames.join("|")})"`,
+            String.raw`(?:addEventListener|removeEventListener|new (?:Custom)?Event)\(\s*"(${types.join("|")})"`,
         );
         expect(code.filter(({ text }) => bare.test(text)).map(({ file }) => file)).toEqual([]);
     });

@@ -31,7 +31,7 @@ const sameLights = (a, b) => a.size === b.size && [...a].every((light) => b.has(
 
 /** Media named to the machine that could not be loaded; a failed load into a slot is also a MediaLoadEvent. */
 export class LoadFailureEvent extends Event {
-    static type = "error";
+    static type = "mediaerror";
 
     constructor({ description, error }) {
         super(LoadFailureEvent.type);
