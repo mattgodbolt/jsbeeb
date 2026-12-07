@@ -87,7 +87,7 @@ export class MachineSession {
      *   the model or its fittings fill, or one named twice. One with the file name of a fitting's ROM replaces it
      * @param {string} [opts.os] - an OS image in place of the model's, named as a ROM is: 16K, or followed by ROMs for
      *   the top sideways banks, as jsbeeb's own OS files are (a Master 128's fills banks 9 to 15, a Compact's 13 to
-     *   15). The model's other ROMs still load. Not on the Atom
+     *   15). The model's other ROMs still load. An empty name is the model's OS. Not on the Atom
      * @param {number} [opts.idleAddress] - where the OS waits for a key, which boot() and runUntilPrompt() run to:
      *   by default the model's, or with `os` given, found in it as findIdleAddress finds it, those two throwing if it
      *   cannot be

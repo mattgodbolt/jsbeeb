@@ -1619,8 +1619,13 @@ export class Cpu6502 extends Base6502 {
         const data = await romImage(os);
         const len = data.length;
         if (len < RomBankBytes || len % RomBankBytes) throw brokenRomError("OS ROM", source, data);
-        ramRomOs.set(data.subarray(0, RomBankBytes), this.osOffset);
         const numExtraBanks = (len - RomBankBytes) / RomBankBytes;
+        const { romSockets } = this.model;
+        if (numExtraBanks > romSockets)
+            throw new Error(
+                `${source} holds ${numExtraBanks} sideways ROMs after its OS, more than the ${this.model.name}'s ${romSockets} ROM sockets`,
+            );
+        ramRomOs.set(data.subarray(0, RomBankBytes), this.osOffset);
         let romIndex = NumRomBanks - numExtraBanks;
         const filledBy = new Map();
         for (let extraBank = 0; extraBank < numExtraBanks; ++extraBank) {
@@ -1631,7 +1636,6 @@ export class Cpu6502 extends Base6502 {
         }
         const placed = [];
         const place = (bank, rom) => placed.push({ bank, rom });
-        const { romSockets } = this.model;
         const lowestBank = NumRomBanks - romSockets;
         const nextFreeBank = (isTaken) => {
             romIndex--;
@@ -2115,7 +2119,7 @@ export class Cpu6502 extends Base6502 {
     async initialise() {
         if (this.model.os.length) {
             const [os, ...modelRoms] = this.model.os;
-            await this.loadOs(this.config.os ?? os, ...modelRoms);
+            await this.loadOs(this.config.os || os, ...modelRoms);
         }
         if (this.hasTube) {
             await this.tube.loadOs();

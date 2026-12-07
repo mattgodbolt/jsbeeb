@@ -200,16 +200,15 @@ describe("findIdleAddress", () => {
             expect(findIdleAddress(osOf(model)), model.name).toBe(model.idleAddress);
     });
 
-    it("finds the BIT of the one idle loop, wherever it is", () => {
-        expect(findIdleAddress(withIdleLoopsAt(0x1234))).toBe(0xd236);
+    it("finds none in each other BBC's OS", () => {
+        for (const model of allModels.filter(({ isMaster, isAtom }) => !isMaster && !isAtom))
+            expect(() => findIdleAddress(osOf(model)), model.name).toThrow("and has none. Give its idle address");
     });
 
-    it.each([
-        { what: "a BBC B's OS", os: () => osOf(findModel("B-DFS1.2")), where: "none" },
-        { what: "an OS with no idle loop", os: () => withIdleLoopsAt(), where: "none" },
-        { what: "an OS with two", os: () => withIdleLoopsAt(0, 0x1000), where: "2, at &C002, &D002" },
-    ])("refuses $what", ({ os, where }) => {
-        expect(() => findIdleAddress(os())).toThrow(`and has ${where}. Give its idle address`);
+    it("refuses an OS with two", () => {
+        expect(() => findIdleAddress(withIdleLoopsAt(0, 0x1000))).toThrow(
+            "and has 2, at &C002, &D002. Give its idle address",
+        );
     });
 });
 

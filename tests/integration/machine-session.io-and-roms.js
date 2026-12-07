@@ -1,12 +1,12 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { MachineSession } from "../../src/machine-session.js";
 import { findModel } from "../../src/models.js";
-import { RomBankBytes } from "../../src/6502.js";
+import { NumRomBanks, RomBankBytes } from "../../src/6502.js";
 import { PromptSettleCycles } from "../../src/test-machine.js";
 import { BBC } from "../../src/keymap.js";
 import { RepoRoot } from "./helpers.js";
@@ -145,10 +145,14 @@ describe("MachineSession Econet", () => {
     });
 });
 
-describe("MachineSession sideways ROMs", () => {
-    const RomTitle = 0x8009;
-    const titleIn = (session, bank) => String.fromCharCode(...session.readMemory(RomTitle, 3, { bank }));
+const RomStart = 0x8000;
+const RomTitleOffset = 9;
+const RomHeaderBytes = 64;
+/** A sideways ROM's title, from its header. */
+const titleOf = (rom) => String.fromCharCode(...rom.slice(RomTitleOffset, rom.indexOf(0, RomTitleOffset)));
+const titleIn = (session, bank) => titleOf(session.readMemory(RomStart, RomHeaderBytes, { bank }));
 
+describe("MachineSession sideways ROMs", () => {
     it(
         "loads a bank ROM into its bank and an extra ROM into the highest free one, and *HELP lists both",
         async () => {
@@ -156,7 +160,7 @@ describe("MachineSession sideways ROMs", () => {
                 bankRoms: [{ bank: 7, rom: "ample.rom" }],
                 extraRoms: ["ats-3.0.rom"],
             });
-            expect([titleIn(session, 7), titleIn(session, 13)]).toEqual(["AMP", "ATS"]);
+            expect([titleIn(session, 7), titleIn(session, 13)]).toEqual(["AMPLE", "ATS"]);
             await session.type("*HELP");
             await session.runFor(CyclesPerSecond);
             const { screenText } = session.drainOutput();
@@ -167,9 +171,14 @@ describe("MachineSession sideways ROMs", () => {
         BootTimeout,
     );
 
-    it("skips an empty ROM name, as the page does", async () => {
-        const session = new MachineSession("B-DFS1.2", { extraRoms: [""], bankRoms: [{ bank: 7, rom: "" }] });
+    it("skips an empty ROM name, as the page does, and takes an empty OS name as the model's", async () => {
+        const session = new MachineSession("B-DFS1.2", {
+            extraRoms: [""],
+            bankRoms: [{ bank: 7, rom: "" }],
+            os: "",
+        });
         await expect(session.initialise()).resolves.toBeUndefined();
+        expect(session.idleAddress).toBe(findModel("B-DFS1.2").idleAddress);
         session.destroy();
     });
 
@@ -182,13 +191,10 @@ describe("MachineSession sideways ROMs", () => {
 });
 
 describe("MachineSession OS image", () => {
-    const RomStart = 0x8000;
-    const RomTitleOffset = 9;
-    const RomHeaderBytes = 64;
     const Changed = "X".charCodeAt(0);
     let folder;
     beforeEach(async () => {
-        folder = await mkdtemp(path.join(os.tmpdir(), "os-image-"));
+        folder = await mkdtemp(path.join(tmpdir(), "os-image-"));
     });
     afterEach(async () => {
         await rm(folder, { recursive: true, force: true });
@@ -199,9 +205,6 @@ describe("MachineSession OS image", () => {
         await writeFile(file, bytes);
         return pathToFileURL(file).href;
     };
-    const titleOf = (rom) => String.fromCharCode(...rom.slice(RomTitleOffset, rom.indexOf(0, RomTitleOffset)));
-    const titleIn = (session, bank) => titleOf(session.readMemory(RomStart, RomHeaderBytes, { bank }));
-
     // The model's own image with its banner and every bank ROM's title changed, so that what loads can be told from
     // what the model would load anyway; banks are numbered from the first the image fills.
     function changedImage(modelName, banner) {
@@ -210,9 +213,9 @@ describe("MachineSession OS image", () => {
         const at = Buffer.from(os).indexOf(banner);
         expect(at, `${banner} in ${modelName}'s OS`).toBeGreaterThanOrEqual(0);
         os[at] = Changed;
-        const firstBank = 16 - (image.length / RomBankBytes - 1);
+        const firstBank = NumRomBanks - (image.length / RomBankBytes - 1);
         const banks = [];
-        for (let bank = firstBank; bank < 16; ++bank) {
+        for (let bank = firstBank; bank < NumRomBanks; ++bank) {
             const rom = image.subarray((bank - firstBank + 1) * RomBankBytes, (bank - firstBank + 2) * RomBankBytes);
             rom[RomTitleOffset] = Changed;
             banks.push({ bank, rom });
