@@ -20,6 +20,7 @@ const EventProgressCycles = 4000;
 export const ToneCounterSteps = 1024;
 
 const Channels = 4;
+const SilenceChannelBytes = [0x9f, 0xbf, 0xdf, 0xff];
 const NoiseRegister = 3;
 const LatchedRegisterShift = 4;
 
@@ -689,13 +690,14 @@ export class FakeSoundChip {
             mute: () => {},
             pushBit: () => {},
         };
+        this._silentChip = new SoundChip(() => {});
+        this._silentChip.reset(true);
+        for (const silenceChannel of SilenceChannelBytes) this._silentChip.poke(silenceChannel);
     }
 
-    /** A real chip's power-on state, so that a page without sound saves a file that restores where there is sound. */
+    /** A real chip's state once the MOS has silenced it, so that its save restores into a machine with sound. */
     snapshotState() {
-        const chip = new SoundChip(() => {});
-        chip.reset(true);
-        return chip.snapshotState();
+        return this._silentChip.snapshotState();
     }
 
     restoreState() {}

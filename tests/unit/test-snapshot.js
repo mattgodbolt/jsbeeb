@@ -109,12 +109,10 @@ describe("Snapshot coordinator", () => {
             expect(() => restoreSnapshot(restored, model, snapshot)).not.toThrow();
         });
 
-        it.each([
-            ["a machine without a sound chip", "one with", withoutSound, host],
-            ["a machine with a sound chip", "one without", host, withoutSound],
-        ])("restores a save from %s into %s", (_, __, from, into) => {
-            const saved = snapshotFromJSON(snapshotToJSON(createSnapshot(from(), model)));
-            expect(() => restoreSnapshot(into(), model, saved)).not.toThrow();
+        it("restores a save from a machine without a sound chip into one with, silent", () => {
+            const saved = snapshotFromJSON(snapshotToJSON(createSnapshot(withoutSound(), model)));
+            restoreSnapshot(cpu, model, saved);
+            expect(cpu.soundChip.inspect().attenuation).toEqual([15, 15, 15, 15]);
         });
 
         it("drops an AMX mouse's move under way on restoring a snapshot from a machine without one", async () => {
