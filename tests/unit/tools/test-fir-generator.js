@@ -2,7 +2,7 @@ import { readFileSync } from "fs";
 import { describe, it, expect } from "vitest";
 
 import { generateFirCoefficients } from "../../../tools/fir-generator.js";
-import { applyFirCoefficients } from "../../../tools/vite-plugin-fir-shader.js";
+import { applyFirCoefficients } from "../../../tools/build-fir-shader.js";
 
 const SampleRateHz = 16e6;
 

@@ -133,6 +133,8 @@
     "benchmark": "vitest bench --config vitest.bench.config.js --silent=true --reporter=verbose",
     "build:vdfs-rom": "node tools/build-vdfs-rom.js",
     "check:vdfs-rom": "node tools/build-vdfs-rom.js --check",
+    "build:fir-shader": "node tools/build-fir-shader.js",
+    "check:fir-shader": "node tools/build-fir-shader.js --check",
     "benchmark:workloads": "node tools/make-benchmark-workloads.js",
     "benchmark:ab": "exec node tools/node-ab.js",
     "benchmark:browser-ab": "exec node tools/browser-ab.js",

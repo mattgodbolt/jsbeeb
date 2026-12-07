@@ -4,7 +4,7 @@
  *
  * A Hann-windowed sinc low-pass convolved with a trap (identity minus a
  * Kaiser-windowed bandpass of unit gain at the subcarrier), normalised to unit
- * DC. Baked into the shader by vite-plugin-fir-shader.js.
+ * DC. Written into the shader by build-fir-shader.js.
  */
 
 import { formatCoefficients, sinc, unitDc } from "./fir-generator.js";
