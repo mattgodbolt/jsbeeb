@@ -56,11 +56,11 @@ export class Pcd8572 {
      * @param {{load(): number[] | null, save(data: number[]): void} | null} persistence where the chip's bytes are
      *   kept between pages, as cmos.js's `localStoragePersistence` gives
      * @param {{stationId: number} | null} [econet] fitted Econet, whose station number the chip is given
-     * @param {Record<number, number> | null} [initial] bytes over the defaults when `persistence` holds nothing, at
-     *   their EEPROM addresses, which are the MOS's CMOS byte numbers
+     * @param {Record<number, number> | null} [initial] bytes over the defaults when `persistence` holds nothing, as
+     *   `cmosFor` numbers them
      */
     constructor(persistence, econet, initial = null) {
-        const initialised = withInitialBytes(defaultEeprom, initial, 0);
+        const initialised = withInitialBytes(defaultEeprom, initial, 0, EepromBytes);
         this.store = persistence?.load() ?? initialised;
         this.persistence = persistence;
         if (econet) this.store[EconetStationByte] = econet.stationId;

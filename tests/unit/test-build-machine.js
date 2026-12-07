@@ -146,11 +146,14 @@ describe("buildMachine", () => {
 
         it("starts the CMOS with the bytes it is given", () => {
             const LanguageAndFilingSystem = 5;
+            const FirstCmosByteRegister = 0x0e;
             const machine = built({
                 model: findModel("Master"),
                 cmos: { initial: { [LanguageAndFilingSystem]: 0x49 } },
             });
-            expect(machine.processor.cmos.inspect().registers[0x0e + LanguageAndFilingSystem]).toBe(0x49);
+            expect(machine.processor.cmos.inspect().registers[FirstCmosByteRegister + LanguageAndFilingSystem]).toBe(
+                0x49,
+            );
             machine.dispose();
         });
 

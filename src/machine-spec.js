@@ -60,7 +60,8 @@ export function machineSpec(overrides = {}) {
  * The CMOS RAM `model` has, the Compact's EEPROM or else the Master's clock chip, keeping its settings in `persistence`.
  * `initial` sets bytes when `persistence` holds none, numbered as the MOS's `CMOSBytes` from 0: on the Compact the
  * EEPROM address, on the Master the RTC register less &0E. It goes over the model's defaults and `cmosOverride`, and
- * the Econet station goes over it. A byte the chip lacks, or any on a model with no CMOS, throws.
+ * Econet goes over it (the station number, and on a Master a file server station of 0 made 254). It is saved to
+ * `persistence` as the chip's first settings. A byte the chip lacks, or an `initial` on a model with no CMOS, throws.
  */
 export function cmosFor(model, persistence, econet, initial = null) {
     if (initial && !model?.isMaster)

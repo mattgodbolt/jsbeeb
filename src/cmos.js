@@ -60,9 +60,10 @@ const FirstCmosByteRegister = 0x0e;
  * @param {number[]} store the chip's bytes, at their own addresses
  * @param {Record<number, number> | null} initial
  * @param {number} firstByteAddress the chip address of CMOS byte 0
+ * @param {number} chipBytes how many bytes the chip has, CMOS byte 0's address included
  */
-export function withInitialBytes(store, initial, firstByteAddress) {
-    const count = store.length - firstByteAddress;
+export function withInitialBytes(store, initial, firstByteAddress, chipBytes) {
+    const count = chipBytes - firstByteAddress;
     const bytes = Object.entries(initial ?? {}).map(([byte, value]) => [Number(byte), value]);
     for (const [byte, value] of bytes) {
         if (!Number.isInteger(byte) || byte < 0 || byte >= count)
@@ -138,7 +139,7 @@ export class Cmos {
      * @param {((store: number[]) => number[]) | null} [cmosOverride] the model's changes to the defaults
      * @param {{stationId: number} | null} [econet]
      * @param {Record<number, number> | null} [initial] bytes over the defaults and the override when `persistence`
-     *   holds nothing, numbered as the MOS numbers them: the register less &0E
+     *   holds nothing, as `cmosFor` numbers them
      */
     constructor(persistence, cmosOverride, econet, initial = null) {
         const stored = persistence ? persistence.load() : null;
@@ -169,7 +170,7 @@ export class Cmos {
         if (cmosOverride) {
             this.store = cmosOverride(this.store);
         }
-        const initialised = withInitialBytes(this.store, initial, FirstCmosByteRegister);
+        const initialised = withInitialBytes(this.store, initial, FirstCmosByteRegister, defaultCmos.length);
         if (!stored) this.store = initialised;
         if (econet) {
             this.store[0xe] = econet.stationId;
