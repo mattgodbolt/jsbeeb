@@ -84,10 +84,10 @@ export class GamePad {
             machineKey = "K" + machineKey;
         }
 
-        const mappedKey = this.keys[machineKey];
-        if (!mappedKey) {
+        if (!Object.hasOwn(this.keys, machineKey)) {
             return `"${machineKey}" is not a key on the emulated machine.`;
         }
+        const mappedKey = this.keys[machineKey];
 
         if (!Object.hasOwn(Controls, gamepadKey)) {
             return `unknown gamepad control "${gamepadKey}".`;
