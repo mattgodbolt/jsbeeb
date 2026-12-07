@@ -166,9 +166,9 @@ export function stringToATOMKeys(str) {
     return stringToKeys(str, atomKeyForCharacter, ATOM.SHIFT, ATOM.LOCK);
 }
 
-export function getKeyMapAtom(keyLayout) {
+export function getKeyMapAtom(keyLayout, keymap = []) {
     const isUKlayout = detectKeyboardLayout() === "UK";
-    const { map, finish } = keyMapBuilder(ATOM);
+    const { map, finish } = keyMapBuilder(ATOM, keymap);
 
     // these keys are in the same place on PC/Mac and ATOM keyboards
     // including shifted characters

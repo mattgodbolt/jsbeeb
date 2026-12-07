@@ -1,7 +1,5 @@
 import { runningInNode } from "./loader.js";
 
-export const userKeymap = [];
-
 export const KeyLayout = Object.freeze({ physical: "physical", natural: "natural", gaming: "gaming" });
 
 export const BBC = {
@@ -432,23 +430,24 @@ export function detectKeyboardLayout() {
 }
 
 /**
- * Whether a `KEY.` parameter has claimed this host key. Those name a key by where it is, so they
- * win over the character it prints in the layout that goes by character.
+ * Whether the machine's keymap has claimed this host key. It names a key by where it is, so it wins
+ * over the character the key prints in the layout that goes by character.
+ * @param {{host: string, key: string}[]} keymap host key names (as `hostKeyCodes` takes them) and machine key names
  * @param {string} code a `KeyboardEvent.code` name
  */
-export function isUserRemapped(code) {
-    return userKeymap.some((mapping) => hostKeyCodes(mapping.native).includes(code));
+export function isUserRemapped(keymap, code) {
+    return keymap.some((mapping) => hostKeyCodes(mapping.host).includes(code));
 }
 
 const Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 /**
- * What both machines' key maps are built with, the letters already bound. `finish()` applies the `KEY.` URL
- * parameters last, so they win, without consuming them: a map is rebuilt on layout and model changes, and the user's
- * mapping has to survive that.
+ * What both machines' key maps are built with, the letters already bound. `finish()` applies `keymap` last, so it
+ * wins, without consuming it: a map is rebuilt on layout changes, and the mapping has to survive that.
  * @param {Object<string, number[]>} machineKeys the machine's keys by name, BBC or ATOM
+ * @param {{host: string, key: string}[]} [keymap] host keys bound to the machine's, as `isUserRemapped` takes them
  */
-export function keyMapBuilder(machineKeys) {
+export function keyMapBuilder(machineKeys, keymap = []) {
     const keys = [];
     keys[true] = {};
     keys[false] = {};
@@ -476,8 +475,8 @@ export function keyMapBuilder(machineKeys) {
     }
 
     function finish() {
-        for (const mapping of userKeymap) {
-            for (const code of hostKeyCodes(mapping.native)) {
+        for (const mapping of keymap) {
+            for (const code of hostKeyCodes(mapping.host)) {
                 keys[true][code] = machineKeys[mapping.key];
                 keys[false][code] = machineKeys[mapping.key];
             }
@@ -493,10 +492,11 @@ export function keyMapBuilder(machineKeys) {
  * @param {string} keyLayout
  * @param {function(string): ?{key: number[], shift: boolean}} [keyForCharacter] how the machine's keyboard types a
  *     character, for the natural layout
+ * @param {{host: string, key: string}[]} [keymap] host keys bound to the machine's, over the layout
  */
-export function getKeyMap(keyLayout, keyForCharacter = bbcKeyForCharacter) {
+export function getKeyMap(keyLayout, keyForCharacter = bbcKeyForCharacter, keymap = []) {
     const isUKlayout = detectKeyboardLayout() === "UK";
-    const { map, finish } = keyMapBuilder(BBC);
+    const { map, finish } = keyMapBuilder(BBC, keymap);
 
     map(keyCodes.F10, BBC.F0); // F0 (mapped to F10)
     map(keyCodes.F1, BBC.F1);

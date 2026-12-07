@@ -419,10 +419,10 @@ export const Parameters = {
         prefix: "KEY.",
         type: ParamTypes.STRING,
         localToPage: true,
-        apply: (hostKey, machineKey, { machineKeys, hostKeyCodes, userKeymap }) => {
+        apply: (hostKey, machineKey, { machineKeys, hostKeyCodes, keymap }) => {
             if (!machineKeys[machineKey]) return `"${machineKey}" is not a key on the emulated machine.`;
             if (hostKeyCodes(hostKey).length === 0) return `"${hostKey}" is not a key on your keyboard.`;
-            userKeymap.push({ native: hostKey, key: machineKey });
+            keymap.push({ host: hostKey, key: machineKey });
         },
     },
     gamepadMapping: {
@@ -539,7 +539,7 @@ export const matchesHost = (host, own) => Object.keys(host).every((name) => same
 /**
  * Puts each parameter in `params` that a family applies into effect.
  * @param {object} params - The page's parsed parameters
- * @param {{machineKeys: object, hostKeyCodes: (name: string) => string[], userKeymap: object[], gamepad: object,
+ * @param {{machineKeys: object, hostKeyCodes: (name: string) => string[], keymap: object[], gamepad: object,
  *     bankRoms: {bank: number, rom: string}[], labelFiles: {url: string, bank: number | null}[]}} context - What the
  *     families need from the page: the emulated machine's keys (`BBC`, or `ATOM` for the Atom), and the lists the ROMs
  *     named for a bank and the label files go in

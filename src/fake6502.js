@@ -49,6 +49,7 @@ export function fake6502(model, opts = {}) {
             vdfsStore: opts.vdfsStore,
             bankRoms: opts.bankRoms,
             extraRoms: opts.extraRoms,
+            keymap: opts.keymap,
         }),
         cycleAccurate: opts.cycleAccurate,
     });

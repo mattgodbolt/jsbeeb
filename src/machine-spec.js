@@ -20,6 +20,7 @@ export const MidiInterrupt = Object.freeze({ none: "none", irq: "irq", nmi: "nmi
 
 const SpecDefaults = {
     keyLayout: KeyLayout.physical,
+    keymap: [],
     cpuMultiplier: 1,
     tubeCpuMultiplier: 1,
     videoCyclesBatch: 0,
@@ -53,6 +54,7 @@ export function machineSpec(overrides = {}) {
         ...given,
         bankRoms: Object.freeze([...(given.bankRoms ?? SpecDefaults.bankRoms)]),
         extraRoms: Object.freeze([...(given.extraRoms ?? SpecDefaults.extraRoms)]),
+        keymap: Object.freeze([...(given.keymap ?? SpecDefaults.keymap)]),
     });
 }
 

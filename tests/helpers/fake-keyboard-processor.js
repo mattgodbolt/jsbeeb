@@ -41,6 +41,7 @@ export function fakeKeyboardProcessor(modelName = "B-DFS1.2") {
         ...(model.isAtom ? { atomppia: keys, sysvia: { keyDown: vi.fn(), keyUp: vi.fn() } } : { sysvia: keys }),
         setKeyLayout: vi.fn(),
         setReset: vi.fn(),
+        config: { keymap: [] },
         scheduler: new Scheduler(),
         peripheralCyclesPerSecond: model.isAtom ? AtomPeripheralCyclesPerSecond : BbcPeripheralCyclesPerSecond,
         cycleSeconds: 0,

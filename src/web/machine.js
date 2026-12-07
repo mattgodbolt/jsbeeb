@@ -22,6 +22,7 @@ export function buildEmulationConfig({
     model,
     fittings,
     keyLayout,
+    keymap,
     cpuMultiplier,
     tubeCpuMultiplier,
     videoCyclesBatch,
@@ -31,6 +32,7 @@ export function buildEmulationConfig({
     const { midi } = fittings;
     return machineSpec({
         keyLayout,
+        keymap,
         cpuMultiplier,
         tubeCpuMultiplier,
         videoCyclesBatch,
@@ -60,6 +62,7 @@ export class Machine {
         model,
         fittings,
         keyLayout,
+        keymap,
         cpuMultiplier,
         tubeCpuMultiplier,
         videoCyclesBatch,
@@ -81,6 +84,7 @@ export class Machine {
             model,
             fittings,
             keyLayout,
+            keymap,
             cpuMultiplier,
             tubeCpuMultiplier,
             videoCyclesBatch,
