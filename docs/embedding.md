@@ -94,7 +94,7 @@ await beeb.keyboard.type("RUN\r");
 - [x] `buildMachine` pared down to what an embedder must decide (`canvas`, `model`), with grouped options and defaults
       for the rest; site-only options move to the site, and callbacks become events (the stack from #1999)
 - [x] A `jsbeeb/web` entry with no Node imports (the stack from #2022); until the prebuilt bundle it needs Vite, with
-      `jsbeeb` in `optimizeDeps.exclude`
+      `jsbeeb` in `optimizeDeps.exclude`, and until `assets` the page serves the package's `public/` folders beside it
 - [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, shared audio, one snapshot format,
       `MachineSession` on the same facets, the rest of #1956's list for tier 1 (including per-machine keymap and
       gamepads; archive sources by default; `screenshot`; a promise from `keyboard.type()`; which focused elements

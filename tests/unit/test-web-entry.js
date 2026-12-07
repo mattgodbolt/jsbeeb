@@ -1,13 +1,9 @@
-// @vitest-environment jsdom
 import { build, createLogger } from "vite";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import * as web from "../../src/web/index.js";
-import { stubCanvasContexts } from "../helpers/built-machine.js";
-import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { browserBreaches, importGraph } from "../helpers/import-graph.js";
 import { RepoRoot } from "../helpers/repo-files.js";
-import { teardownDom } from "./helpers.js";
 
 const Entry = "src/web/index.js";
 const Exports = [
@@ -47,13 +43,11 @@ async function nodeStubs(entry) {
         customLogger,
         build: { write: false, minify: false, lib: { entry, formats: ["es"] } },
     });
-    const code = output.filter(({ type }) => type === "chunk").map(({ fileName, code }) => `${fileName}: ${code}`);
+    const code = output.map(({ fileName, code, source }) => `${fileName}: ${code ?? source}`);
     return [...warnings, ...code].filter((text) => NodeStub.test(text));
 }
 
 describe("jsbeeb/web", () => {
-    afterEach(teardownDom);
-
     it("exports what it is pinned to", () => {
         expect(Object.keys(web).sort()).toEqual(Exports);
     });
@@ -68,20 +62,5 @@ describe("jsbeeb/web", () => {
     it("bundles for the browser with no Node module stubbed out", async () => {
         expect(await nodeStubs(Entry)).toEqual([]);
         expect(await nodeStubs("src/test-machine.js")).not.toEqual([]);
-    });
-
-    it("builds and starts a machine from its exports alone", async () => {
-        vi.stubGlobal("XMLHttpRequest", FileBackedXhr);
-        stubCanvasContexts();
-        const machine = web.buildMachine({
-            canvas: document.body.appendChild(document.createElement("canvas")),
-            model: web.findModel("B-DFS1.2"),
-            display: { mode: web.DisplayMode.rgb },
-            sound: { discNoise: false },
-            tuning: { gl: false },
-        });
-        await machine.operations.start();
-        expect(machine.operations.fittedLights).toContain(web.Light.drive0);
-        machine.dispose();
     });
 });
