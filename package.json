@@ -20,6 +20,7 @@
   "exports": {
     ".": "./src/index.js",
     "./machine-session": "./src/machine-session.js",
+    "./web": "./src/web/index.js",
     "./src/*": "./src/*"
   },
   "imports": {
@@ -31,6 +32,7 @@
   "files": [
     "src/",
     "public/roms/",
+    "public/sounds/",
     "public/econet/",
     "public/teletext/"
   ],

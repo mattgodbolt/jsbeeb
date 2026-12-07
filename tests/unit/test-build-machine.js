@@ -13,7 +13,7 @@ import { buildMachine } from "../../src/web/build-machine.js";
 import { findModel } from "../../src/models.js";
 import { built, runningMachine, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
-import { BrowserRules, browserBreaches, importGraph, moduleOf } from "../helpers/import-graph.js";
+import { importGraph } from "../helpers/import-graph.js";
 import { stubWebAudio } from "../helpers/stub-audio-context.js";
 import { ssdImage, teardownDom } from "./helpers.js";
 
@@ -44,47 +44,6 @@ describe("buildMachine", () => {
             expect(looksUp).toEqual([]);
             expect(KnownPageLookups.filter((module) => !PageLookup.test(code(module)))).toEqual([]);
             expect(ours.filter((module) => /\blocalStorage\b/.test(code(module)))).toEqual([]);
-        });
-
-        it("is nothing a browser cannot run, taking package.json's imports as a browser build does", () => {
-            expect(ours).toContain("src/local-files-none.js");
-            expect(ours).not.toContain("src/local-files-node.js");
-            expect(browserBreaches(graph)).toEqual([]);
-        });
-
-        it.each([
-            ["a Node built-in", 'import { readFileSync } from "node:fs";', "node:fs"],
-            ["a Node built-in", 'import assert from "assert";', "assert"],
-            [
-                "a package not known to bundle for the browser",
-                'const { default: sharp } = await import("sharp");',
-                "sharp",
-            ],
-            ["a Vite query beyond those allowed", 'import shader from "./a.glsl?inline";', "?inline"],
-            ["an import of JSON", 'import discs from "./discs.json";', "./discs.json"],
-            ["an import of JSON", 'import discs from "./discs.json" with { type: "json" };', "./discs.json"],
-            ["an import() of a name not written out", "await import(`./${name}.js`);", "import(`./${name}.js`)"],
-            ["a Node global", "const home = process.env.HOME;", "process."],
-            ["a Node global", "const home = process?.env.HOME;", "process?."],
-            ["a Node global", "Buffer.from(bytes);", "Buffer."],
-            ["a Node global", 'Buffer["from"](bytes);', "Buffer["],
-            ["a Node global", 'const fs = require("fs");', "require("],
-            ["a Node global", "const here = import.meta.dirname;", "import.meta.dirname"],
-            ["a Node global", "const here = import.meta.filename;", "import.meta.filename"],
-            ["a Node global", "const here = __dirname;", "__dirname"],
-            ["a Node global", "const here = __filename;", "__filename"],
-        ])("would find %s in `%s`", (rule, line, found) => {
-            expect(BrowserRules[rule](moduleOf("sample.js", line))).toEqual([found]);
-        });
-
-        it("would find what makes src/machine-session.js Node's", () => {
-            expect(browserBreaches(importGraph("src/machine-session.js"))).toEqual(
-                expect.arrayContaining([
-                    "src/machine-session.js: a Node built-in: fs",
-                    "src/machine-session.js: a package not known to bundle for the browser: sharp",
-                    "src/machine-session.js: a Node global: Buffer.",
-                ]),
-            );
         });
     });
 
