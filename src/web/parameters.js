@@ -420,7 +420,7 @@ export const Parameters = {
         type: ParamTypes.STRING,
         localToPage: true,
         apply: (hostKey, machineKey, { machineKeys, hostKeyCodes, keymap }) => {
-            if (!machineKeys[machineKey]) return `"${machineKey}" is not a key on the emulated machine.`;
+            if (!Object.hasOwn(machineKeys, machineKey)) return `"${machineKey}" is not a key on the emulated machine.`;
             if (hostKeyCodes(hostKey).length === 0) return `"${hostKey}" is not a key on your keyboard.`;
             keymap.push({ host: hostKey, key: machineKey });
         },
