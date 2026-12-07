@@ -49,7 +49,7 @@ describe("PageActions", () => {
     ])("the %s menu item resets the machine, hard %s", (id, hard) => {
         make();
         expect(click(id).defaultPrevented).toBe(true);
-        expect(deps.beeb.reset.mock.calls).toEqual([[hard]]);
+        expect(deps.beeb.reset.mock.calls).toEqual([[{ hard }]]);
     });
 
     describe("the filestore", () => {

@@ -114,8 +114,8 @@ function resolveOptions(options) {
  *   AudioStateEvent or MicrophoneEvent
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
  *   machine's own does, to wake the sound and the microphone
- * @property {() => void} dispose stops the machine for good and lets go of what its parts hold on the page (see
- *   buildMachine); a second call does nothing
+ * @property {() => void} dispose `beeb.destroy()`: stops the machine for good and lets go of what its parts hold on
+ *   the page (see buildMachine); a second call does nothing
  */
 
 /**
@@ -177,12 +177,17 @@ export function buildMachine(options) {
         else reported.push(event);
     };
     try {
-        const parts = assemble({ ...resolveOptions(options), report, onDispose: (release) => releases.push(release) });
+        const parts = assemble({
+            ...resolveOptions(options),
+            report,
+            onDispose: (release) => releases.push(release),
+            dispose,
+        });
         queueMicrotask(() => {
             reportTo = parts.beeb;
             for (const event of reported.splice(0)) report(event);
         });
-        return { ...parts, dispose };
+        return { ...parts, dispose: () => parts.beeb.destroy() };
     } catch (error) {
         dispose();
         throw error;
@@ -202,6 +207,7 @@ function assemble({
     tuning,
     report,
     onDispose,
+    dispose,
 }) {
     const onNotice = (notice) => report(new NoticeEvent(notice));
     const onLoadFailure = (description, error) => report(new LoadFailureEvent({ description, error }));
@@ -256,6 +262,7 @@ function assemble({
     const printer = new Printer();
     const accessibilitySwitches = new AccessibilitySwitches();
     const speechOutput = new SpeechOutput();
+    onDispose(() => speechOutput.dispose());
     const machine = new Machine({
         model,
         fittings,
@@ -373,6 +380,7 @@ function assemble({
         autoBoot,
         audioHandler,
         onLoadFailure,
+        dispose,
     });
 
     return {

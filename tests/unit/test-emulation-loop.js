@@ -548,14 +548,12 @@ describe("EmulationLoop", () => {
         });
 
         it("stops for good when disposed, and no longer follows the tab", () => {
-            const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
             const loop = started();
             loop.dispose();
             expect(loop.isRunning()).toBe(false);
             hide();
-            loop.go();
+            show();
             expect(loop.isRunning()).toBe(false);
-            expect(warn).toHaveBeenCalledWith(expect.stringContaining("held by disposal;"));
         });
 
         it("keeps running in a shared session, which would otherwise wait on this tab", () => {

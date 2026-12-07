@@ -85,13 +85,13 @@ export class TurboEvent extends Event {
     }
 }
 
-/** The machine threw while running; the loop stops in the debugger and throws it on. */
+/** The machine threw while running; the loop stops in the debugger and throws it on, unless the event is cancelled. */
 export class LoopErrorEvent extends Event {
     static type = "loop-error";
 
     /** @param {unknown} error */
     constructor(error) {
-        super(LoopErrorEvent.type);
+        super(LoopErrorEvent.type, { cancelable: true });
         /** @type {unknown} what the machine threw */
         this.error = error;
     }
@@ -187,6 +187,7 @@ export class EmulationLoop extends EventTarget {
         this.holds = new Set();
         this.resumeOnVisible = null;
         this.lockstep = null;
+        this.disposed = false;
 
         this.virtualSpeed = new VirtualSpeed(cpuSpeed);
         this.audioDebugLog = { start: 0, ticks: 0, cycles: 0, maxIdle: 0, maxExecute: 0, maxPaint: 0, maxSnapshot: 0 };
@@ -197,10 +198,11 @@ export class EmulationLoop extends EventTarget {
         });
     }
 
-    /** Stops the machine for good and lets go of the page. */
+    /** Stops the machine for good and lets go of the page; from then on nothing starts, stops or steps it. */
     dispose() {
         this.hold("disposal");
         this.pageListeners.abort();
+        this.disposed = true;
     }
 
     isRunning() {
@@ -225,6 +227,7 @@ export class EmulationLoop extends EventTarget {
     }
 
     setMode(mode) {
+        if (this.disposed) return;
         const wasPaused = this.isPaused();
         this.mode = mode;
         if (this.isPaused() !== wasPaused) this.dispatchEvent(new PauseEvent());
@@ -425,9 +428,11 @@ export class EmulationLoop extends EventTarget {
                         snapshotMs,
                     );
             } catch (e) {
-                this.dispatchEvent(new LoopErrorEvent(e));
+                const said = new LoopErrorEvent(e);
+                this.dispatchEvent(said);
                 this.stop(true);
-                throw e;
+                if (!said.defaultPrevented) throw e;
+                return;
             }
             if (this.mode === RunMode.stepping) this.stop(false);
         }

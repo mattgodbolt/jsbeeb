@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Beeb, InitialisedEvent, ResetEvent } from "../../src/web/beeb.js";
+import { Beeb, InitialisedEvent, MachineErrorEvent, ResetEvent } from "../../src/web/beeb.js";
 import { Boot } from "../../src/web/autoboot.js";
-import { ReplacingStateEvent, TickEvent } from "../../src/web/emulation-loop.js";
+import { ReplacingStateEvent, RunMode, TickEvent } from "../../src/web/emulation-loop.js";
+import { TickMs } from "../../src/emulation-tick.js";
 import { SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
 import { discFor } from "../../src/fdc.js";
 import { Light, LightsEvent } from "../../src/web/lights.js";
@@ -12,7 +13,7 @@ import { BBC } from "../../src/keymap.js";
 import { built, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { stubWebAudio } from "../helpers/stub-audio-context.js";
-import { ssdImage, teardownDom } from "./helpers.js";
+import { fakeAnimationFrames, ssdImage, teardownDom } from "./helpers.js";
 
 const SysViaPortB = 0xfe40;
 const SysViaDdrB = 0xfe42;
@@ -49,7 +50,7 @@ describe("Beeb", () => {
                 beeb.addEventListener(ResetEvent.type, (event) => said.push(event.hard));
                 const reset = vi.spyOn(processor, "reset");
 
-                beeb.reset(hard);
+                beeb.reset({ hard });
 
                 expect(reset.mock.calls).toEqual([[hard]]);
                 expect(history.log.inputs.map(({ input }) => input.kind)).toEqual(logged);
@@ -164,6 +165,90 @@ describe("Beeb", () => {
             });
         });
 
+        describe("a machine that throws while running", () => {
+            beforeEach(() => {
+                vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+                vi.advanceTimersByTime(1000);
+                fakeAnimationFrames();
+            });
+
+            afterEach(() => vi.useRealTimers());
+
+            it.each([
+                [true, false],
+                [false, true],
+            ])("heard %s, says error once, stops in the debugger, and throws on: %s", (listened, thrown) => {
+                const { beeb, loop, processor } = parts;
+                const said = [];
+                if (listened) beeb.addEventListener(MachineErrorEvent.type, ({ error }) => said.push(error.message));
+                vi.spyOn(processor, "execute").mockImplementation(() => {
+                    throw new Error("bad opcode");
+                });
+                beeb.start();
+                vi.advanceTimersByTime(0);
+
+                const tick = () => vi.advanceTimersByTime(TickMs * 5);
+                if (thrown) expect(tick).toThrow("bad opcode");
+                else expect(tick).not.toThrow();
+
+                expect(said).toEqual(listened ? ["bad opcode"] : []);
+                expect(loop.mode).toBe(RunMode.debugging);
+                expect(loop.isRunning()).toBe(false);
+            });
+
+            it("throws on once its only listener is removed", () => {
+                const { beeb, processor } = parts;
+                const listener = () => {};
+                beeb.addEventListener(MachineErrorEvent.type, listener);
+                beeb.removeEventListener(MachineErrorEvent.type, listener);
+                vi.spyOn(processor, "execute").mockImplementation(() => {
+                    throw new Error("bad opcode");
+                });
+                beeb.start();
+                vi.advanceTimersByTime(0);
+                expect(() => vi.advanceTimersByTime(TickMs * 5)).toThrow("bad opcode");
+            });
+        });
+
+        describe("once destroyed", () => {
+            it.each([
+                ["start", ({ beeb }) => beeb.start()],
+                ["pause", ({ beeb }) => beeb.pause()],
+                ["reset", ({ beeb }) => beeb.reset()],
+                ["a hard reset", ({ beeb }) => beeb.reset({ hard: true })],
+                ["boot", ({ beeb }) => beeb.boot(Boot.disc)],
+                ["destroy", ({ beeb }) => beeb.destroy()],
+                ["the loop's go", ({ loop }) => loop.go()],
+                ["the loop's stop", ({ loop }) => loop.stop(false)],
+                ["the loop's stop for the debugger", ({ loop }) => loop.stop(true)],
+                ["the loop's step", ({ loop }) => loop.step()],
+            ])("%s does nothing and says nothing", (_name, call) => {
+                const { beeb, loop } = parts;
+                loop.go();
+                beeb.destroy();
+                const stateNow = () => ({ ...beeb.saveSnapshot(), timestamp: undefined });
+                const state = stateNow();
+                const { mode } = loop;
+                const said = [vi.spyOn(beeb, "dispatchEvent"), vi.spyOn(loop, "dispatchEvent")];
+                const console_ = ["log", "warn", "error"].map((level) => vi.spyOn(console, level));
+
+                call(parts);
+
+                for (const spy of [...said, ...console_]) expect(spy).not.toHaveBeenCalled();
+                expect(stateNow()).toEqual(state);
+                expect(loop.mode).toBe(mode);
+                expect(loop.isRunning()).toBe(false);
+            });
+
+            it.each([
+                ["initialise", ({ beeb }) => beeb.initialise()],
+                ["loadSnapshot", ({ beeb }) => beeb.loadSnapshot(beeb.saveSnapshot())],
+            ])("%s rejects with an AbortError", async (_name, call) => {
+                parts.beeb.destroy();
+                await expect(call(parts)).rejects.toMatchObject({ name: "AbortError" });
+            });
+        });
+
         describe("lights", () => {
             it("says which are on each time that changes, and only then", () => {
                 const { beeb, loop, processor } = parts;
@@ -182,6 +267,32 @@ describe("Beeb", () => {
                 expect(said).toEqual([[Light.capsLock], []]);
                 expect(beeb.lights).toEqual(new Set());
             });
+        });
+    });
+
+    describe("destroyed while initialising", () => {
+        beforeEach(() => {
+            vi.stubGlobal("XMLHttpRequest", FileBackedXhr);
+            stubCanvasContexts();
+            stubWebAudio();
+        });
+
+        it.each([
+            [false, "elite.ssd"],
+            [true, undefined],
+        ])("destroyed %s, it loads %s, or rejects with an AbortError", async (destroyed, loaded) => {
+            const { beeb, media } = built();
+            const said = [];
+            beeb.addEventListener(InitialisedEvent.type, () => said.push("initialised"));
+            const initialising = beeb.initialise({ discImage: "elite.ssd" });
+            if (destroyed) beeb.destroy();
+
+            if (destroyed) await expect(initialising).rejects.toMatchObject({ name: "AbortError" });
+            else await initialising;
+
+            expect(media.slots.drive(0).media?.name).toBe(loaded);
+            expect(said).toEqual(destroyed ? [] : ["initialised"]);
+            beeb.destroy();
         });
     });
 

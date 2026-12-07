@@ -42,6 +42,11 @@ export class SpeechOutput {
         }
     }
 
+    /** Stops speaking, without cutting off another machine's speech when this one has said nothing. */
+    dispose() {
+        if (this._enabled) this.enabled = false;
+    }
+
     /** RS-423 handler interface: called for each byte the BBC transmits. */
     onTransmit(byte) {
         if (!this._enabled) return;
