@@ -285,6 +285,18 @@ describe("KeyboardSetup", () => {
         expect(processor.sysvia.keyDown).toHaveBeenCalledTimes(reaches ? 1 : 0);
     });
 
+    it.each([
+        ["a text field", false],
+        ["the body", true],
+    ])("by default, with focus on %s, runs Alt and a shortcut's key: %s", (focused, runs) => {
+        listenOn(document, {});
+        const place =
+            focused === "the body" ? document.body : document.body.appendChild(document.createElement("input"));
+        place.focus();
+        document.dispatchEvent(keyEvent("keydown", keyCodes.C, { alt: true }));
+        expect(ran.C).toHaveBeenCalledTimes(runs ? 1 : 0);
+    });
+
     describe("where keys go", () => {
         it("reach the machine from the page at large, but not from the media window", () => {
             showFromIndexHtml("media-panel");

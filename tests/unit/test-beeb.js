@@ -278,14 +278,15 @@ describe("Beeb", () => {
                 expect(processor.sysvia.hasAnyKeyDown()).toBe(false);
             });
 
-            it("takes a layout", () => {
-                parts.beeb.keyboard.layout = KeyLayout.natural;
-                expect(parts.beeb.keyboard.layout).toBe(KeyLayout.natural);
-            });
-
-            it("rejects typing once destroyed", async () => {
-                parts.beeb.destroy();
-                await expect(parts.beeb.keyboard.type("A")).rejects.toMatchObject({ name: "AbortError" });
+            it.each([
+                [KeyLayout.physical, "Digit2", true],
+                [KeyLayout.natural, "Digit2", false],
+                [KeyLayout.natural, "2", true],
+            ])("in the %s layout, presses a key named %s: %s", (layout, key, pressed) => {
+                const { beeb, processor } = parts;
+                beeb.keyboard.layout = layout;
+                beeb.keyboard.keyDown(key);
+                expect([beeb.keyboard.layout, processor.sysvia.hasAnyKeyDown()]).toEqual([layout, pressed]);
             });
         });
 
@@ -323,6 +324,12 @@ describe("Beeb", () => {
                 ["the loop's stop", ({ loop }) => loop.stop(false)],
                 ["the loop's stop for the debugger", ({ loop }) => loop.stop(true)],
                 ["the loop's step", ({ loop }) => loop.step()],
+                ["a key down", ({ beeb }) => beeb.keyboard.keyDown(keyCodes.A)],
+                ["a key up", ({ beeb }) => beeb.keyboard.keyUp(keyCodes.A)],
+                ["releaseAll", ({ beeb }) => beeb.keyboard.releaseAll()],
+                ["cancelTyping", ({ beeb }) => beeb.keyboard.cancelTyping()],
+                ["a layout", ({ beeb }) => (beeb.keyboard.layout = KeyLayout.natural)],
+                ["focus", ({ beeb }) => beeb.focus()],
             ])("%s does nothing and says nothing", (_name, call) => {
                 const { beeb, loop } = parts;
                 loop.go();
@@ -348,6 +355,7 @@ describe("Beeb", () => {
             it.each([
                 ["initialise", ({ beeb }) => beeb.initialise()],
                 ["loadSnapshot", ({ beeb }) => beeb.loadSnapshot(beeb.saveSnapshot())],
+                ["typing", ({ beeb }) => beeb.keyboard.type("A")],
             ])("%s rejects with an AbortError", async (_name, call) => {
                 parts.beeb.destroy();
                 await expect(call(parts)).rejects.toMatchObject({ name: "AbortError" });

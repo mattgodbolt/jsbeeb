@@ -150,8 +150,9 @@ function resolveOptions(options) {
  *   `keymap`, `{ host, key }` binding a host key (as `hostKeyCodes` names it) to a key of the machine's (`BBC` or
  *   `ATOM` names it) over the layout (none); `shortcuts`, `{ key, run(shift) }` run on Alt and a `keyCodes` key
  *   (none); `keepKeys` and `keepShortcuts`, selectors for where focus leaves the keys to the page and stops the
- *   shortcuts running (the page's typing fields, `TypingFields`); `gamepad`, a GamePad (one of its own);
- *   `gamepads`, a function giving the gamepads to read (`navigator.getGamepads`); `mouseJoystick` (off); `microphoneChannel`, 0 to 3 (none)
+ *   shortcuts running (the page's text fields); `gamepad`, a GamePad (one of its own); `gamepads`, a function
+ *   giving the gamepads to read (`navigator.getGamepads()`'s); `mouseJoystick` (off); `microphoneChannel`, 0 to 3
+ *   (none)
  * @param {object} [options.display] `mode`, a DisplayMode (rgb); `replaceCanvas`, whether a 2D fallback may draw on a
  *   copy put in the canvas's place (no)
  * @param {object} [options.sound] `output`, an AudioOutputs (the speaker); `speakerAmount` (1); `muted`, making no

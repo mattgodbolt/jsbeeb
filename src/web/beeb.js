@@ -60,17 +60,25 @@ class BeebKeyboard {
         return this._keyboard.sendRawKeyboard(this._autoBoot.stringToMachineKeys(text), true);
     }
 
-    /** Presses a host key by its `KeyboardEvent.code`, through the layout and keymap as a key on the page is. */
-    keyDown(code, shift = false) {
-        this._keyboard.input.keyDown(code, shift);
+    get _destroyed() {
+        return this._lifetime.signal.aborted;
     }
 
-    keyUp(code) {
-        this._keyboard.input.keyUp(code);
+    /**
+     * Presses a key as the layout's key map names it: by its `KeyboardEvent.code`, except that in the natural layout
+     * a key that types a character is named by that character, as the page's keys are.
+     */
+    keyDown(key, shift = false) {
+        if (!this._destroyed) this._keyboard.input.keyDown(key, shift);
+    }
+
+    keyUp(key) {
+        if (!this._destroyed) this._keyboard.input.keyUp(key);
     }
 
     /** Lets go of every key, and drops any typing still to come. */
     releaseAll() {
+        if (this._destroyed) return;
         this._keyboard.cancelPaste();
         this._keyboard.clearKeys();
     }
@@ -80,7 +88,7 @@ class BeebKeyboard {
     }
 
     cancelTyping() {
-        this._keyboard.cancelPaste();
+        if (!this._destroyed) this._keyboard.cancelPaste();
     }
 
     /** A KeyLayout. */
@@ -89,7 +97,7 @@ class BeebKeyboard {
     }
 
     set layout(layout) {
-        this._keyboard.setKeyLayout(layout);
+        if (!this._destroyed) this._keyboard.setKeyLayout(layout);
     }
 }
 
@@ -377,6 +385,7 @@ export class Beeb extends EventTarget {
 
     /** Gives the machine the keys, when they are listened for on an element, and resumes its sound. */
     focus() {
+        if (this.destroyed) return;
         if (this._keyTarget instanceof HTMLElement) this._keyTarget.focus();
         this.audioHandler.tryResume();
     }

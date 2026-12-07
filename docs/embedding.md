@@ -54,9 +54,9 @@ await beeb.keyboard.type("RUN\r");
   - `boot`, a `Boot` (`none`), with `text` for `Boot.type`; `start: false` leaves it built but not running;
   - `fittings`, `input`, `display`, `sound`, `drives` and `cmos` (`{ store, initial }`), grouped as now; among them
     `fittings.tube` (`true` for the co-processor sold for the model, or a `CoProcessor`), `input.keymap`,
-    `input.gamepads` (a function giving the gamepads to read, `navigator.getGamepads` by default) and `input.keepKeys`
-    and `input.keepShortcuts` (selectors for focused elements that keep keys from the machine, and that stop the Alt
-    shortcuts of `input.shortcuts` from running; the page's typing fields by default);
+    `input.gamepads` (a function giving the gamepads to read, `navigator.getGamepads()`'s by default) and
+    `input.keepKeys` and `input.keepShortcuts` (selectors for focused elements that keep keys from the machine, and
+    that stop the Alt shortcuts of `input.shortcuts` from running; the page's typing fields by default);
   - `audio`, a `BeebAudio` from `createAudio()`; `assets`, the base URL of the built-in ROMs, discs and sounds;
     `archives` (`true`), whether `sth:`, `hfe:` and `bitshifters:` load from the public archives.
   - It rejects, having destroyed what it built, when a ROM will not load or `destroy()` is called while it starts (an
@@ -77,8 +77,9 @@ await beeb.keyboard.type("RUN\r");
     once the facets cover what it reads.
 - Facets:
   - `keyboard`: `type(text)` resolves when the last key is up, and rejects with an `AbortError` when cancelled,
-    overtaken by another `type`, cut off by a reset or `loadSnapshot`, or by `destroy()`. `keyDown(code, shift)`,
-    `keyUp(code)`, `releaseAll()`, `typing`, `cancelTyping()`, and `layout`, a `KeyLayout`.
+    overtaken by another `type`, cut off by a reset or `loadSnapshot`, or by `destroy()`. `keyDown(key, shift)` and
+    `keyUp(key)`, a key named by its `KeyboardEvent.code`, or in the natural layout by the character it types;
+    `releaseAll()`, `typing`, `cancelTyping()`, and `layout`, a `KeyLayout`.
   - `media`: `loadDisc(source, { drive })` resolves `{ name, ref }`; `loadTape(source)`, `ejectDisc(drive)`,
     `ejectTape()`, `loadBasic(source, { run })`. A source is any reference a link takes, or `{ name, bytes }`. These
     loads reject when they fail, and fire no `mediaerror`.
