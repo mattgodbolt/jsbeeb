@@ -85,6 +85,10 @@ export class MachineSession {
      * @param {{bank: number, rom: string}[]} [opts.bankRoms] - sideways ROMs for the banks they name, as the page's
      *   `rom.N=`, skipping one with an empty name; initialise() throws for a bank the model has no socket for, one
      *   the model or its fittings fill, or one named twice. One with the file name of a fitting's ROM replaces it
+     * @param {{initial?: Record<number, number>}} [opts.cmos] - on a Master or Compact, `initial` sets CMOS bytes
+     *   before the first reset, numbered from 0 as the MOS's `CMOSBytes`: on a Master the RTC register less &0E, on a
+     *   Compact the EEPROM address. It goes over the model's defaults, and Econet's station number goes over it;
+     *   a byte the chip lacks, or any on a model with no CMOS, throws
      */
     constructor(modelName = "B-DFS1.2", opts = {}) {
         this.modelName = modelName;
@@ -138,6 +142,7 @@ export class MachineSession {
             stationId: opts.stationId,
             extraRoms: opts.extraRoms?.filter((rom) => rom),
             bankRoms: opts.bankRoms?.filter(({ rom }) => rom),
+            cmos: opts.cmos,
         });
 
         this._startCapture();

@@ -95,10 +95,12 @@ describe("machineOptions", () => {
     it("keeps the CMOS in the page's storage, and says so when it cannot", () => {
         vi.spyOn(console, "log").mockImplementation(() => {});
         const storage = {};
-        const { cmos } = optionsFrom({ storage: () => storage });
+        const {
+            cmos: { store: cmos },
+        } = optionsFrom({ storage: () => storage });
         cmos.save(new Array(64).fill(1));
         expect(cmos.load()).toEqual(new Array(64).fill(1));
-        optionsFrom({ storage: () => Object.freeze({}) }).cmos.save([]);
+        optionsFrom({ storage: () => Object.freeze({}) }).cmos.store.save([]);
         expect(toasts()).toEqual([expect.stringContaining("*CONFIGURE will not be kept")]);
     });
 
@@ -106,7 +108,8 @@ describe("machineOptions", () => {
         const masterBytes = Array.from({ length: 64 }, (_, address) => address);
         const compactBytes = Array.from({ length: 128 }, (_, address) => 0xff - address);
         const storage = { cmosRam: JSON.stringify(masterBytes), compactEeprom: JSON.stringify(compactBytes) };
-        const cmosFor = (name) => optionsFrom({ settings: { model: findModel(name) }, storage: () => storage }).cmos;
+        const cmosFor = (name) =>
+            optionsFrom({ settings: { model: findModel(name) }, storage: () => storage }).cmos.store;
         expect(cmosFor("MasterCompact").load()).toEqual(compactBytes);
         expect(cmosFor("Master").load()).toEqual(masterBytes);
     });

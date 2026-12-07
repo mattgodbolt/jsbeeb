@@ -49,16 +49,18 @@ export function machineOptions({
             discNoise: !parsedQuery.noseek,
         },
         drives: { tracks: driveTracks },
-        cmos: localStoragePersistence(
-            storage,
-            (error) =>
-                notify({
-                    message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
-                    title: "Settings",
-                    quietKey: "quietCmosSave",
-                }),
-            settings.model.hasEeprom ? EepromStorageFormat : undefined,
-        ),
+        cmos: {
+            store: localStoragePersistence(
+                storage,
+                (error) =>
+                    notify({
+                        message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
+                        title: "Settings",
+                        quietKey: "quietCmosSave",
+                    }),
+                settings.model.hasEeprom ? EepromStorageFormat : undefined,
+            ),
+        },
         tuning: {
             cpuMultiplier: parsedQuery.cpuMultiplier,
             tubeCpuMultiplier: settings.tubeCpuMultiplier,

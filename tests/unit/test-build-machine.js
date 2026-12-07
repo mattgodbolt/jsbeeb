@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createZipBlob } from "../../src/archive.js";
+import { FirstCmosByteRegister } from "../../src/cmos.js";
 import { FakeMusic5000 } from "../../src/music5000.js";
 import { describeRef } from "../../src/web/media-catalogue.js";
 import { MicrophoneEvent, MicrophoneState, ScreenClickEvent } from "../../src/web/analogue-inputs.js";
@@ -144,11 +145,24 @@ describe("buildMachine", () => {
             plain.dispose();
         });
 
+        it("starts the CMOS with the bytes it is given", () => {
+            const LanguageAndFilingSystem = 5;
+            const machine = built({
+                model: findModel("Master"),
+                cmos: { initial: { [LanguageAndFilingSystem]: 0x49 } },
+            });
+            expect(machine.processor.cmos.inspect().registers[FirstCmosByteRegister + LanguageAndFilingSystem]).toBe(
+                0x49,
+            );
+            machine.dispose();
+        });
+
         it.each([
             [{ settings: {} }, "Unknown buildMachine options: settings"],
             [{ fittings: { coProcessor: true } }, "Unknown fittings options: coProcessor"],
             [{ fittings: { midi: { pin: "nmi" } } }, "Unknown fittings.midi options: pin"],
             [{ tuning: { glEnabled: false } }, "Unknown tuning options: glEnabled"],
+            [{ cmos: { load: () => null, save() {} } }, "Unknown cmos options: load, save"],
         ])("refuses %o, an option it does not know", (options, error) => {
             const canvas = document.body.appendChild(document.createElement("canvas"));
             expect(() => buildMachine({ canvas, model: findModel("B-DFS1.2"), ...options })).toThrow(error);

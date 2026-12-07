@@ -51,6 +51,31 @@ function isBcdBelow(value, limit) {
 
 export { defaultCmos };
 
+// The MOS numbers its CMOS bytes (`CMOSBytes`) from the first register after the RTC's clock and control registers.
+export const FirstCmosByteRegister = 0x0e;
+
+/**
+ * A copy of `store` with `initial` over it, `initial` mapping a CMOS byte as the MOS numbers it from 0 to its value;
+ * throws for a byte the chip lacks or a value that is not a byte.
+ * @param {number[]} store the chip's bytes, at their own addresses
+ * @param {Record<number, number> | null} initial
+ * @param {number} firstByteAddress the chip address of CMOS byte 0
+ * @param {number} chipBytes how many bytes the chip has, CMOS byte 0's address included
+ */
+export function withInitialBytes(store, initial, firstByteAddress, chipBytes) {
+    const count = chipBytes - firstByteAddress;
+    const bytes = Object.entries(initial ?? {}).map(([key, value]) => [key, Number(key), value]);
+    for (const [key, byte, value] of bytes) {
+        if (String(byte) !== key || !Number.isInteger(byte) || byte < 0 || byte >= count)
+            throw new Error(`There is no CMOS byte ${key}; they are 0 to ${count - 1}`);
+        if (!Number.isInteger(value) || value < 0 || value > 0xff)
+            throw new Error(`CMOS byte ${byte} cannot hold ${value}, which is not 0 to 255`);
+    }
+    const result = [...store];
+    for (const [, byte, value] of bytes) result[firstByteAddress + byte] = value;
+    return result;
+}
+
 // A shared session (src/lockstep.js) runs the same machine on several computers in step, one of them hosting.
 // The session clock holds the host's local time as if it were UTC and is read and set through this view, so
 // every computer shows the host's time, whatever its own time zone.
@@ -109,8 +134,17 @@ export function localStoragePersistence(getStorage, onSaveFailure, { key = "cmos
 }
 
 export class Cmos {
-    constructor(persistence, cmosOverride, econet) {
-        this.store = persistence ? persistence.load() : null;
+    /**
+     * @param {{load(): number[] | null, save(data: number[]): void} | null} persistence
+     * @param {((store: number[]) => number[]) | null} [cmosOverride] the model's changes to the settings, made to
+     *   stored ones as well
+     * @param {{stationId: number} | null} [econet]
+     * @param {Record<number, number> | null} [initial] bytes over the defaults and the override when `persistence`
+     *   holds nothing, as `cmosFor` numbers them
+     */
+    constructor(persistence, cmosOverride, econet, initial = null) {
+        const stored = persistence ? persistence.load() : null;
+        this.store = stored;
         this.persistence = persistence;
         this.enabled = false;
         this.isRead = false;
@@ -137,6 +171,8 @@ export class Cmos {
         if (cmosOverride) {
             this.store = cmosOverride(this.store);
         }
+        const initialised = withInitialBytes(this.store, initial, FirstCmosByteRegister, defaultCmos.length);
+        if (!stored) this.store = initialised;
         if (econet) {
             this.store[0xe] = econet.stationId;
             if (this.store[0xf] === 0) {

@@ -21,6 +21,11 @@ function econetFor(model, { econet, stationId }) {
     return new Econet(station, model.cyclesPerSecond);
 }
 
+function cmosInitialFrom({ initial = null, ...unknown }) {
+    if (Object.keys(unknown).length) throw new Error(`Unknown cmos options: ${Object.keys(unknown).join(", ")}`);
+    return initial;
+}
+
 export function fake6502(model, opts = {}) {
     model = model || TEST_6502;
     const econet = econetFor(model, opts);
@@ -31,6 +36,7 @@ export function fake6502(model, opts = {}) {
             econet,
             model,
             cmosPersistence: opts.cmosPersistence,
+            cmosInitial: cmosInitialFrom(opts.cmos ?? {}),
         }),
         config: machineSpec({
             tube: opts.tube ? tubeModelFor(model) : null,

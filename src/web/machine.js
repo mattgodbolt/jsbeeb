@@ -51,8 +51,8 @@ export function buildEmulationConfig({
 }
 
 /**
- * The emulated machine itself: the processor with everything bolted to it. The CMOS is kept by `cmos`, or in memory
- * when it is null, and what the machine has to say goes to `onNotice`.
+ * The emulated machine itself: the processor with everything bolted to it. The CMOS is kept by `cmos.store`, or in
+ * memory when it is null, and starts with `cmos.initial`; what the machine has to say goes to `onNotice`.
  */
 export class Machine {
     constructor({
@@ -75,7 +75,7 @@ export class Machine {
         this.speechOutput = speechOutput;
         const { econet } = fittings;
         this.econet = econet ? new Econet(econet.stationId, model.cyclesPerSecond) : null;
-        this.cmos = cmosFor(model, cmos, this.econet);
+        this.cmos = cmosFor(model, cmos.store, this.econet, cmos.initial);
         this.spec = buildEmulationConfig({
             model,
             fittings,
