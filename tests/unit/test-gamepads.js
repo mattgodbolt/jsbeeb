@@ -76,11 +76,11 @@ describe("GamePad", function () {
             expect(gamepad.remapped).toEqual({ A: "K0", B: "K9" });
         });
 
-        it("reports an unknown key without changing anything", function () {
+        it.each(["NOTAKEY", "toString"])("reports %s as an unknown key without changing anything", (machineKey) => {
             const gamepad = bbcGamepad();
             const before = gamepad.gamepadMapping[0];
 
-            expect(gamepad.remap("A", "NOTAKEY")).toMatch(/not a key on the emulated machine/);
+            expect(gamepad.remap("A", machineKey)).toMatch(/not a key on the emulated machine/);
             expect(gamepad.gamepadMapping[0]).toEqual(before);
             expect(gamepad.remapped).toEqual({});
         });
