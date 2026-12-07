@@ -217,17 +217,31 @@ describe("buildMachine", () => {
             ["the canvas", "a field", "mousedown", "the canvas", true],
             ["the document", "a field", "mousemove", "the body", true],
             ["the document", "a field", "mousedown", "the body", true],
-            ["the body", "a field", "mousemove", "a field", true],
+            ["the body", "a field", "mousemove", "the body", false],
             ["the body", "a field", "mousedown", "the body", false],
+            ["a wrapper", "the canvas", "mousedown", "the canvas", true],
+            ["a wrapper", "a field", "mousedown", "the body", true],
         ])(
             "with keys on %s, focus on %s and a %s on the screen, leaves focus on %s and a held key held: %s",
             async (keysOn, focusedBefore, mouseEvent, focusedAfter, keyHeld) => {
                 stubWebAudio();
                 const field = document.body.appendChild(document.createElement("input"));
-                const target = { "the canvas": null, "the document": document, "the body": document.body }[keysOn];
-                const parts = await runningMachine({ input: { target } });
-                const places = { "the canvas": parts.screenCanvas, "a field": field, "the body": document.body };
-                const keyTarget = target ?? parts.screenCanvas;
+                const inputs = {
+                    "the canvas": { target: null },
+                    "the document": { target: document },
+                    "the body": { target: document.body },
+                    "a wrapper": {},
+                };
+                const parts = await runningMachine({ input: inputs[keysOn] });
+                parts.screenCanvas.tabIndex = 0;
+                const places = {
+                    "the canvas": parts.screenCanvas,
+                    "the document": document,
+                    "the body": document.body,
+                    "a wrapper": parts.screenCanvas.parentElement,
+                    "a field": field,
+                };
+                const keyTarget = places[keysOn];
 
                 places[focusedBefore].focus();
                 keyTarget.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA", key: "a", keyCode: 65 }));
