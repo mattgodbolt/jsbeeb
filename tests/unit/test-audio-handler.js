@@ -85,15 +85,6 @@ describe("AudioHandler", () => {
             expect(states).toEqual([[AudioState.suspended], [AudioState.running]]);
         });
 
-        it("survives a state change when built without onAudioState or onNotice", () => {
-            new AudioHandler({ noSeek: true, cpuSpeed: 2000000 });
-
-            for (const context of contexts) {
-                context.state = "suspended";
-                expect(() => context.onstatechange()).not.toThrow();
-            }
-        });
-
         it("ships the chip's writes with the emulator's position on flush", async () => {
             const handler = makeHandler();
             const posted = await chipPosts();
@@ -397,6 +388,17 @@ describe("AudioHandler", () => {
 
             await vi.waitFor(() => expect(notices).toEqual([expect.stringContaining("Music 5000 will be silent")]));
             expect(states).toEqual([]);
+        });
+
+        it("survives its notice and a state change when built without onAudioState or onNotice", async () => {
+            stubAudio({ addModule: rejectModule("music5000") });
+
+            new AudioHandler({ noSeek: true, cpuSpeed: 2000000, hasMusic5000: true });
+
+            await vi.waitFor(() =>
+                expect(console.error).toHaveBeenCalledWith("Unable to initialise Music 5000 audio", expect.anything()),
+            );
+            expect(() => contexts[0].onstatechange()).not.toThrow();
         });
     });
 
