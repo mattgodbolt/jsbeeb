@@ -80,10 +80,11 @@ await beeb.keyboard.type("RUN\r");
   - `media`: `loadDisc(source, { drive })` resolves `{ name, ref }`; `loadTape(source)`, `ejectDisc(drive)`,
     `ejectTape()`, `loadBasic(source, { run })`. A source is any reference a link takes, or `{ name, bytes }`. A load
     that is awaited rejects, and fires no `mediaerror`.
-- Events, each an exported class with a static `type`: `notice` (`NoticeEvent`), `error` (`MachineErrorEvent`, the
-  machine threw while running and has stopped; thrown on to the page as well only when nothing listens), `mediaerror`
-  (`LoadFailureEvent`, for media `createBeeb` was given or a load nobody awaited), `audiostate`, `lights` and `reset`.
-  What happens before `createBeeb` resolves is dispatched in a task after, so a listener added then hears it.
+- Events: `notice`, `error`, `mediaerror`, `audiostate`, `lights` and `reset`, each an exported class whose static
+  type is its name. `error` (`MachineErrorEvent`) says the machine threw while running and has stopped; what it threw
+  goes on to the page as well only when nothing listens. `mediaerror` (`LoadFailureEvent`) is for media `createBeeb`
+  was given or a load nobody awaited. What happens before `createBeeb` resolves is dispatched in a task after, so a
+  listener added then hears it.
 - Audio: `createAudio()` makes a `BeebAudio`, an EventTarget that owns the audio contexts and worklets, with
   `resume()`, `state`, `audiostate` and `close()`. Machines given the same one share its contexts, each with its own
   sound chip and nodes, so a page that swaps machines keeps its sound running and its permission to play. Without
