@@ -832,6 +832,8 @@ export class Video {
         this.fieldCount++;
         this.dramRefresh?.endOfField();
         this.renderPending();
+        // The frame's displayed area has not ended: the vsync came first, or R6 is never reached.
+        if (this.dispEnabled & VDISPENABLE) this.lastDisplayedX = NaN;
         const painting = this.bitmapY >= MinPaintedFrameRows && this.dispEnabled & FRAMESKIPENABLE;
         if (painting) this.paint();
         // The clock that brought the flyback is the frame's first.
@@ -1208,8 +1210,6 @@ export class Video {
     }
 
     endOfFrame() {
-        // With R6 > R4 the frame's displayed area never ended.
-        if (this.dispEnabled & VDISPENABLE) this.lastDisplayedX = NaN;
         this.vertCounter = 0;
         this.firstScanline = true;
         this.nextLineStartAddr = (this.regs[13] | (this.regs[12] << 8)) & 0x3fff;

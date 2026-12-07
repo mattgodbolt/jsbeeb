@@ -131,6 +131,8 @@ async function machineNotingAreas(model) {
 const UnlitFootRows = { 3: 4, 6: 4 };
 const TeletextNewBackground = 0x9d;
 const CyclesPerScanline = 128;
+const CrtcAddress = 0xfe00;
+const CrtcData = 0xfe01;
 
 describe("where the displayed area lands in the framebuffer", () => {
     const standard = { x: 200, y: 64, width: 640, height: 512 };
@@ -149,8 +151,6 @@ describe("where the displayed area lands in the framebuffer", () => {
         ["B-DFS1.2", "*TV 254\nMODE 1", 1, { ...standard, y: 96 }],
         ["B-DFS1.2", "MODE 1:VDU 23,0,2,96;0;0;0;", 1, { ...standard, x: 216 }],
         ["B-DFS1.2", "MODE 1:VDU 23,0,7,33;0;0;0;", 1, { ...standard, y: 80 }],
-        ["B-DFS1.2", "MODE 1:VDU 23,0,6,40;0;0;0;", 1, null],
-        ["B-DFS1.2", "MODE 1:VDU 23,0,7,20;0;0;0;", 1, null],
         ["Master", "MODE 0", 0, standard],
         ["Master", "MODE 7", 7, teletext],
         ["Master", "*TV 3\nMODE 1", 1, { ...standard, y: 16 }],
@@ -167,6 +167,24 @@ describe("where the displayed area lands in the framebuffer", () => {
         if (!expected) return;
         const unlitFootRows = UnlitFootRows[mode] ?? 0;
         expect(litArea(video.frame.fb32)).toEqual({ ...expected, height: expected.height - unlitFootRows });
+    });
+
+    it.each([
+        [6, 40],
+        [7, 20],
+    ])("is unknown from the first paint on after R%i becomes %i", async (register, value) => {
+        const { machine, painted } = await machineNotingAreas("B-DFS1.2");
+        await machine.type("MODE 1");
+        await machine.runUntilInput();
+        await machine.runUntilVblank();
+        expect(painted.at(-1)).toEqual(standard);
+
+        machine.writebyte(CrtcAddress, register);
+        machine.writebyte(CrtcData, value);
+        painted.length = 0;
+        await machine.runUntilVblank();
+        await machine.runUntilVblank();
+        expect(painted).toEqual([null, null]);
     });
 
     it("is unknown until a frame is drawn from its start", async () => {
