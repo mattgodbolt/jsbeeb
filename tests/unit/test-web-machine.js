@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Machine, buildEmulationConfig } from "../../src/web/machine.js";
 import { nullIo } from "../../src/machine-spec.js";
-import { findModel, TubeModel } from "../../src/models.js";
+import { CoProcessor, findModel, TubeModel } from "../../src/models.js";
 import { Printer } from "../../src/printer.js";
 import { NoticeEvent } from "../../src/notice.js";
 import { ReplayHistory } from "../../src/replay.js";
@@ -42,10 +42,17 @@ describe("buildEmulationConfig", () => {
     });
 
     it.each([
-        ["B-DFS1.2", TubeModel],
-        ["Master", findModel("Tube65C102")],
-    ])("fits a %s with the co-processor its model takes", (name, tube) => {
-        expect(build({ model: findModel(name), fittings: { tube: true } }).tube).toBe(tube);
+        ["B-DFS1.2", true, TubeModel],
+        ["Master", true, findModel("Tube65C102")],
+        ["B-DFS1.2", CoProcessor.turbo65c102, findModel("Tube65C102")],
+        ["Master", CoProcessor.tube6502, TubeModel],
+        ["Atom-Tape", CoProcessor.tube6502, null],
+    ])("fits a %s asking for co-processor %o with the one it names", (name, tube, fitted) => {
+        expect(build({ model: findModel(name), fittings: { tube } }).tube).toBe(fitted);
+    });
+
+    it("refuses a co-processor it does not know", () => {
+        expect(() => build({ fittings: { tube: "Z80" } })).toThrow("Unknown co-processor: Z80");
     });
 
     it.each([

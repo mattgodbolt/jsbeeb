@@ -5,10 +5,12 @@ import {
     snapshotToJSON,
     snapshotFromJSON,
     isSameModel,
+    machineMismatch,
     snapshotMedia,
 } from "../../src/snapshot.js";
 import { DiscLayout } from "../../src/disc.js";
-import { TEST_6502, TEST_65C12 } from "../../src/models.js";
+import { CoProcessor, findModel, TEST_6502, TEST_65C12 } from "../../src/models.js";
+import { fake6502 } from "../../src/fake6502.js";
 import { ssdDisc } from "../helpers/disc-builders.js";
 import { RomBankBytes } from "../../src/6502.js";
 import { machineWithRealChips } from "./helpers.js";
@@ -111,6 +113,32 @@ describe("Snapshot coordinator", () => {
             fitted.amxMouse.move(40, -40);
             restoreSnapshot(fitted, model, createSnapshot(cpu, model));
             expect(fitted.amxMouse.snapshotState()).toMatchObject({ x: { pending: 0 }, y: { pending: 0 } });
+        });
+    });
+
+    describe("machineMismatch", () => {
+        const Turbo = { coProcessor: true, coProcessorModel: CoProcessor.turbo65c102 };
+        it.each([
+            ["B-DFS1.2", false, {}, null],
+            ["B-DFS1.2", true, { coProcessor: true }, null],
+            ["Master", true, { coProcessor: true }, null],
+            [
+                "Master",
+                CoProcessor.tube6502,
+                { coProcessor: true },
+                /taken with a Tube65C102 but this machine has a Tube65C02/,
+            ],
+            ["B-DFS1.2", true, Turbo, /taken with a Tube65C102 but this machine has a Tube65C02/],
+            ["B-DFS1.2", CoProcessor.turbo65c102, Turbo, null],
+        ])("on a %s with co-processor %o, a snapshot with %o: %s", (name, tube, fields, mismatch) => {
+            const machineModel = findModel(name);
+            const found = machineMismatch(fake6502(machineModel, { tube }), machineModel, {
+                model: machineModel.name,
+                coProcessor: false,
+                ...fields,
+            });
+            if (mismatch) expect(found).toMatch(mismatch);
+            else expect(found).toBeNull();
         });
     });
 
@@ -286,14 +314,17 @@ describe("Snapshot coordinator", () => {
 
     describe("co-processor", () => {
         it("records that no co-processor was fitted", () => {
-            expect(createSnapshot(cpu, model).coProcessor).toBe(false);
+            const snapshot = createSnapshot(cpu, model);
+            expect(snapshot.coProcessor).toBe(false);
+            expect(snapshot).not.toHaveProperty("coProcessorModel");
         });
 
-        it("records a fitted co-processor and its state", () => {
-            const tubeCpu = machineWithRealChips(TEST_6502, { tube: true });
+        it("records a fitted co-processor, which one, and its state", () => {
+            const tubeCpu = machineWithRealChips(TEST_6502, { tube: CoProcessor.turbo65c102 });
             const snapshot = createSnapshot(tubeCpu, model);
 
             expect(snapshot.coProcessor).toBe(true);
+            expect(snapshot.coProcessorModel).toBe(CoProcessor.turbo65c102);
             expect(snapshot.state.tube.ula).toBeDefined();
         });
     });
