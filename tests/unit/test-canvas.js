@@ -309,13 +309,6 @@ describe("low latency canvas", () => {
 
         expect(element.asked[0]).toMatchObject({ desynchronized: desync, preserveDrawingBuffer: true });
     });
-
-    it("survives a context that reports no attributes at all", () => {
-        const gl = recordingGl();
-        gl.getContextAttributes = () => null;
-
-        expect(() => new GlCanvas(attributeRecordingElement(gl), PassthroughFilter)).not.toThrow();
-    });
 });
 
 describe("phosphor persistence", () => {
@@ -522,7 +515,6 @@ describe("Canvas", () => {
             createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
             putImageData: () => {},
             drawImage: vi.fn(),
-            getContextAttributes: () => ({}),
         };
     }
 

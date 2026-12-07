@@ -68,17 +68,6 @@ export function persistenceSettings() {
     });
 }
 
-// The hint asks the browser to skip the renderer compositor queue and hand the buffer straight to
-// the display controller, saving a frame or so of output latency. It is only a hint, so read back
-// what we actually got.
-// https://developer.chrome.com/blog/desynchronized
-function reportDesynchronized(ctx, asked) {
-    // A lost context returns null here rather than an attributes object.
-    const honoured = ctx.getContextAttributes?.()?.desynchronized ?? false;
-    if (!asked) console.log("Low latency canvas turned off");
-    else console.log(`Low latency canvas ${honoured ? "in use" : "not available"}`);
-}
-
 export class Canvas {
     get renderer() {
         return "canvas2d";
@@ -92,7 +81,6 @@ export class Canvas {
     constructor(canvas, lowLatency = true) {
         this.ctx = canvas.getContext("2d", { alpha: false, desynchronized: lowLatency });
         if (this.ctx === null) throw new Error("Unable to get a 2D context");
-        reportDesynchronized(this.ctx, lowLatency);
         this.ctx.fillStyle = "black";
         this.ctx.fillRect(0, 0, 1024, 625);
         this.backBuffer = window.document.createElement("canvas");
@@ -193,7 +181,6 @@ export class GlCanvas {
         if (!gl) {
             throw new Error("Unable to create a GL context");
         }
-        reportDesynchronized(gl, lowLatency);
         const checkedGl = webglDebug.makeDebugContext(gl, function (err, funcName) {
             throw new Error("Problem creating GL context: " + webglDebug.glEnumToString(err) + " in " + funcName);
         });
@@ -274,8 +261,6 @@ export class GlCanvas {
             this.dispose();
             throw e;
         }
-
-        console.log("GL Canvas set up");
     }
 
     /**
