@@ -1072,6 +1072,7 @@ describe("MachineSession keyboard and media facets", () => {
         const id = session.addBreakpoint("execute", 0xffee);
         await type("X");
         session.removeBreakpoint(id);
+        expect(session.typingPending).toBe(true);
     }
 
     it.each([
@@ -1153,17 +1154,18 @@ describe("MachineSession keyboard and media facets", () => {
 
     it("names what it loaded, ejects it, and maps keys through the layout it is given", async () => {
         const session = byFacet;
-        const disc = { name: "Welcome.ssd", bytes: readFileSync(WelcomeDisc) };
-        expect(await session.media.loadDisc(disc, { drive: 1 })).toEqual({
-            name: "Welcome.ssd",
-            ref: null,
-            ignored: [],
-        });
+        const zip = { name: "test-ssd.zip", bytes: readFileSync(path.join(RepoRoot, "tests/unit/zip/test-ssd.zip")) };
+        const spacedTape = path.join(folder, "My Tape.uef");
+        await copyFile(WelcomeTape, spacedTape);
+        expect(await session.media.loadDisc(zip, { drive: 1 })).toEqual({ name: "test.ssd", ref: null, ignored: [] });
         expect(await session.media.loadDisc("elite.ssd")).toEqual({ name: "elite.ssd", ref: "elite.ssd", ignored: [] });
-        session.media.ejectDisc(0);
+        const tapeRef = pathToFileURL(spacedTape).href;
+        expect(await session.media.loadTape(tapeRef)).toEqual({ name: "My Tape.uef", ref: tapeRef, ignored: [] });
+        const tape = { name: "Welcome.uef", bytes: readFileSync(WelcomeTape) };
+        expect(await session.media.loadTape(tape)).toEqual({ name: "Welcome.uef", ref: null, ignored: [] });
+        session.media.ejectDisc();
         session.media.ejectDisc(1);
         expect(saved(session)).toBeUndefined();
-        await session.media.loadTape("Welcome.uef");
         session.media.ejectTape();
         expect(deck(session).tape).toBe(false);
 
@@ -1172,8 +1174,8 @@ describe("MachineSession keyboard and media facets", () => {
         expect(session.keyboard.layout).toBe(KeyLayout.gaming);
         session.keyboard.keyDown(keyCodes.BACK_QUOTE);
         expect(session.keyboard.held()).toEqual([BBC.ESCAPE]);
-        session.keyboard.releaseAll();
         session.keyboard.layout = KeyLayout.physical;
+        expect(session.keyboard.held()).toEqual([]);
     });
 });
 

@@ -3,6 +3,16 @@ import { loadData } from "./loader.js";
 import { openIfZip } from "./media-resolver.js";
 
 /**
+ * A disc a save file carries whole, as the page carries one from the user's own computer: its bytes are copied out
+ * of any Buffer, whose own toJSON would win over snapshotToJSON's encoding.
+ */
+export function carriedDisc(name, data, layout) {
+    const disc = discFor(name, data, undefined, layout);
+    disc.setOriginalImage(new Uint8Array(data));
+    return disc;
+}
+
+/**
  * `session.keyboard`: the members a web `Beeb`'s keyboard has, over the session's own methods, plus the matrix keys
  * only a session offers.
  */
@@ -45,7 +55,9 @@ export class SessionKeyboard {
         return this._session._machine.processor.keyLayout;
     }
 
+    /** Releases the keys held first, as they were pressed through the layout before. */
     set layout(layout) {
+        this._session._keyboard.clearKeys();
         this._session._machine.processor.setKeyLayout(layout);
     }
 
@@ -81,11 +93,8 @@ export class SessionMedia {
      */
     async loadDisc(source, { drive = 0 } = {}) {
         if (typeof source === "string") return { ...(await this._session.loadDiscImage(source, drive)), ref: source };
-        // A copy, as a Buffer's own toJSON would win over snapshotToJSON's encoding of the bytes a save file carries.
-        const { name, data, ignored } = openIfZip(source.name, new Uint8Array(source.bytes));
-        const disc = discFor(name, data);
-        disc.setOriginalImage(data);
-        this._session._putDisc(drive, disc, undefined);
+        const { name, data, ignored } = await openIfZip(source.name, source.bytes);
+        this._session._putDisc(drive, carriedDisc(name, data), undefined);
         return { name, ref: null, ignored };
     }
 
@@ -96,13 +105,13 @@ export class SessionMedia {
     async loadTape(source) {
         const { name, data, ignored } =
             typeof source === "string"
-                ? await this._session.mediaResolver().resolve("tape", source)
-                : openIfZip(source.name, source.bytes);
+                ? await this._session._resolveMedia("tape", source)
+                : await openIfZip(source.name, source.bytes);
         await this._session.loadTape(name, data);
         return { name, ref: typeof source === "string" ? source : null, ignored };
     }
 
-    ejectDisc(drive) {
+    ejectDisc(drive = 0) {
         this._session._putDisc(drive, undefined, undefined);
     }
 

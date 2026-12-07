@@ -28,7 +28,7 @@ import { cycleCount } from "./lockstep.js";
 import { FramesPerSecond } from "./emulation-tick.js";
 import { FsStore } from "./vdfs-fs-store.js";
 import { assertSnapshotFits, createSnapshot, reloadSnapshotDiscs, restoreSnapshot, snapshotMedia } from "./snapshot.js";
-import { SessionKeyboard, SessionMedia } from "./session-facets.js";
+import { SessionKeyboard, SessionMedia, carriedDisc } from "./session-facets.js";
 
 // BBC framebuffer is 1024×625 pixels
 const FB_WIDTH = 1024;
@@ -168,9 +168,9 @@ export class MachineSession {
         this._historySizes = { recent: 0, seconds: 0 };
         this._historyRings = [];
 
-        /** The keyboard as a web `Beeb` has it; the session's own key methods stay, and do the same. */
+        /** The keyboard as a web `Beeb` has it, over the session's own key methods. */
         this.keyboard = new SessionKeyboard(this);
-        /** Discs, tapes and BASIC as a web `Beeb` has them; the session's own load methods stay. */
+        /** Discs, tapes and BASIC as a web `Beeb` has them, over the session's own load methods. */
         this.media = new SessionMedia(this);
     }
 
@@ -914,17 +914,21 @@ export class MachineSession {
     }
 
     async _resolveDisc(ref, layout) {
-        const resolved = await this.mediaResolver().resolve("disc", ref);
-        const { data, ignored } = resolved;
+        const { name, data, ignored } = await this._resolveMedia("disc", ref);
         const isHostFile = splitImage(ref).schema === "file";
+        return {
+            disc: isHostFile ? carriedDisc(name, data, layout) : fdc.discFor(name, data, undefined, layout),
+            name,
+            ignored,
+        };
+    }
+
+    /** `{ name, data, ignored }` for `ref`, a file on this computer named as its file name is written. */
+    async _resolveMedia(kind, ref) {
+        const resolved = await this.mediaResolver().resolve(kind, ref);
         // The resolver names a file by its URL's last segment, still percent-encoded; a zip's image keeps its own name.
-        const urlNamed = isHostFile && resolved.name === new URL(ref).pathname.split("/").pop();
-        const name = urlNamed ? basename(fileURLToPath(ref)) : resolved.name;
-        const disc = fdc.discFor(name, data, undefined, layout);
-        // A file on this computer means nothing to the page, so a save file carries its bytes, copied out of the
-        // Buffer the resolver gives, whose own toJSON would win over snapshotToJSON's encoding.
-        if (isHostFile) disc.setOriginalImage(new Uint8Array(data));
-        return { disc, name, ignored };
+        const urlNamed = splitImage(ref).schema === "file" && resolved.name === new URL(ref).pathname.split("/").pop();
+        return urlNamed ? { ...resolved, name: basename(fileURLToPath(ref)) } : resolved;
     }
 
     _putDisc(drive, disc, ref) {
