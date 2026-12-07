@@ -1,3 +1,5 @@
+import { withInitialBytes } from "./cmos.js";
+
 // The Master Compact's PCD8572: 128 bytes of I2C EEPROM, which MOS 5.x reads and writes as its CMOS RAM, bit-banged
 // on system VIA PB5 (clock) and PB4 (data). Datasheet:
 // https://github.com/bitshifters/bbc-documents/blob/master/ICs/PCD8572%20EEPROM%20(128%20x%208)/PCD8572-Microchip.pdf
@@ -54,9 +56,12 @@ export class Pcd8572 {
      * @param {{load(): number[] | null, save(data: number[]): void} | null} persistence where the chip's bytes are
      *   kept between pages, as cmos.js's `localStoragePersistence` gives
      * @param {{stationId: number} | null} [econet] fitted Econet, whose station number the chip is given
+     * @param {Record<number, number> | null} [initial] bytes over the defaults when `persistence` holds nothing, at
+     *   their EEPROM addresses, which are the MOS's CMOS byte numbers
      */
-    constructor(persistence, econet) {
-        this.store = persistence?.load() ?? [...defaultEeprom];
+    constructor(persistence, econet, initial = null) {
+        const initialised = withInitialBytes(defaultEeprom, initial, 0);
+        this.store = persistence?.load() ?? initialised;
         this.persistence = persistence;
         if (econet) this.store[EconetStationByte] = econet.stationId;
         // As in Cmos: a replay keeps no writes, and `kept` is what the next page loads.

@@ -51,6 +51,7 @@ const OptionGroups = {
     display: { mode: DisplayMode.rgb, replaceCanvas: false },
     sound: { output: DefaultAudioOutput, speakerAmount: 1, muted: false, discNoise: true },
     drives: { tracks: Object.freeze([DriveTracks.auto, DriveTracks.auto]) },
+    cmos: { store: null, initial: null },
     tuning: {
         cpuMultiplier: 1,
         tubeCpuMultiplier: undefined,
@@ -67,7 +68,7 @@ const OptionGroups = {
 };
 const EconetDefaults = { stationId: DefaultStationId };
 const MidiDefaults = { address: undefined, interrupt: undefined, output: undefined };
-const TopLevelOptions = ["canvas", "model", "cmos", ...Object.keys(OptionGroups)];
+const TopLevelOptions = ["canvas", "model", ...Object.keys(OptionGroups)];
 
 /** `given` over `defaults`, an undefined or null value taking the default; a key `defaults` lacks is an error. */
 function withDefaults(name, given, defaults) {
@@ -89,7 +90,7 @@ function resolveOptions(options) {
     const { econet, midi } = groups.fittings;
     groups.fittings.econet = econet && withDefaults("fittings.econet", econet, EconetDefaults);
     groups.fittings.midi = midi && withDefaults("fittings.midi", midi, MidiDefaults);
-    return { canvas: options.canvas, model: options.model, cmos: options.cmos ?? null, ...groups };
+    return { canvas: options.canvas, model: options.model, ...groups };
 }
 
 /**
@@ -148,9 +149,9 @@ function resolveOptions(options) {
  * @param {object} [options.sound] `output`, an AudioOutputs (the speaker); `speakerAmount` (1); `muted`, making no
  *   audio context (no); `discNoise` (on)
  * @param {object} [options.drives] `tracks`, each drive's 40/80 switch, a DriveTracks (auto)
- * @param {{ load: () => object | null, save: (store: object) => void } | null} [options.cmos] where the CMOS is kept,
- *   `load` giving the store of the chip the model has (a Compact's EEPROM as `EepromStorageFormat` parses it); in
- *   memory by default
+ * @param {object} [options.cmos] `store`, `{ load, save }` keeping the CMOS between pages, `load` giving the store of
+ *   the chip the model has (a Compact's EEPROM as `EepromStorageFormat` parses it), in memory when null; `initial`,
+ *   CMOS bytes for when the store holds none, as `cmosFor` in machine-spec.js numbers them (none)
  * @param {object} [options.tuning] debugging and performance settings, not part of the kept API
  * @returns {BuiltMachine}
  */

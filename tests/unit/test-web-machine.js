@@ -90,7 +90,7 @@ describe("Machine", () => {
             fittings: {},
             keyLayout: "physical",
             cpuMultiplier: 1,
-            cmos: null,
+            cmos: { store: null, initial: null },
             userPort: {},
             printer: { attach: vi.fn() },
             speechOutput: { onTransmit: vi.fn() },
@@ -130,10 +130,10 @@ describe("Machine", () => {
         const masterBytes = Array.from({ length: 64 }, (_, address) => address);
         const compactBytes = Array.from({ length: 128 }, (_, address) => 0xff - address);
         deps.model = findModel("MasterCompact");
-        deps.cmos = { load: () => compactBytes, save() {} };
+        deps.cmos = { store: { load: () => compactBytes, save() {} } };
         expect(make().cmos.inspect().bytes).toEqual(compactBytes);
         deps.model = findModel("Master");
-        deps.cmos = { load: () => masterBytes, save() {} };
+        deps.cmos = { store: { load: () => masterBytes, save() {} } };
         expect(make().cmos.inspect().registers[MasterSettingsRegister]).toBe(masterBytes[MasterSettingsRegister]);
     });
 

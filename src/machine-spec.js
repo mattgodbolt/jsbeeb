@@ -56,9 +56,18 @@ export function machineSpec(overrides = {}) {
     });
 }
 
-/** The CMOS RAM `model` has, the Compact's EEPROM or else the Master's clock chip, keeping its settings in `persistence`. */
-export function cmosFor(model, persistence, econet) {
-    return model?.hasEeprom ? new Pcd8572(persistence, econet) : new Cmos(persistence, model?.cmosOverride, econet);
+/**
+ * The CMOS RAM `model` has, the Compact's EEPROM or else the Master's clock chip, keeping its settings in `persistence`.
+ * `initial` sets bytes when `persistence` holds none, numbered as the MOS's `CMOSBytes` from 0: on the Compact the
+ * EEPROM address, on the Master the RTC register less &0E. It goes over the model's defaults and `cmosOverride`, and
+ * the Econet station goes over it. A byte the chip lacks, or any on a model with no CMOS, throws.
+ */
+export function cmosFor(model, persistence, econet, initial = null) {
+    if (initial && !model?.isMaster)
+        throw new Error(`The ${model?.name ?? "machine"} has no CMOS RAM or EEPROM to set`);
+    return model?.hasEeprom
+        ? new Pcd8572(persistence, econet, initial)
+        : new Cmos(persistence, model?.cmosOverride, econet, initial);
 }
 
 const Music5000Rom = "ample.rom";
@@ -103,13 +112,14 @@ export function romsForFittings({
 
 /** Peripherals that go nowhere, for a machine run headless; `econet` is fitted if given. `model` picks the CMOS RAM,
  * so a Compact needs it for its EEPROM, and applies its CMOS override; the chip keeps its settings in
- * `cmosPersistence` if given. */
+ * `cmosPersistence` if given, and starts with `cmosInitial` as `cmosFor` takes it. */
 export function nullIo({
     video = new FakeVideo(),
     soundChip = new FakeSoundChip(),
     econet = null,
     model = null,
     cmosPersistence,
+    cmosInitial = null,
 } = {}) {
     return {
         video,
@@ -117,7 +127,7 @@ export function nullIo({
         ddNoise: new FakeDdNoise(),
         relayNoise: new FakeRelayNoise(),
         music5000: new FakeMusic5000(),
-        cmos: cmosFor(model, cmosPersistence, econet),
+        cmos: cmosFor(model, cmosPersistence, econet, cmosInitial),
         econet,
     };
 }
