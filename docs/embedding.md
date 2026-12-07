@@ -80,8 +80,8 @@ await beeb.keyboard.type("RUN\r");
     overtaken by another `type`, cut off by a reset or `loadSnapshot`, or by `destroy()`. `keyDown(key, shift)` and
     `keyUp(key)`, a key named by its `KeyboardEvent.code`, or in the natural layout by the character it types;
     `releaseAll()`, `typing`, `cancelTyping()`, and `layout`, a `KeyLayout`. Keys pressed while it types are
-    dropped, and held keys are let go as the page's are: on typing, a change of layout, and focus leaving the key
-    target or the window.
+    dropped, and held keys are let go as the page's are: on typing, a change of layout, focus leaving the key target
+    or the window, and `destroy()`.
   - `media`: `loadDisc(source, { drive })` resolves `{ name, ref }`; `loadTape(source)`, `ejectDisc(drive)`,
     `ejectTape()`, `loadBasic(source, { run })`. A source is any reference a link takes, or `{ name, bytes }`. These
     loads reject when they fail, and fire no `mediaerror`.
