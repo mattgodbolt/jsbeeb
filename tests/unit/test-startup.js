@@ -112,7 +112,7 @@ describe("startAsTheUrlAsks", () => {
             drive0: new MediaSlots({}).drive(0),
             renderer: "webgl",
             noteStart: (details) => log.push(["noteStart", details]),
-            operations: { boot: (boot, { text }) => log.push(boot === Boot.type ? [boot, text] : boot) },
+            beeb: { boot: (boot, { text }) => log.push(boot === Boot.type ? [boot, text] : boot) },
             dbgr: { setPatch: (patch) => log.push(["patch", patch]) },
             snapshots: {
                 restorePendingState: async () => {

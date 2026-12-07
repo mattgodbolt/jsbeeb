@@ -41,7 +41,7 @@ describe("Rewind on a real machine", () => {
             loop,
             history,
             arrangement: new PanelArrangement(() => window.localStorage),
-            operations: new EventTarget(),
+            beeb: new EventTarget(),
         });
         for (let frame = 1; frame <= Seconds * FramesPerSecond; frame++) {
             if (frame === KeyDownFrame) machine.keyDown(keyCodes.A);

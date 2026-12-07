@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { NoticeEvent } from "../../src/notice.js";
 import { AudioStateEvent } from "../../src/web/audio-handler.js";
 import { LightsEvent } from "../../src/web/lights.js";
-import { LoadFailureEvent } from "../../src/web/machine-operations.js";
+import { LoadFailureEvent } from "../../src/web/beeb.js";
 import { filesUnder, RepoRoot } from "../helpers/repo-files.js";
 
 const sources = (folder) =>

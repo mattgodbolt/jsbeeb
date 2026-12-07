@@ -7,7 +7,7 @@ import { Drives } from "./drives.js";
 import { EmulationLoop, TickEvent } from "./emulation-loop.js";
 import { KeyboardSetup } from "./keyboard-setup.js";
 import { fittingsFor, Machine } from "./machine.js";
-import { LoadFailureEvent, MachineOperations } from "./machine-operations.js";
+import { LoadFailureEvent, Beeb } from "./beeb.js";
 import { MediaLoader } from "./media-loader.js";
 import { SpeechOutput } from "./speech-output.js";
 import { DisplayMode } from "./canvas.js";
@@ -109,7 +109,7 @@ function resolveOptions(options) {
  * @property {AnalogueInputs} inputs which offers each click on the screen as a ScreenClickEvent
  * @property {Printer} printer
  * @property {SpeechOutput} speechOutput
- * @property {MachineOperations} operations what is done to the machine as a whole: starting and booting it, resets,
+ * @property {Beeb} beeb the machine as a whole: initialising and booting it, resets,
  *   saving and restoring its state, and its lights; and where the machine says what it has to say, as a NoticeEvent,
  *   LoadFailureEvent, AudioStateEvent or MicrophoneEvent
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
@@ -122,8 +122,8 @@ function resolveOptions(options) {
  * Builds the running machine on a canvas: the picture, the sound, the processor with everything bolted to it, the
  * loop that runs it in real time, its keyboard and analogue inputs, and its drives and media. It touches no page
  * element but those it is given, and no storage but what `cmos.store` gives; what it has to say is dispatched on
- * `operations`, what it said while being built in a microtask after it returns, so a listener added straight away hears
- * it. `operations.start()` starts it, `operations.boot()` boots it, and the loop's `go()` runs it.
+ * `beeb`, what it said while being built in a microtask after it returns, so a listener added straight away hears
+ * it. `beeb.initialise()` loads its ROMs and media, `beeb.boot()` boots it, and the loop's `go()` runs it.
  *
  * `dispose()` removes its listeners on the page, the keyboard target and the monitor; lets go of a pointer lock and
  * the microphone; closes its audio contexts; clears its timers, a paste being typed and the canvas's GL objects; puts
@@ -179,7 +179,7 @@ export function buildMachine(options) {
     try {
         const parts = assemble({ ...resolveOptions(options), report, onDispose: (release) => releases.push(release) });
         queueMicrotask(() => {
-            reportTo = parts.operations;
+            reportTo = parts.beeb;
             for (const event of reported.splice(0)) report(event);
         });
         return { ...parts, dispose };
@@ -364,7 +364,7 @@ function assemble({
     if (input.microphoneChannel !== undefined) later(MicrophoneSetupDelayMs, () => inputs.setupMicrophone());
     inputs.updateAdcSources(input.mouseJoystick, input.microphoneChannel);
 
-    const operations = new MachineOperations({
+    const beeb = new Beeb({
         machine,
         processor,
         model,
@@ -388,7 +388,7 @@ function assemble({
         inputs,
         printer,
         speechOutput,
-        operations,
+        beeb,
         onAnyKeyDown,
     };
 }

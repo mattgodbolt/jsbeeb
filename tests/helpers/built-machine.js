@@ -38,7 +38,7 @@ export function built({ input, tuning, sound, ...options } = {}) {
 /** As `built`, started and running. */
 export async function runningMachine(options) {
     const parts = built(options);
-    await parts.operations.start();
+    await parts.beeb.initialise();
     parts.loop.go();
     return parts;
 }

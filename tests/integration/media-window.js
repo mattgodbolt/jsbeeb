@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MediaLoader } from "../../src/web/media-loader.js";
 import { SnapshotUI } from "../../src/web/snapshot-ui.js";
-import { MachineOperations } from "../../src/web/machine-operations.js";
+import { Beeb } from "../../src/web/beeb.js";
 import { snapshotFromJSON, snapshotToJSON } from "../../src/snapshot.js";
 import { MediaWindow } from "../../src/web/media-window.js";
 import { SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
@@ -102,9 +102,9 @@ describe("the media window against a real machine", () => {
     const withOperations = ({ machine, urlState, media }, modals) => {
         const { processor, model } = machine;
         const loop = Object.assign(new EventTarget(), { hold: () => () => {}, replacingState: () => {} });
-        const operations = new MachineOperations({ processor, model, loop, media });
-        const ui = new SnapshotUI({ operations, processor, model, video: { paint: vi.fn() }, urlState, modals, loop });
-        return { operations, ui };
+        const beeb = new Beeb({ processor, model, loop, media });
+        const ui = new SnapshotUI({ beeb, processor, model, video: { paint: vi.fn() }, urlState, modals, loop });
+        return { beeb, ui };
     };
     const text = (el) => el.textContent.replace(/\s+/g, " ").trim();
     const search = async (query) => {
@@ -204,13 +204,13 @@ describe("the media window against a real machine", () => {
         const parts = await setUp();
         const { machine, urlState, drives, media, mediaWindow } = parts;
         const modals = { showError: vi.fn() };
-        const { operations, ui } = withOperations(parts, modals);
+        const { beeb, ui } = withOperations(parts, modals);
         mediaWindow.open();
         await search("elite");
         document.querySelector("#media-list .media-row-main").click();
         await vi.waitFor(() => expect(machine.processor.fdc.drives[0].disc?.name).toBe("elite.ssd"));
         await machine.runUntilInput();
-        const snapshot = operations.snapshot();
+        const snapshot = beeb.saveSnapshot();
 
         media.slots.eject(media.slots.drive(0));
         mediaWindow.open();
@@ -220,7 +220,7 @@ describe("the media window against a real machine", () => {
         drives.setTracksPerStep(0, 2);
         expect(urlState.params.drive0Tracks).toBe("40");
 
-        await operations.restore(snapshot);
+        await beeb.loadSnapshot(snapshot);
         expect(machine.processor.fdc.drives[0].disc.name).toBe("elite.ssd");
         expect(urlState.params.disc1).toBe("elite.ssd");
         const bay = document.querySelector('.bay[data-drive="0"]');
@@ -307,7 +307,7 @@ describe("the media window against a real machine", () => {
                 },
             });
             const { machine, media } = parts;
-            const { operations, ui } = withOperations(parts, {
+            const { beeb, ui } = withOperations(parts, {
                 showError: (_, error) => {
                     throw error;
                 },
@@ -326,7 +326,7 @@ describe("the media window against a real machine", () => {
                     capture.stop();
                     return seen.join("\n");
                 },
-                save: () => snapshotToJSON(operations.snapshot()),
+                save: () => snapshotToJSON(beeb.saveSnapshot()),
                 restore: async (json) =>
                     expect(await ui.loadStateFromFile(null, new TextEncoder().encode(json).buffer)).toBe(true),
             };

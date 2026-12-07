@@ -355,22 +355,11 @@ export class KeyPresses {
  * as many fingers as the screen reports.
  */
 export class TouchKeyboard {
-    constructor({
-        processor,
-        model,
-        keyboard,
-        layout,
-        loop,
-        operations,
-        forced,
-        openMedia,
-        onAnyKeyDown,
-        gamepadRemaps,
-    }) {
+    constructor({ processor, model, keyboard, layout, loop, beeb, forced, openMedia, onAnyKeyDown, gamepadRemaps }) {
         const start = touchKeyboardStart(forced, (query) => window.matchMedia(query).matches);
         if (!start) return;
         this.processor = processor;
-        this.operations = operations;
+        this.beeb = beeb;
         this.model = model;
         this.layout = layout;
         this.loop = loop;
@@ -397,7 +386,7 @@ export class TouchKeyboard {
         window.addEventListener("pointercancel", (evt) => this.release(evt));
         window.addEventListener("blur", () => this.releaseAll());
         loop.addEventListener(TickEvent.type, () => this.presses.sendDueReleases(this.machineMs()));
-        operations.addEventListener(LightsEvent.type, ({ lit }) => this.syncLeds(lit));
+        beeb.addEventListener(LightsEvent.type, ({ lit }) => this.syncLeds(lit));
         this.landscapePhone = window.matchMedia(LandscapePhoneQuery);
         this.landscapePhone.addEventListener("change", () => {
             this.releaseAll();
@@ -637,7 +626,7 @@ export class TouchKeyboard {
         const layer = landscape ? "pad" : this.portraitLayer;
         this.root.hidden = !this.open;
         this.toggle.hidden = this.open;
-        this.syncLeds(this.operations.lights);
+        this.syncLeds(this.beeb.lights);
         this.root.classList.toggle(LandscapeClass, landscape);
         this.root.classList.toggle(OnPadClass, layer === "pad");
         for (const el of this.layers) el.hidden = el.dataset.name !== layer;

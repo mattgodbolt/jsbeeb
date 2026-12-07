@@ -7,7 +7,7 @@ import { FakeMusic5000 } from "../../src/music5000.js";
 import { describeRef } from "../../src/web/media-catalogue.js";
 import { MicrophoneEvent, MicrophoneState, ScreenClickEvent } from "../../src/web/analogue-inputs.js";
 import { AudioStateEvent } from "../../src/web/audio-handler.js";
-import { LoadFailureEvent } from "../../src/web/machine-operations.js";
+import { LoadFailureEvent } from "../../src/web/beeb.js";
 import { NoticeEvent } from "../../src/notice.js";
 import { DefaultStationId } from "../../src/econet.js";
 import { buildMachine } from "../../src/web/build-machine.js";
@@ -85,11 +85,10 @@ describe("buildMachine", () => {
         const named = ({ on, type }) =>
             `${on === window ? "window" : on === document ? "document" : on.localName} ${type}`;
 
-        /** What the machine says on `operations` as each of `kinds` of event: a notice whole, or a state. */
-        const hearing = ({ operations }, ...kinds) => {
+        /** What the machine says on `beeb` as each of `kinds` of event: a notice whole, or a state. */
+        const hearing = ({ beeb }, ...kinds) => {
             const said = [];
-            for (const kind of kinds)
-                operations.addEventListener(kind.type, (event) => said.push(event.state ?? event));
+            for (const kind of kinds) beeb.addEventListener(kind.type, (event) => said.push(event.state ?? event));
             return said;
         };
 
@@ -104,7 +103,7 @@ describe("buildMachine", () => {
             stubWebAudio();
             const canvas = document.body.appendChild(document.createElement("canvas"));
             const parts = buildMachine({ canvas, model: findModel("B-DFS1.2") });
-            await parts.operations.start();
+            await parts.beeb.initialise();
             parts.loop.go();
             await runsOn(parts);
             canvas.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA", key: "a", keyCode: 65 }));

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { InitialisedEvent, MachineOperations, ResetEvent } from "../../src/web/machine-operations.js";
+import { InitialisedEvent, Beeb, ResetEvent } from "../../src/web/beeb.js";
 import { Boot } from "../../src/web/autoboot.js";
 import { ReplacingStateEvent, TickEvent } from "../../src/web/emulation-loop.js";
 import { SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
@@ -22,7 +22,7 @@ const TypingDelayMs = 1000;
 const ShiftHoldMs = 1000;
 const Text = { text: "PRINT 1\n" };
 
-describe("MachineOperations", () => {
+describe("Beeb", () => {
     afterEach(teardownDom);
 
     describe("on a built machine", () => {
@@ -33,7 +33,7 @@ describe("MachineOperations", () => {
             stubCanvasContexts();
             stubWebAudio();
             parts = built();
-            await parts.operations.start();
+            await parts.beeb.initialise();
         });
 
         afterEach(() => parts.dispose());
@@ -43,13 +43,13 @@ describe("MachineOperations", () => {
                 [false, ["reset"]],
                 [true, []],
             ])("hard %s logs %j for a replay, and says so", (hard, logged) => {
-                const { operations, processor } = parts;
+                const { beeb, processor } = parts;
                 const history = new ReplayHistory(processor);
                 const said = [];
-                operations.addEventListener(ResetEvent.type, (event) => said.push(event.hard));
+                beeb.addEventListener(ResetEvent.type, (event) => said.push(event.hard));
                 const reset = vi.spyOn(processor, "reset");
 
-                operations.reset(hard);
+                beeb.reset(hard);
 
                 expect(reset.mock.calls).toEqual([[hard]]);
                 expect(history.log.inputs.map(({ input }) => input.kind)).toEqual(logged);
@@ -69,12 +69,12 @@ describe("MachineOperations", () => {
                 [Boot.type, undefined, () => [typed("")]],
             ])("%s with %j sends the keys it takes", (boot, options, sent) => {
                 const send = vi.spyOn(parts.keyboard, "sendRawKeyboard").mockImplementation(() => {});
-                parts.operations.boot(boot, options);
+                parts.beeb.boot(boot, options);
                 expect(send.mock.calls).toEqual(sent());
             });
 
             it("refuses a boot that is not one", () => {
-                expect(() => parts.operations.boot("shift-break")).toThrow("Unknown boot: shift-break");
+                expect(() => parts.beeb.boot("shift-break")).toThrow("Unknown boot: shift-break");
             });
         });
 
@@ -85,7 +85,7 @@ describe("MachineOperations", () => {
             ])("with a co-processor, fits a snapshot with %o: %s", (fields, fits) => {
                 const machine = built({ fittings: { tube: true } });
                 try {
-                    expect(machine.operations.fits({ ...parts.operations.snapshot(), ...fields })).toBe(fits);
+                    expect(machine.beeb.fits({ ...parts.beeb.saveSnapshot(), ...fields })).toBe(fits);
                 } finally {
                     machine.dispose();
                 }
@@ -129,11 +129,11 @@ describe("MachineOperations", () => {
                     parts.loop.go();
                     withDisc();
                     if (stopped) stopAtNextInstruction();
-                    const snapshot = parts.operations.snapshot();
+                    const snapshot = parts.beeb.saveSnapshot();
                     parts.media.slots.eject(parts.media.slots.drive(0));
                     const seen = watched();
 
-                    await parts.operations.restore(snapshot);
+                    await parts.beeb.loadSnapshot(snapshot);
 
                     const slotNames = parts.media.slots.all.map(({ name }) => `changed ${name}`);
                     expect(seen).toEqual([
@@ -151,11 +151,11 @@ describe("MachineOperations", () => {
             it("leaves the machine's state and history alone, and running, when a disc cannot be put back", async () => {
                 parts.loop.go();
                 const disc = withDisc();
-                const snapshot = parts.operations.snapshot();
+                const snapshot = parts.beeb.saveSnapshot();
                 snapshot.media.disc1Crc32 = disc.originalImageCrc32 + 1;
                 const seen = watched();
 
-                await expect(parts.operations.restore(snapshot)).rejects.toThrow(
+                await expect(parts.beeb.loadSnapshot(snapshot)).rejects.toThrow(
                     "has changed since this state was saved",
                 );
 
@@ -166,9 +166,9 @@ describe("MachineOperations", () => {
 
         describe("lights", () => {
             it("says which are on each time that changes, and only then", () => {
-                const { operations, loop, processor } = parts;
+                const { beeb, loop, processor } = parts;
                 const said = [];
-                operations.addEventListener(LightsEvent.type, ({ lit }) => said.push([...lit]));
+                beeb.addEventListener(LightsEvent.type, ({ lit }) => said.push([...lit]));
                 const tick = () => loop.dispatchEvent(new TickEvent());
                 const latch = (bit, value) => processor.writemem(SysViaPortB, bit | (value << 3));
                 processor.writemem(SysViaDdrB, 0xff);
@@ -180,12 +180,12 @@ describe("MachineOperations", () => {
                 }
 
                 expect(said).toEqual([[Light.capsLock], []]);
-                expect(operations.lights).toEqual(new Set());
+                expect(beeb.lights).toEqual(new Set());
             });
         });
     });
 
-    describe("start", () => {
+    describe("initialise", () => {
         let deps;
 
         beforeEach(() => {
@@ -213,22 +213,22 @@ describe("MachineOperations", () => {
             };
         });
 
-        const make = () => new MachineOperations(deps);
+        const make = () => new Beeb(deps);
 
         it("says the processor is initialised without waiting for the audio, then wires the RS-423 handler and loads", async () => {
-            const operations = make();
-            operations.addEventListener(InitialisedEvent.type, () => deps.log.push("initialised"));
+            const beeb = make();
+            beeb.addEventListener(InitialisedEvent.type, () => deps.log.push("initialised"));
             deps.audioHandler.initialise = async () => {
                 await new Promise((resolve) => setTimeout(resolve));
                 deps.log.push("audio");
             };
             deps.media.slots.load.mockImplementation(async () => (deps.log.push("load"), "loaded"));
-            await operations.start({ discImage: "elite.ssd" });
+            await beeb.initialise({ discImage: "elite.ssd" });
             expect(deps.log).toEqual(["processor", "initialised", "audio", "rs423", "load"]);
         });
 
         it("loads both discs and the tape into their slots, naming in the URL what the URL named", async () => {
-            await make().start({
+            await make().initialise({
                 discImage: "elite.ssd",
                 discImageInUrl: false,
                 secondDiscImage: "sth:B.zip",
@@ -251,7 +251,7 @@ describe("MachineOperations", () => {
         });
 
         it("counts nothing a page starts with as loaded recently, even what the URL names", async () => {
-            await make().start({ discImage: "chuckie.ssd", discImageInUrl: true });
+            await make().initialise({ discImage: "chuckie.ssd", discImageInUrl: true });
             expect(deps.media.slots.load).toHaveBeenCalledWith("drive 0", expect.anything(), {
                 inUrl: true,
                 recent: false,
@@ -261,23 +261,23 @@ describe("MachineOperations", () => {
 
         it("finishes starting whatever became of an image", async () => {
             deps.media.slots.load.mockResolvedValue("failed");
-            await expect(make().start({ discImage: "gone.ssd", tape: "t.uef" })).resolves.toBeDefined();
+            await expect(make().initialise({ discImage: "gone.ssd", tape: "t.uef" })).resolves.toBeDefined();
         });
 
         it("reports an image that fails to load", async () => {
             const error = new Error("404");
             deps.media.slots.load.mockRejectedValue(error);
-            await make().start({ discImage: "gone.ssd" });
+            await make().initialise({ discImage: "gone.ssd" });
             expect(deps.onLoadFailure).toHaveBeenCalledWith("disc gone.ssd", error);
         });
 
         it("only loads an MMC image on an Atom", async () => {
-            await make().start({ mmcImage: "sd.img" });
+            await make().initialise({ mmcImage: "sd.img" });
             expect(deps.processor.atommc.SetMMCData).not.toHaveBeenCalled();
         });
 
         it("inserts a BASIC program to run when asked", async () => {
-            await make().start({ embedBasic: "10 PRINT", basicNeedsRun: false });
+            await make().initialise({ embedBasic: "10 PRINT", basicNeedsRun: false });
             expect(deps.autoBoot.insertBasic).toHaveBeenCalledWith(expect.anything(), true);
         });
     });
