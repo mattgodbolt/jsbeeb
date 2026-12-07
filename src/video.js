@@ -75,6 +75,7 @@ const ClockSwitchRuntTicksCrtc = true;
  * interlaced picture's odd field draws the lower of them
  * @property {number} width - in framebuffer pixels, as wide as the displayed area's first scanline
  * @property {number} height - in framebuffer rows
+ * @property {boolean} teletext - whether the video ULA had teletext selected as the beam entered the area
  */
 
 // Three vsyncs finish the field under way and paint both of an interlaced picture's after it.
@@ -525,10 +526,12 @@ export class Video {
         this.frameDisplayedY = 0;
         this.frameDisplayedEndX = 0;
         this.frameDisplayedField = 0;
+        this.frameDisplayedTeletext = false;
         this.lastDisplayedX = NaN;
         this.lastDisplayedY = 0;
         this.lastDisplayedWidth = 0;
         this.lastDisplayedHeight = 0;
+        this.lastDisplayedTeletext = false;
         // R6 hits, which a program need never reach; fieldCount counts the TV's fields.
         this.frameCount = 0;
         this.fieldCount = 0;
@@ -902,9 +905,10 @@ export class Video {
      * Where the 6845's displayed area (character 0 of row 0 onwards) landed in the 1024x625 framebuffer in its last
      * frame, which is a field unless a program splits the screen, as the beam drew it: for an embedder drawing over the
      * picture. Teletext's delay is included. It is current when the field is painted.
-     * @returns {DisplayedArea | null} null when the last frame's displayed area did not end inside it, or a vsync
-     * came part way through it; after power on or a restore until a frame is seen from its start; and always on a
-     * machine without a 6845
+     * @returns {DisplayedArea | null} null until a whole frame has been drawn: from power on, so for a Model B's first
+     * paint after boot too, and after a restore until a frame is drawn from its start. Null as well when the last
+     * frame's displayed area did not end inside it or a vsync came part way through it, as in a CRTC program with R6
+     * past R4; and always on a machine without a 6845
      */
     displayedArea() {
         if (Number.isNaN(this.lastDisplayedX)) return null;
@@ -913,6 +917,7 @@ export class Video {
             y: this.lastDisplayedY,
             width: this.lastDisplayedWidth,
             height: this.lastDisplayedHeight,
+            teletext: this.lastDisplayedTeletext,
         };
     }
 
@@ -1447,6 +1452,7 @@ export class Video {
                     this.frameDisplayedX = this.bitmapX;
                     this.frameDisplayedY = this.bitmapY & ~1;
                     this.frameDisplayedField = this.fieldCount;
+                    this.frameDisplayedTeletext = this.teletextMode;
                 }
             }
 
@@ -1605,6 +1611,7 @@ export class Video {
                 this.lastDisplayedY = this.frameDisplayedY;
                 this.lastDisplayedWidth = this.frameDisplayedEndX - this.frameDisplayedX;
                 this.lastDisplayedHeight = (this.bitmapY & ~1) - this.frameDisplayedY;
+                this.lastDisplayedTeletext = this.frameDisplayedTeletext;
                 // Perhaps surprisingly, this happens here. Both cursor
                 // blink and interlace cease if R6 > R4.
                 this.frameCount++;

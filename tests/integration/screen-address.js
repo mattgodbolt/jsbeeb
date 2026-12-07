@@ -135,9 +135,9 @@ const CrtcAddress = 0xfe00;
 const CrtcData = 0xfe01;
 
 describe("where the displayed area lands in the framebuffer", () => {
-    const standard = { x: 200, y: 64, width: 640, height: 512 };
+    const standard = { x: 200, y: 64, width: 640, height: 512, teletext: false };
     const spaced = { ...standard, height: 500 };
-    const teletext = { x: 216, y: 64, width: 640, height: 500 };
+    const teletext = { x: 216, y: 64, width: 640, height: 500, teletext: true };
     it.each([
         ["B-DFS1.2", "MODE 0", 0, standard],
         ["B-DFS1.2", "MODE 1", 1, standard],
@@ -166,7 +166,8 @@ describe("where the displayed area lands in the framebuffer", () => {
         expect(painted.slice(-2)).toEqual([expected, expected]);
         if (!expected) return;
         const unlitFootRows = UnlitFootRows[mode] ?? 0;
-        expect(litArea(video.frame.fb32)).toEqual({ ...expected, height: expected.height - unlitFootRows });
+        const { x, y, width, height } = expected;
+        expect(litArea(video.frame.fb32)).toEqual({ x, y, width, height: height - unlitFootRows });
     });
 
     it.each([
