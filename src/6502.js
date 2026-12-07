@@ -1602,7 +1602,9 @@ export class Cpu6502 extends Base6502 {
 
     async loadRom(name, offset) {
         console.log(`Loading ROM from ${name}`);
-        this.ramRomOs.set(await romImage(name), offset);
+        const data = await romImage(name);
+        if (looksLikeHtml(data)) throw brokenRomError("ROM", romSource(name), data);
+        this.ramRomOs.set(data, offset);
     }
 
     /**
