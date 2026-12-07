@@ -2,7 +2,7 @@
 
 import { FakeAtomVideo, FakeVideo } from "./video.js";
 import { FakeSoundChip } from "./soundchip.js";
-import { TEST_6502, TEST_65C02, TEST_65C12, tubeModelFor } from "./models.js";
+import { coProcessorModelFor, TEST_6502, TEST_65C02, TEST_65C12 } from "./models.js";
 import { machineSpec, nullIo } from "./machine-spec.js";
 import { DefaultStationId, Econet, FileServerStationId } from "./econet.js";
 
@@ -21,6 +21,11 @@ function econetFor(model, { econet, stationId }) {
     return new Econet(station, model.cyclesPerSecond);
 }
 
+function cmosInitialFrom({ initial = null, ...unknown }) {
+    if (Object.keys(unknown).length) throw new Error(`Unknown cmos options: ${Object.keys(unknown).join(", ")}`);
+    return initial;
+}
+
 export function fake6502(model, opts = {}) {
     model = model || TEST_6502;
     const econet = econetFor(model, opts);
@@ -31,9 +36,10 @@ export function fake6502(model, opts = {}) {
             econet,
             model,
             cmosPersistence: opts.cmosPersistence,
+            cmosInitial: cmosInitialFrom(opts.cmos ?? {}),
         }),
         config: machineSpec({
-            tube: opts.tube ? tubeModelFor(model) : null,
+            tube: coProcessorModelFor(model, opts.tube ?? false),
             tubeCpuMultiplier: opts.tubeCpuMultiplier,
             cpuMultiplier: opts.cpuMultiplier,
             hasMusic5000: opts.hasMusic5000,
@@ -44,6 +50,7 @@ export function fake6502(model, opts = {}) {
             os: opts.os,
             bankRoms: opts.bankRoms,
             extraRoms: opts.extraRoms,
+            keymap: opts.keymap,
         }),
         cycleAccurate: opts.cycleAccurate,
     });

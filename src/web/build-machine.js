@@ -7,11 +7,12 @@ import { Drives } from "./drives.js";
 import { EmulationLoop, TickEvent } from "./emulation-loop.js";
 import { KeyboardSetup } from "./keyboard-setup.js";
 import { fittingsFor, Machine } from "./machine.js";
-import { LoadFailureEvent, MachineOperations } from "./machine-operations.js";
+import { Beeb, LoadFailureEvent } from "./beeb.js";
 import { MediaLoader } from "./media-loader.js";
 import { SpeechOutput } from "./speech-output.js";
 import { DisplayMode } from "./canvas.js";
 import { GamePad } from "./gamepads.js";
+import { addArchiveFetchers } from "../archive-fetchers.js";
 import { DefaultAudioOutput } from "../audio-output.js";
 import { DefaultStationId } from "../econet.js";
 import { KeyLayout } from "../keymap.js";
@@ -43,6 +44,7 @@ const OptionGroups = {
         monitor: undefined,
         imeResetField: null,
         keyLayout: KeyLayout.physical,
+        keymap: Object.freeze([]),
         shortcuts: Object.freeze([]),
         gamepad: undefined,
         mouseJoystick: false,
@@ -51,6 +53,7 @@ const OptionGroups = {
     display: { mode: DisplayMode.rgb, replaceCanvas: false },
     sound: { output: DefaultAudioOutput, speakerAmount: 1, muted: false, discNoise: true },
     drives: { tracks: Object.freeze([DriveTracks.auto, DriveTracks.auto]) },
+    cmos: { store: null, initial: null },
     tuning: {
         cpuMultiplier: 1,
         tubeCpuMultiplier: undefined,
@@ -67,7 +70,7 @@ const OptionGroups = {
 };
 const EconetDefaults = { stationId: DefaultStationId };
 const MidiDefaults = { address: undefined, interrupt: undefined, output: undefined };
-const TopLevelOptions = ["canvas", "model", "cmos", ...Object.keys(OptionGroups)];
+const TopLevelOptions = ["canvas", "model", "archives", ...Object.keys(OptionGroups)];
 
 /** `given` over `defaults`, an undefined or null value taking the default; a key `defaults` lacks is an error. */
 function withDefaults(name, given, defaults) {
@@ -89,7 +92,7 @@ function resolveOptions(options) {
     const { econet, midi } = groups.fittings;
     groups.fittings.econet = econet && withDefaults("fittings.econet", econet, EconetDefaults);
     groups.fittings.midi = midi && withDefaults("fittings.midi", midi, MidiDefaults);
-    return { canvas: options.canvas, model: options.model, cmos: options.cmos ?? null, ...groups };
+    return { canvas: options.canvas, model: options.model, archives: options.archives ?? true, ...groups };
 }
 
 /**
@@ -106,9 +109,9 @@ function resolveOptions(options) {
  * @property {AnalogueInputs} inputs which offers each click on the screen as a ScreenClickEvent
  * @property {Printer} printer
  * @property {SpeechOutput} speechOutput
- * @property {MachineOperations} operations what is done to the machine as a whole: starting and booting it, resets,
- *   saving and restoring its state, and its lights; and where the machine says what it has to say, as a NoticeEvent,
- *   LoadFailureEvent, AudioStateEvent or MicrophoneEvent
+ * @property {Beeb} beeb the machine as a whole: initialising and booting it, resets, saving and restoring its state,
+ *   and its lights; and where the machine says what it has to say, as a NoticeEvent, LoadFailureEvent,
+ *   AudioStateEvent or MicrophoneEvent
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
  *   machine's own does, to wake the sound and the microphone
  * @property {() => void} dispose stops the machine for good and lets go of what its parts hold on the page (see
@@ -118,9 +121,9 @@ function resolveOptions(options) {
 /**
  * Builds the running machine on a canvas: the picture, the sound, the processor with everything bolted to it, the
  * loop that runs it in real time, its keyboard and analogue inputs, and its drives and media. It touches no page
- * element but those it is given, and no storage but what `cmos` gives; what it has to say is dispatched on
- * `operations`, what it said while being built in a microtask after it returns, so a listener added straight away hears
- * it. `operations.start()` starts it, `operations.boot()` boots it, and the loop's `go()` runs it.
+ * element but those it is given, and no storage but what `cmos.store` gives; what it has to say is dispatched on
+ * `beeb`, what it said while being built in a microtask after it returns, so a listener added straight away hears
+ * it. `beeb.initialise()` loads its ROMs and media, `beeb.boot()` boots it, and the loop's `go()` runs it.
  *
  * `dispose()` removes its listeners on the page, the keyboard target and the monitor; lets go of a pointer lock and
  * the microphone; closes its audio contexts; clears its timers, a paste being typed and the canvas's GL objects; puts
@@ -133,23 +136,28 @@ function resolveOptions(options) {
  * @param {object} options
  * @param {HTMLCanvasElement} options.canvas the screen
  * @param {object} options.model the machine, from models.js
- * @param {object} [options.fittings] what is fitted: `tube`, `music5000`, `teletextAdaptor`, `amxMouse` and
- *   `videoNula` (booleans, off by default); `econet` (`{ stationId }`), `midi` (`{ address, interrupt, output }`, a
- *   MidiInterrupt and a MidiOutput, whose bytes are timed from the start of each tick) and `vdfs` (the folder VDFS
- *   serves), each null when not fitted; `extraRoms` (ROM names) and `bankRoms` (`{ bank, rom }` for named banks); one
- *   the model cannot take (a co-processor, or what goes on a 1MHz bus) is left off
+ * @param {object} [options.fittings] what is fitted: `tube` (none by default; true for the co-processor sold for the
+ *   model, or a CoProcessor); `music5000`, `teletextAdaptor`, `amxMouse` and `videoNula` (booleans, off by default);
+ *   `econet` (`{ stationId }`), `midi` (`{ address, interrupt, output }`, a MidiInterrupt and a MidiOutput, whose bytes
+ *   are timed from the start of each tick) and `vdfs` (the folder VDFS serves), each null when not fitted;
+ *   `extraRoms` (ROM names) and `bankRoms` (`{ bank, rom }` for named banks); one the model cannot take (a
+ *   co-processor, or what goes on a 1MHz bus) is left off
  * @param {object} [options.input] `target`, where keys and pastes are listened for (the screen, given a tabindex if it
- *   has none); `monitor`, whose mouse events reach the machine (the screen); `imeResetField` (see KeyboardSetup);
- *   `keyLayout`, a KeyLayout (physical); `shortcuts`, `{ key, run(shift) }` run on Alt and a `keyCodes` key (none);
- *   `gamepad`, a GamePad (one of its own); `mouseJoystick` (off); `microphoneChannel`, 0 to 3 (none)
+ *   has none), and focused by a press on the monitor unless it is the document or the body; `monitor`, whose mouse
+ *   events reach the machine (the screen); `imeResetField` (see KeyboardSetup); `keyLayout`, a KeyLayout (physical);
+ *   `keymap`, `{ host, key }` binding a host key (as `hostKeyCodes` names it) to a key of the machine's (`BBC` or
+ *   `ATOM` names it) over the layout (none); `shortcuts`, `{ key, run(shift) }` run on Alt and a `keyCodes` key
+ *   (none); `gamepad`, a GamePad (one of its own); `mouseJoystick` (off); `microphoneChannel`, 0 to 3 (none)
  * @param {object} [options.display] `mode`, a DisplayMode (rgb); `replaceCanvas`, whether a 2D fallback may draw on a
  *   copy put in the canvas's place (no)
  * @param {object} [options.sound] `output`, an AudioOutputs (the speaker); `speakerAmount` (1); `muted`, making no
  *   audio context (no); `discNoise` (on)
  * @param {object} [options.drives] `tracks`, each drive's 40/80 switch, a DriveTracks (auto)
- * @param {{ load: () => object | null, save: (store: object) => void } | null} [options.cmos] where the CMOS is kept,
- *   `load` giving the store of the chip the model has (a Compact's EEPROM as `EepromStorageFormat` parses it); in
- *   memory by default
+ * @param {object} [options.cmos] `store`, `{ load, save }` keeping the CMOS between pages, `load` giving the store of
+ *   the chip the model has (a Compact's EEPROM as `EepromStorageFormat` parses it), in memory when null; `initial`,
+ *   CMOS bytes for when the store holds none, as `cmosFor` in machine-spec.js numbers them (none)
+ * @param {boolean} [options.archives] whether `sth:`, `hfe:` and `bitshifters:` references load from the public
+ *   archives (they do)
  * @param {object} [options.tuning] debugging and performance settings, not part of the kept API
  * @returns {BuiltMachine}
  */
@@ -171,7 +179,7 @@ export function buildMachine(options) {
     try {
         const parts = assemble({ ...resolveOptions(options), report, onDispose: (release) => releases.push(release) });
         queueMicrotask(() => {
-            reportTo = parts.operations;
+            reportTo = parts.beeb;
             for (const event of reported.splice(0)) report(event);
         });
         return { ...parts, dispose };
@@ -190,6 +198,7 @@ function assemble({
     sound,
     drives: drivesOptions,
     cmos,
+    archives,
     tuning,
     report,
     onDispose,
@@ -251,6 +260,7 @@ function assemble({
         model,
         fittings,
         keyLayout,
+        keymap: input.keymap,
         cpuMultiplier,
         tubeCpuMultiplier: tuning.tubeCpuMultiplier,
         videoCyclesBatch: tuning.videoCyclesBatch,
@@ -333,6 +343,7 @@ function assemble({
         onLoadFailure,
     });
     onDispose(() => media.slots.dispose());
+    if (archives) addArchiveFetchers(media);
     const autoBoot = new Autoboot({
         model,
         processor,
@@ -343,6 +354,7 @@ function assemble({
         processor,
         screenCanvas,
         monitor: input.monitor ?? screenCanvas,
+        keyTarget,
         getGamepads: machine.spec.getGamepads,
         audioHandler,
         onNotice,
@@ -352,7 +364,7 @@ function assemble({
     if (input.microphoneChannel !== undefined) later(MicrophoneSetupDelayMs, () => inputs.setupMicrophone());
     inputs.updateAdcSources(input.mouseJoystick, input.microphoneChannel);
 
-    const operations = new MachineOperations({
+    const beeb = new Beeb({
         machine,
         processor,
         model,
@@ -376,7 +388,7 @@ function assemble({
         inputs,
         printer,
         speechOutput,
-        operations,
+        beeb,
         onAnyKeyDown,
     };
 }

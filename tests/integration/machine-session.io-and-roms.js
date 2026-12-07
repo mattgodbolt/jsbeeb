@@ -339,6 +339,36 @@ describe("MachineSession OS image", () => {
     });
 });
 
+describe("MachineSession CMOS", () => {
+    const LanguageAndFilingSystem = 5;
+    const FloppyDriveSettings = 11;
+    const basicInBank4 = { bankRoms: [{ bank: 4, rom: "BASIC.ROM" }] };
+
+    it.each([
+        ["Master", basicInBank4, "PRINT ?&28C", "12"],
+        ["Master", { ...basicInBank4, cmos: { initial: { [LanguageAndFilingSystem]: 0x49 } } }, "PRINT ?&28C", "4"],
+        ["MasterCompact", {}, "*STATUS FDRIVE", "3"],
+        ["MasterCompact", { cmos: { initial: { [FloppyDriveSettings]: 0xe1 } } }, "*STATUS FDRIVE", "1"],
+    ])(
+        "starts a %s given %o with the settings the MOS reports to %s as %s",
+        async (model, opts, command, answer) => {
+            const session = await bootedSession(model, opts);
+            session.drainOutput();
+            await session.type(command);
+            const { screenText } = await session.runUntilPrompt();
+            expect(screenText.trim().split("\n").at(-2).trim()).toBe(answer);
+            session.destroy();
+        },
+        BootTimeout,
+    );
+
+    it("refuses a cmos option it does not know", () => {
+        expect(() => new MachineSession("Master", { cmos: { load: () => null } })).toThrow(
+            "Unknown cmos options: load",
+        );
+    });
+});
+
 describe("MachineSession breakpoints in sideways ROM", () => {
     const ServiceEntry = 0x8003;
     const SpareBank = 4;

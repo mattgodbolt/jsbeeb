@@ -107,6 +107,7 @@ export class Typist {
         this._shiftKey = processor.model.keys.SHIFT;
         this._keys = [];
         this._lastKey = undefined;
+        this._typed = null;
         const deliver = () => this._deliver();
         this._timer = through ? wallClockTimer(deliver, through.isRunning) : instructionTimer(processor, deliver);
     }
@@ -115,9 +116,13 @@ export class Typist {
      * @param {Array} keys raw keys and millisecond delays, consumed as they are sent
      * @param {boolean} checkCapsAndShiftLocks bracket the keys with a lock toggle when
      *   the machine's lock lights say the letters would come out in the wrong case
+     * @returns {Promise<void>} resolves once the last key is up; rejects with an `AbortError` if the typing is
+     *   cancelled or overtaken by another `type`. Typing between instructions is also abandoned, and rejects, when
+     *   a reset or a restore strands it; typing the wall clock times carries on through them. A caller that does not
+     *   await the promise hears nothing either way.
      */
     type(keys, checkCapsAndShiftLocks) {
-        if (this.isTyping) this.cancel();
+        if (this.isTyping) this._abandonWith("overtaken by more typing");
         this.keyInterface.disableKeyboard();
 
         if (checkCapsAndShiftLocks) {
@@ -132,22 +137,30 @@ export class Typist {
 
         this._keys = keys;
         this._lastKey = undefined;
+        const typed = new Promise((resolve, reject) => (this._typed = { resolve, reject }));
+        typed.catch(() => {});
         // The first press gets the release gap too, as the key before it may have gone up just now.
         this._timer.start(this.processor.model.pasteReleaseGapMs);
+        return typed;
     }
 
     cancel() {
-        if (!this.isTyping) return;
-        // A restored machine has its own keys, so one the typist pressed before is not down in it.
-        if (!this._timer.stranded()) this._releaseLastKey();
-        this._abandon();
+        if (this.isTyping) this._abandonWith("cancelled");
     }
 
-    _abandon() {
+    _abandonWith(why) {
+        // A restored machine has its own keys, so one the typist pressed before is not down in it.
+        if (!this._timer.stranded()) this._releaseLastKey();
+        this._abandon(why);
+    }
+
+    _abandon(why) {
         this._timer.cancel();
         this._lastKey = undefined;
         this._keys = [];
         this.keyInterface.enableKeyboard();
+        this._typed.reject(new DOMException(`Typing ${why}`, "AbortError"));
+        this._typed = null;
     }
 
     get isTyping() {
@@ -159,12 +172,14 @@ export class Typist {
     }
 
     _deliver() {
-        if (this._timer.stranded()) return this._abandon();
+        if (this._timer.stranded()) return this._abandon("stranded by a reset or a restore");
         this._releaseLastKey();
 
         if (this._keys.length === 0) {
             this._lastKey = undefined;
             this.keyInterface.enableKeyboard();
+            this._typed.resolve();
+            this._typed = null;
             return;
         }
 

@@ -904,6 +904,8 @@ export class Cpu6502 extends Base6502 {
             hasEeprom: this.model.hasEeprom,
             keyForCharacter: this.model.keyForCharacter,
             initialLayout: this.keyLayout,
+            // An Atom's keys are its PPIA's, which takes the keymap in its own names.
+            keymap: this.model.isAtom ? [] : this.config.keymap,
         });
         this.amxMouse =
             this.config.hasAmxMouse && !this.model.isAtom
@@ -1602,7 +1604,9 @@ export class Cpu6502 extends Base6502 {
 
     async loadRom(name, offset) {
         console.log(`Loading ROM from ${name}`);
-        this.ramRomOs.set(await romImage(name), offset);
+        const data = await romImage(name);
+        if (looksLikeHtml(data)) throw brokenRomError("ROM", romSource(name), data);
+        this.ramRomOs.set(data, offset);
     }
 
     /**
@@ -2165,7 +2169,7 @@ export class AtomCpu6502 extends Cpu6502 {
         super(model, options);
 
         // Atom peripherals
-        this.atomppia = new AtomPPIA(this, this.keyLayout, this.scheduler);
+        this.atomppia = new AtomPPIA(this, this.keyLayout, this.scheduler, this.config.keymap);
         this.atommc = new AtomMMC2(this);
         this.keyboardInterface = this.atomppia;
         this.tapeInterface = this.atomppia;

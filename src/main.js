@@ -29,7 +29,7 @@ import { Layout } from "./web/layout.js";
 import { LoopErrorEvent, PauseEvent, RunMode, TurboEvent } from "./web/emulation-loop.js";
 import { buildMachine } from "./web/build-machine.js";
 import { machineOptions } from "./web/machine-options.js";
-import { InitialisedEvent, LoadFailureEvent } from "./web/machine-operations.js";
+import { InitialisedEvent, LoadFailureEvent } from "./web/beeb.js";
 import { MicrophoneEvent, ScreenClickEvent } from "./web/analogue-inputs.js";
 import { AudioStateEvent } from "./web/audio-handler.js";
 import { NoticeEvent } from "./notice.js";
@@ -63,7 +63,7 @@ import { MachineSwitch } from "./web/machine-switch.js";
 import { PageActions } from "./web/page-actions.js";
 import { processDriveTrackParams } from "./url-params.js";
 import { processInputParams, takenFromHostValues } from "./web/parameters.js";
-import { hostKeyCodes, userKeymap } from "./keymap.js";
+import { hostKeyCodes } from "./keymap.js";
 import { hostSession, joinLink, sessionRefusal, startSessionFromUrl } from "./web/shared-session.js";
 import { gzipCodec } from "./archive.js";
 import { SessionDialog } from "./web/session-dialog.js";
@@ -133,11 +133,12 @@ const config = new Config(settings, midiOutput);
 
 // Must come after we know the model, to validate names against those of the hardware.
 const bankRoms = [];
+const keymap = [];
 const labelFileUrls = [];
 const familyWarnings = processInputParams(parsedQuery, {
     machineKeys: model.keys,
     hostKeyCodes,
-    userKeymap,
+    keymap,
     gamepad,
     bankRoms,
     labelFiles: labelFileUrls,
@@ -187,7 +188,7 @@ const {
     inputs,
     printer,
     speechOutput,
-    operations,
+    beeb,
     onAnyKeyDown,
 } = buildMachine({
     canvas: document.getElementById("screen"),
@@ -201,6 +202,7 @@ const {
         vdfs: model.takesServiceRoms ? (desktopVdfsStore(parsedQuery) ?? browserVdfsStore(parsedQuery)) : null,
         statsNode: parsedQuery.audioDebug ? audioStatsEl : null,
         storage: () => window.localStorage,
+        keymap,
         page: {
             target: document,
             monitor: document.getElementById("cub-monitor"),
@@ -210,7 +212,7 @@ const {
         },
     }),
 });
-operations.addEventListener(
+beeb.addEventListener(
     NoticeEvent.type,
     answerNotices({
         missingVideoNula: answerMissingVideoNula({ inSession: () => !!loop.lockstep, settings }),
@@ -219,9 +221,9 @@ operations.addEventListener(
         }),
     }),
 );
-operations.addEventListener(LoadFailureEvent.type, ({ description, error }) => reportLoadFailure(description, error));
-operations.addEventListener(AudioStateEvent.type, ({ state, reason }) => audioWarning.show(state, reason));
-operations.addEventListener(
+beeb.addEventListener(LoadFailureEvent.type, ({ description, error }) => reportLoadFailure(description, error));
+beeb.addEventListener(AudioStateEvent.type, ({ state, reason }) => audioWarning.show(state, reason));
+beeb.addEventListener(
     MicrophoneEvent.type,
     answerMicrophone({
         showStatus: (status) => (document.getElementById("micPermissionStatus").textContent = status),
@@ -231,7 +233,7 @@ operations.addEventListener(
 panelKeys.answerWhileStopped(document, loop);
 const recentMedia = new RecentMedia(() => window.localStorage);
 media.slots.addEventListener(SlotInstalledEvent.type, recentMedia.noteInstall);
-operations.addEventListener(InitialisedEvent.type, () => dbgr.setCpu(processor));
+beeb.addEventListener(InitialisedEvent.type, () => dbgr.setCpu(processor));
 inputs.addEventListener(ScreenClickEvent.type, (click) => {
     const { x, y, mouseEvent } = click;
     const taken =
@@ -287,7 +289,7 @@ addArchiveSources(media);
 const googleDriveSource = new GoogleDriveSource({ media });
 const machineSwitch = new MachineSwitch({ model, processor, fitted: takenFromHost, urlState, modals });
 const snapshots = new SnapshotUI({
-    operations,
+    beeb,
     processor,
     model,
     video,
@@ -296,14 +298,14 @@ const snapshots = new SnapshotUI({
     loop,
 });
 
-const frontPanel = new FrontPanel({ model, printer, loop, operations });
+const frontPanel = new FrontPanel({ model, printer, loop, beeb });
 
 // ------------------------------------------------------------------------
 // Rewind, the visualiser and the layout.
 // ------------------------------------------------------------------------
 
 const replayHistory = new ReplayHistory(processor);
-const rewindUI = new RewindUI({ loop, history: replayHistory, arrangement: panelArrangement, operations });
+const rewindUI = new RewindUI({ loop, history: replayHistory, arrangement: panelArrangement, beeb });
 rewindUI.updateButtonState();
 dbgr.attachStepBack(replayHistory);
 
@@ -315,7 +317,7 @@ const mediaWindow = new MediaWindow({
     model,
     loop,
     visualiser: discVisualiser,
-    autoboot: () => operations.boot(Boot.disc),
+    autoboot: () => beeb.boot(Boot.disc),
     driveSource: googleDriveSource,
     machineSwitch,
     arrangement: panelArrangement,
@@ -363,7 +365,7 @@ if (!parsedQuery.embed && !model.isAtom) {
         keyboard,
         layout,
         loop,
-        operations,
+        beeb,
         forced: !!parsedQuery.touchkeys,
         openMedia: () => mediaWindow.openFor(0),
         onAnyKeyDown,
@@ -406,7 +408,7 @@ config.addEventListener(RestartRequiredEvent.type, async () => {
     if (restart) window.location.reload();
 });
 
-new PageActions({ loop, processor, operations, modals, parsedQuery, version });
+new PageActions({ loop, processor, beeb, modals, parsedQuery, version });
 
 // ------------------------------------------------------------------------
 // Start it up.
@@ -414,7 +416,7 @@ new PageActions({ loop, processor, operations, modals, parsedQuery, version });
 
 // Described while the machine starts, so a switch to the machine the disc needs comes before the boot.
 const bootDisc = plan.mayNeedAnotherModel ? media.describe(plan.media.discImage) : null;
-const startPromise = operations.start(plan.media);
+const startPromise = beeb.initialise(plan.media);
 
 (async () => {
     try {
@@ -426,7 +428,7 @@ const startPromise = operations.start(plan.media);
                 processor,
                 display,
                 audioHandler,
-                operations,
+                beeb,
                 loop,
                 modals,
                 parsedQuery,
@@ -444,7 +446,7 @@ const startPromise = operations.start(plan.media);
                     noteMachineStart(settings, parsedQuery, details, audioHandler.ready);
                     if (hasVideoNula) noteFeature(VideoNulaFeature, "fitted");
                 },
-                operations,
+                beeb,
                 dbgr,
                 snapshots,
                 loop,
@@ -493,8 +495,8 @@ electron({
     loadStateFile: snapshots.loadStateFromFile.bind(snapshots),
     panels: panelArrangement,
     actions: {
-        "soft-reset": () => operations.reset(false),
-        "hard-reset": () => operations.reset(true),
+        "soft-reset": () => beeb.reset(false),
+        "hard-reset": () => beeb.reset(true),
         "save-state": () => snapshots.saveState(),
         media: () => mediaWindow.open(),
         rewind: () => rewindUI.open(),

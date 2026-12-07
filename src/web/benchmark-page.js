@@ -75,8 +75,8 @@ export function resultLine(result) {
 
 // The slots are told what the workload put in the drives first, as a restored state's are, so that the
 // restore after it puts the workload's own fresh discs in behind them.
-async function leaveAtStart(workload, processor, operations) {
-    const { slots } = operations.media;
+async function leaveAtStart(workload, processor, beeb) {
+    const { slots } = beeb.media;
     for (const slot of slots.driveSlots) {
         const ref = workload.snapshot.media?.[`disc${slot.index + 1}`];
         if (ref)
@@ -87,7 +87,7 @@ async function leaveAtStart(workload, processor, operations) {
             });
         else slots.eject(slot);
     }
-    await operations.replaceState(() => restoreWorkload(processor, workload));
+    await beeb.replaceState(() => restoreWorkload(processor, workload));
 }
 
 /**
@@ -119,18 +119,7 @@ export class BenchmarkPage {
      * Runs the benchmark on the page's machine and shows what it found. The machine is left at the workload's
      * start and the loop asked to run it, so the page carries on as usual once the dialog is closed.
      */
-    async run({
-        processor,
-        display,
-        audioHandler,
-        operations,
-        loop,
-        modals,
-        parsedQuery,
-        takenFromHost,
-        commit,
-        version,
-    }) {
+    async run({ processor, display, audioHandler, beeb, loop, modals, parsedQuery, takenFromHost, commit, version }) {
         const { workload: name } = this.record;
         this.showStatus(`Loading the ${name} workload...`);
         modals.show(DialogId);
@@ -153,7 +142,7 @@ export class BenchmarkPage {
                 audioHandler,
                 clocksPerSecond: loop.clocksPerSecond,
             });
-            await leaveAtStart(workload, processor, operations);
+            await leaveAtStart(workload, processor, beeb);
             const result = {
                 ...measured,
                 commit,

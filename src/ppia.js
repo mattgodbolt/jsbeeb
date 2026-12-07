@@ -221,8 +221,9 @@ const AtomKeyColumns = 10;
 // On the BBC, sysVIA does the keyboard and pokes the soundchip
 // and the ACIA does the tape
 export class AtomPPIA extends WithKeyMatrix(PPIA) {
-    constructor(cpu, initialLayout, scheduler) {
+    constructor(cpu, initialLayout, scheduler, keymap = []) {
         super(cpu);
+        this.keymap = keymap;
 
         this._initKeyMatrix(ATOM.SHIFT, AtomKeyColumns);
         this.setKeyLayout(initialLayout);
@@ -245,7 +246,7 @@ export class AtomPPIA extends WithKeyMatrix(PPIA) {
     }
 
     setKeyLayout(map) {
-        this.keycodeToRowCol = getKeyMapAtom(map);
+        this.keycodeToRowCol = getKeyMapAtom(map, this.keymap);
     }
 
     // nothing on ATOM

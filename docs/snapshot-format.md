@@ -16,15 +16,16 @@ jsbeeb saves emulator state as gzip-compressed JSON files with the extension `.j
 }
 ```
 
-| Field         | Type    | Description                                                                     |
-| ------------- | ------- | ------------------------------------------------------------------------------- |
-| `format`      | string  | Always `"jsbeeb-snapshot"`                                                      |
-| `version`     | number  | Format version (currently `4`)                                                  |
-| `model`       | string  | jsbeeb model name or synonym (e.g. `"B"`, `"Master"`, `"BBC Master 128 (DFS)"`) |
-| `coProcessor` | boolean | _(v3+)_ Whether a second processor was fitted. Absent means no                  |
-| `timestamp`   | string  | ISO 8601 timestamp of when the snapshot was created                             |
-| `media`       | object  | _(Optional)_ Disc source references for reload on restore (see below)           |
-| `state`       | object  | The full emulator state (see below)                                             |
+| Field              | Type    | Description                                                                                                          |
+| ------------------ | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `format`           | string  | Always `"jsbeeb-snapshot"`                                                                                           |
+| `version`          | number  | Format version (currently `4`)                                                                                       |
+| `model`            | string  | jsbeeb model name or synonym (e.g. `"B"`, `"Master"`, `"BBC Master 128 (DFS)"`)                                      |
+| `coProcessor`      | boolean | _(v3+)_ Whether a second processor was fitted. Absent means no                                                       |
+| `coProcessorModel` | string  | Which second processor, `"Tube65C02"` or `"Tube65C102"`, when one is fitted. Absent means the one sold for the model |
+| `timestamp`        | string  | ISO 8601 timestamp of when the snapshot was created                                                                  |
+| `media`            | object  | _(Optional)_ Disc source references for reload on restore (see below)                                                |
+| `state`            | object  | The full emulator state (see below)                                                                                  |
 
 ### Media references (`media`)
 
@@ -56,7 +57,7 @@ When `discNCrc32` is present, it is compared against the CRC32 of the reloaded d
 - **v1** — Initial release. CPU, memory, VIA, video, sound, ACIA, ADC.
 - **v2** — Added FDC, disc drive, and disc track data. Dirty track persistence, embedded disc image data for local files, and CRC32 verification. v1 snapshots load with FDC state unchanged.
 - **v3** — Added second processor state (`state.tube`) and the top-level `coProcessor` flag. Nothing before v3 captured tube state, so earlier snapshots are always host-only and load into a machine without a co-processor unchanged.
-- **v4**: TypedArrays of 1024 bytes or more are deflated before their base64 encoding (see [TypedArray encoding](#typedarray-encoding)). The state itself is unchanged, and plain base64 arrays from earlier versions still load.
+- **v4**: TypedArrays of 1024 bytes or more are deflated before their base64 encoding (see [TypedArray encoding](#typedarray-encoding)). The state itself is unchanged, and plain base64 arrays from earlier versions still load. Later v4 snapshots also carry `coProcessorModel` when a co-processor is fitted; without it the one sold for the model is taken (see [Model compatibility](#model-compatibility)).
 
 The benchmark workloads in `public/benchmarks` are snapshots in this format, restored in CI, which also checks they are what `npm run benchmark:workloads` builds (`npm run test:benchmark-workloads`). After a change to the snapshot format or to what a boot does, that command rebuilds them.
 
@@ -77,11 +78,13 @@ B-em snapshots include the full ROM contents in the `roms` field (256KB, all 16 
 
 When loading, the snapshot's model must match the current one. Names are resolved through the model list, so synonyms and old names match (e.g. `"B"` matches `"BBC B with DFS 1.2"`), but the result must be the same model: filesystem variants are separate models and so are _not_ interchangeable (e.g. `"BBC Master 128 (DFS)"` does not match `"BBC Master 128 (ADFS)"`).
 
-The co-processor is emulation config rather than part of the model, so the model name cannot tell a Master Turbo from a plain Master. The `coProcessor` flag is therefore compared separately, and a mismatch is an error.
+The co-processor is emulation config rather than part of the model, so the model name cannot tell a Master Turbo from a plain Master. The `coProcessor` flag is therefore compared separately, and a mismatch is an error. With one fitted, `coProcessorModel` is compared too: it names the second processor's model, which a machine can choose (a 65C102 on a BBC B, say) apart from the one sold for its model (the 65C02 for a B, the Turbo's 65C102 for a Master). Snapshots written before it was saved lack it and are taken as having the one sold for the model, which is all jsbeeb fitted then, so it needed no format version bump.
 
 If the models or co-processor settings differ, the snapshot is stashed in `sessionStorage` under `jsbeeb-pending-state` and the page reloads with the snapshot's model and co-processor setting in the query string and the page's own startup actions (`autoboot`, `autochain`, `autorun`, `autotype`, `loadBasic`, `embedBasic` and `patch`) left out, picking the state back up on the way in.
 
 Loading a pre-v3 snapshot while a co-processor is fitted therefore restarts the machine without one, since such a snapshot describes a host-only machine.
+
+The page asks only for a co-processor or none, which gives the one sold for the model, so a snapshot naming the other (from `MachineSession`, say) is refused with the mismatch error after that reload.
 
 ## TypedArray encoding
 

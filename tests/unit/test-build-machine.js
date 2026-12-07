@@ -2,15 +2,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createZipBlob } from "../../src/archive.js";
+import { FirstCmosByteRegister } from "../../src/cmos.js";
 import { FakeMusic5000 } from "../../src/music5000.js";
 import { describeRef } from "../../src/web/media-catalogue.js";
 import { MicrophoneEvent, MicrophoneState, ScreenClickEvent } from "../../src/web/analogue-inputs.js";
 import { AudioStateEvent } from "../../src/web/audio-handler.js";
-import { LoadFailureEvent } from "../../src/web/machine-operations.js";
+import { LoadFailureEvent } from "../../src/web/beeb.js";
 import { NoticeEvent } from "../../src/notice.js";
 import { DefaultStationId } from "../../src/econet.js";
 import { buildMachine } from "../../src/web/build-machine.js";
 import { findModel } from "../../src/models.js";
+import { BBC, keyCodes } from "../../src/keymap.js";
 import { built, runningMachine, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { importGraph } from "../helpers/import-graph.js";
@@ -83,11 +85,10 @@ describe("buildMachine", () => {
         const named = ({ on, type }) =>
             `${on === window ? "window" : on === document ? "document" : on.localName} ${type}`;
 
-        /** What the machine says on `operations` as each of `kinds` of event: a notice whole, or a state. */
-        const hearing = ({ operations }, ...kinds) => {
+        /** What the machine says on `beeb` as each of `kinds` of event: a notice whole, or a state. */
+        const hearing = ({ beeb }, ...kinds) => {
             const said = [];
-            for (const kind of kinds)
-                operations.addEventListener(kind.type, (event) => said.push(event.state ?? event));
+            for (const kind of kinds) beeb.addEventListener(kind.type, (event) => said.push(event.state ?? event));
             return said;
         };
 
@@ -102,7 +103,7 @@ describe("buildMachine", () => {
             stubWebAudio();
             const canvas = document.body.appendChild(document.createElement("canvas"));
             const parts = buildMachine({ canvas, model: findModel("B-DFS1.2") });
-            await parts.operations.start();
+            await parts.beeb.initialise();
             parts.loop.go();
             await runsOn(parts);
             canvas.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA", key: "a", keyCode: 65 }));
@@ -144,11 +145,30 @@ describe("buildMachine", () => {
             plain.dispose();
         });
 
+        it("binds the keys its keymap names", () => {
+            const machine = built({ input: { keymap: [{ host: "ENTER", key: "COPY" }] } });
+            expect(machine.processor.sysvia.keyMapping(keyCodes.ENTER, false)).toEqual(BBC.COPY);
+            machine.dispose();
+        });
+
+        it("starts the CMOS with the bytes it is given", () => {
+            const LanguageAndFilingSystem = 5;
+            const machine = built({
+                model: findModel("Master"),
+                cmos: { initial: { [LanguageAndFilingSystem]: 0x49 } },
+            });
+            expect(machine.processor.cmos.inspect().registers[FirstCmosByteRegister + LanguageAndFilingSystem]).toBe(
+                0x49,
+            );
+            machine.dispose();
+        });
+
         it.each([
             [{ settings: {} }, "Unknown buildMachine options: settings"],
             [{ fittings: { coProcessor: true } }, "Unknown fittings options: coProcessor"],
             [{ fittings: { midi: { pin: "nmi" } } }, "Unknown fittings.midi options: pin"],
             [{ tuning: { glEnabled: false } }, "Unknown tuning options: glEnabled"],
+            [{ cmos: { load: () => null, save() {} } }, "Unknown cmos options: load, save"],
         ])("refuses %o, an option it does not know", (options, error) => {
             const canvas = document.body.appendChild(document.createElement("canvas"));
             expect(() => buildMachine({ canvas, model: findModel("B-DFS1.2"), ...options })).toThrow(error);
@@ -210,6 +230,48 @@ describe("buildMachine", () => {
             expect([machines, listeners]).toEqual([1, 0]);
             parts.dispose();
         });
+
+        it.each([
+            ["the canvas", "the canvas", "mousemove", "the canvas", true],
+            ["the canvas", "a field", "mousemove", "a field", true],
+            ["the canvas", "a field", "mousedown", "the canvas", true],
+            ["the document", "a field", "mousemove", "the body", true],
+            ["the document", "a field", "mousedown", "the body", true],
+            ["the body", "a field", "mousemove", "the body", false],
+            ["the body", "a field", "mousedown", "the body", false],
+            ["a wrapper", "the canvas", "mousedown", "the canvas", true],
+            ["a wrapper", "a field", "mousedown", "the body", true],
+        ])(
+            "with keys on %s, focus on %s and a %s on the screen, leaves focus on %s and a held key held: %s",
+            async (keysOn, focusedBefore, mouseEvent, focusedAfter, keyHeld) => {
+                stubWebAudio();
+                const field = document.body.appendChild(document.createElement("input"));
+                const inputs = {
+                    "the canvas": { target: null },
+                    "the document": { target: document },
+                    "the body": { target: document.body },
+                    "a wrapper": {},
+                };
+                const parts = await runningMachine({ input: inputs[keysOn] });
+                parts.screenCanvas.tabIndex = 0;
+                const places = {
+                    "the canvas": parts.screenCanvas,
+                    "the document": document,
+                    "the body": document.body,
+                    "a wrapper": parts.screenCanvas.parentElement,
+                    "a field": field,
+                };
+                const keyTarget = places[keysOn];
+
+                places[focusedBefore].focus();
+                keyTarget.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA", key: "a", keyCode: 65 }));
+                parts.screenCanvas.dispatchEvent(new MouseEvent(mouseEvent, { button: 0, buttons: 1, bubbles: true }));
+
+                expect(document.activeElement).toBe(places[focusedAfter]);
+                expect(parts.processor.sysvia.hasAnyKeyDown()).toBe(keyHeld);
+                parts.dispose();
+            },
+        );
 
         it("times a fitted MIDI interface's output from the start of each tick", async () => {
             stubWebAudio();

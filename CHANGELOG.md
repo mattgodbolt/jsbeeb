@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.30.0](https://github.com/mattgodbolt/jsbeeb/compare/v2.29.0...v2.30.0) (2026-12-07)
+
+
+### Features
+
+* a machine that takes a co-processor can be fitted with either one ([#2050](https://github.com/mattgodbolt/jsbeeb/issues/2050)) ([5faca6d](https://github.com/mattgodbolt/jsbeeb/commit/5faca6db10f66a5e678cc0e8238f1529a8576e5a))
+* a Master's CMOS and a Compact's EEPROM can start with chosen bytes ([#2049](https://github.com/mattgodbolt/jsbeeb/issues/2049)) ([73d0a98](https://github.com/mattgodbolt/jsbeeb/commit/73d0a9868113b4af872fba20017e1ddeafcf639b))
+* displayedArea() says whether the area is teletext, and when it is null ([#2040](https://github.com/mattgodbolt/jsbeeb/issues/2040)) ([1fb34b9](https://github.com/mattgodbolt/jsbeeb/commit/1fb34b99bf73a4a4ead1e3ebcd4513ddf81a94c4))
+* each machine has its own keymap ([#2052](https://github.com/mattgodbolt/jsbeeb/issues/2052)) ([2bd9dc0](https://github.com/mattgodbolt/jsbeeb/commit/2bd9dc0e74605e5d64b8630610aea8ea36948a77))
+* Typist.type() returns a promise of the typing's end ([#2048](https://github.com/mattgodbolt/jsbeeb/issues/2048)) ([5c58b3b](https://github.com/mattgodbolt/jsbeeb/commit/5c58b3b65003b3e7ab1f28ebfbd76c6cd32158e1))
+
+
+### Bug Fixes
+
+* a broken ROM file's error names the ROM and where it came from ([#2039](https://github.com/mattgodbolt/jsbeeb/issues/2039)) ([33c525f](https://github.com/mattgodbolt/jsbeeb/commit/33c525f4ed7eace4b2f41ed5f8a05c3a1af2d667))
+* a GP. parameter naming an inherited property is not a machine key ([#2055](https://github.com/mattgodbolt/jsbeeb/issues/2055)) ([87113ed](https://github.com/mattgodbolt/jsbeeb/commit/87113ed59de24f4eeb6e03ff85ec2be13bf48f3e))
+* a sideways ROM that is an HTML page is rejected, not fitted ([#2045](https://github.com/mattgodbolt/jsbeeb/issues/2045)) ([ef9b033](https://github.com/mattgodbolt/jsbeeb/commit/ef9b033ac872e617d44bde89a1ffcead99a70daf))
+* AudioHandler's onAudioState and onNotice default to doing nothing ([#2038](https://github.com/mattgodbolt/jsbeeb/issues/2038)) ([b219820](https://github.com/mattgodbolt/jsbeeb/commit/b21982040c9a334b8e9016005404587bd536ed35))
+* b-em import skips the keyboard DIP byte before the co-processor's name ([#2056](https://github.com/mattgodbolt/jsbeeb/issues/2056)) ([5aee006](https://github.com/mattgodbolt/jsbeeb/commit/5aee00689dfdeef825b43cb3e0f7222eb6030edb))
+* building a canvas no longer logs to the console ([#2041](https://github.com/mattgodbolt/jsbeeb/issues/2041)) ([f13fcac](https://github.com/mattgodbolt/jsbeeb/commit/f13fcac3f2a8995cd0b0b8fae080ad945d071d40))
+* LoadFailureEvent's type is mediaerror, apart from the DOM's error ([#2044](https://github.com/mattgodbolt/jsbeeb/issues/2044)) ([81820d1](https://github.com/mattgodbolt/jsbeeb/commit/81820d1b32664f9b06200478cf913b2ef70cf22d))
+* moving the pointer over the screen no longer takes an embedded machine's keys away ([#2047](https://github.com/mattgodbolt/jsbeeb/issues/2047)) ([4bb342a](https://github.com/mattgodbolt/jsbeeb/commit/4bb342af81bb2875d8a0e0230381a4566c2955b6))
+
 ## [2.29.0](https://github.com/mattgodbolt/jsbeeb/compare/v2.28.3...v2.29.0) (2026-12-07)
 
 

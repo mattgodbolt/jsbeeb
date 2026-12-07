@@ -347,7 +347,7 @@ export const allModels = [
         synonyms: [],
         os: ["tube/65C102Tube.rom"],
         // Boards are reported with both Rockwell and GTE parts, so keep the superset of the two
-        // until #756 lets the fitted co-processor be chosen.
+        // until #756 lets the board's processor be chosen.
         cpuModel: CpuModel.CMOS65C02,
         isMaster: false,
         clockMhz: 4,
@@ -407,6 +407,29 @@ const TurboTubeModel = findModel("Tube65C102");
 /** @returns {Model} the second processor sold for this machine: the Turbo board for a Master. */
 export function tubeModelFor(model) {
     return model.isMaster ? TurboTubeModel : TubeModel;
+}
+
+/** The second processors any machine with a Tube can be fitted with, each by its model's name. */
+export const CoProcessor = Object.freeze({ tube6502: TubeModel.name, turbo65c102: TurboTubeModel.name });
+
+/**
+ * @param {Model} model the machine
+ * @param {boolean | string} tube false for none, true for the one sold for `model`, or a CoProcessor
+ * @returns {Model | null} the second processor's model, or null for none
+ */
+export function coProcessorModelFor(model, tube) {
+    switch (tube) {
+        case false:
+            return null;
+        case true:
+            return tubeModelFor(model);
+        case CoProcessor.tube6502:
+            return TubeModel;
+        case CoProcessor.turbo65c102:
+            return TurboTubeModel;
+        default:
+            throw new Error(`Unknown co-processor: ${tube}`);
+    }
 }
 
 for (const model of [...allModels, TEST_6502, TEST_65C02, TEST_65C12, basicOnly]) {

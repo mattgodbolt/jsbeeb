@@ -116,8 +116,8 @@ export class Keyboard extends EventTarget {
      * @returns {string}
      */
     _machineKey(evt) {
-        // A `KEY.` parameter names a key by where it is, so it outranks what the key prints.
-        if (isUserRemapped(evt.code)) return evt.code;
+        // The keymap names a key by where it is, so it outranks what the key prints.
+        if (isUserRemapped(this.processor.config.keymap, evt.code)) return evt.code;
         // Even in the natural layout, a keypad key is the Master's keypad, not the character it types.
         if (evt.code?.startsWith("Numpad")) return KeypadNavigationKeys.has(evt.key) ? evt.key : evt.code;
         if (this.keyLayout !== KeyLayout.natural) return evt.code;
@@ -277,10 +277,13 @@ export class Keyboard extends EventTarget {
         );
     }
 
-    /** Sends raw keys, and millisecond delays, to the machine: paste and autoboot come through here. */
+    /**
+     * Sends raw keys, and millisecond delays, to the machine: paste and autoboot come through here.
+     * @returns {Promise<void>} settles as `Typist.type`'s does
+     */
     sendRawKeyboard(keysToSend, checkCapsAndShiftLocks) {
         this.clearKeys();
-        this.typist.type(keysToSend, checkCapsAndShiftLocks);
+        return this.typist.type(keysToSend, checkCapsAndShiftLocks);
     }
 
     cancelPaste() {

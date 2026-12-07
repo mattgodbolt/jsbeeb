@@ -6,8 +6,8 @@ import { notify } from "./reporting.js";
 /**
  * The site's `buildMachine` options, less `canvas` and `model`: what `settings` and the URL's `parsedQuery` choose, and
  * what the page brings: its MIDI output, VDFS folder, the URL's banked ROMs and drive switches, the audio chart's
- * `statsNode`, the `storage` the CMOS is kept in, and in `page` the rest of `input` (`target`, `monitor`,
- * `imeResetField`, `gamepad`, `shortcuts`).
+ * `statsNode`, the `storage` the CMOS is kept in, the URL's `keymap`, and in `page` the rest of `input` (`target`,
+ * `monitor`, `imeResetField`, `gamepad`, `shortcuts`).
  */
 export function machineOptions({
     settings,
@@ -18,6 +18,7 @@ export function machineOptions({
     vdfs,
     statsNode,
     storage,
+    keymap,
     page,
 }) {
     return {
@@ -38,6 +39,7 @@ export function machineOptions({
         input: {
             ...page,
             keyLayout: settings.keyLayout,
+            keymap,
             mouseJoystick: settings.mouseJoystickEnabled,
             microphoneChannel: settings.microphoneChannel,
         },
@@ -49,16 +51,19 @@ export function machineOptions({
             discNoise: !parsedQuery.noseek,
         },
         drives: { tracks: driveTracks },
-        cmos: localStoragePersistence(
-            storage,
-            (error) =>
-                notify({
-                    message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
-                    title: "Settings",
-                    quietKey: "quietCmosSave",
-                }),
-            settings.model.hasEeprom ? EepromStorageFormat : undefined,
-        ),
+        archives: false,
+        cmos: {
+            store: localStoragePersistence(
+                storage,
+                (error) =>
+                    notify({
+                        message: `Settings changed with *CONFIGURE will not be kept (${errorText(error)}). Check that this site is allowed to store data, and that its storage is not full.`,
+                        title: "Settings",
+                        quietKey: "quietCmosSave",
+                    }),
+                settings.model.hasEeprom ? EepromStorageFormat : undefined,
+            ),
+        },
         tuning: {
             cpuMultiplier: parsedQuery.cpuMultiplier,
             tubeCpuMultiplier: settings.tubeCpuMultiplier,

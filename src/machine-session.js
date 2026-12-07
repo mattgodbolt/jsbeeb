@@ -14,9 +14,7 @@ import { InstrumentedSoundChip, FakeSoundChip } from "./soundchip.js";
 import * as fdc from "./fdc.js";
 import { loadTapeFromData } from "./tapes.js";
 import { MediaResolver, routeOf, splitImage } from "./media-resolver.js";
-import { StairwayToHell } from "./sth.js";
-import { BitshiftersArchive } from "./bitshifters.js";
-import { BbcDiscArchive } from "./bbcdiscs.js";
+import { addArchiveFetchers } from "./archive-fetchers.js";
 import { Video } from "./video.js";
 import { StartSpinningEvent } from "./disc-drive.js";
 import { findModel } from "./models.js";
@@ -69,7 +67,8 @@ export class MachineSession {
      * @param {Object} [opts]
      * @param {string} [opts.discImage] - path to an .ssd or .dsd disc image to put in drive 0; it is loaded,
      *   not booted, so follow with autoboot() to SHIFT+BREAK it
-     * @param {boolean} [opts.tube] - attach a 65C02 second processor (Tube co-processor)
+     * @param {boolean|string} [opts.tube] - fit a second processor over the Tube: true for the one sold for the model
+     *   (a 65C02, or on a Master the 65C102 Turbo), or a CoProcessor from models.js to choose
      * @param {number} [opts.cpuMultiplier] - run the CPU this many times faster than the peripherals
      * @param {boolean} [opts.hasTeletextAdaptor] - fit the Acorn teletext adaptor, with its ATS ROM
      * @param {boolean} [opts.hasVideoNula] - fit a VideoNuLA in place of the video ULA
@@ -91,6 +90,10 @@ export class MachineSession {
      * @param {number} [opts.idleAddress] - where the OS waits for a key, which boot() and runUntilPrompt() run to:
      *   by default the model's, or with `os` given, found in it as findIdleAddress finds it, those two throwing if it
      *   cannot be
+     * @param {{initial?: Record<number, number>}} [opts.cmos] - on a Master or Compact, `initial` sets CMOS bytes
+     *   before the first reset, numbered from 0 as the MOS's `CMOSBytes`: on a Master the RTC register less &0E, on a
+     *   Compact the EEPROM address. It goes over the model's defaults, and Econet's station number goes over it;
+     *   a byte the chip lacks, or any on a model with no CMOS, throws
      */
     constructor(modelName = "B-DFS1.2", opts = {}) {
         this.modelName = modelName;
@@ -146,6 +149,7 @@ export class MachineSession {
             bankRoms: opts.bankRoms?.filter(({ rom }) => rom),
             os: opts.os,
             idleAddress: opts.idleAddress,
+            cmos: opts.cmos,
         });
 
         this._startCapture();
@@ -925,10 +929,7 @@ export class MachineSession {
     mediaResolver() {
         if (!this._mediaResolver) {
             this._mediaResolver = new MediaResolver();
-            this._mediaResolver.addSource("sth", (file) => new StairwayToHell().fetch(file));
-            this._mediaResolver.addSource("tapeSth", (file) => new StairwayToHell({ tapes: true }).fetch(file));
-            this._mediaResolver.addSource("hfe", (path) => new BbcDiscArchive().fetch(path));
-            this._mediaResolver.addSource("bitshifters", (path) => new BitshiftersArchive().fetch(path));
+            addArchiveFetchers(this._mediaResolver);
         }
         return this._mediaResolver;
     }

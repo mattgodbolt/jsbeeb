@@ -9,7 +9,7 @@ import { domFromIndexHtml, sentEvents, teardownDom, toasts } from "./helpers.js"
 
 describe("FrontPanel", () => {
     let loop;
-    let operations;
+    let beeb;
 
     beforeEach(() => {
         vi.spyOn(console, "log").mockImplementation(() => {});
@@ -23,13 +23,13 @@ describe("FrontPanel", () => {
     const Atom = { isAtom: true, hasDiscDrives: false };
     const AtomDos = { isAtom: true, hasDiscDrives: true };
     const make = (model = Bbc, printer = new Printer(), lights = new Set()) => {
-        operations = Object.assign(new EventTarget(), {
+        beeb = Object.assign(new EventTarget(), {
             fittedLights: fittedLights(model, { econet: null }),
             lights,
         });
-        return new FrontPanel({ model, printer, loop, operations });
+        return new FrontPanel({ model, printer, loop, beeb });
     };
-    const light = (...lit) => operations.dispatchEvent(new LightsEvent(new Set(lit)));
+    const light = (...lit) => beeb.dispatchEvent(new LightsEvent(new Set(lit)));
     const lit = (id) => document.getElementById(id).classList.contains("on");
 
     describe("the lights", () => {
@@ -132,7 +132,7 @@ describe("FrontPanel", () => {
                 model: { isAtom: false },
                 printer,
                 loop,
-                operations: Object.assign(new EventTarget(), { fittedLights: [], lights: new Set() }),
+                beeb: Object.assign(new EventTarget(), { fittedLights: [], lights: new Set() }),
             });
             printer.dispatchEvent(new FirstOutputEvent());
             panel.checkPrinterWindow();
