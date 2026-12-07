@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Typist } from "../../src/typist.js";
 import { BBC } from "../../src/keymap.js";
@@ -20,7 +20,61 @@ function typistFor(modelName) {
     return { typist, processor, keyboard, fire, tick, toggles, finish, model };
 }
 
+function wallClockTypistFor(modelName) {
+    const processor = fakeKeyboardProcessor(modelName);
+    const input = { keyRaw: vi.fn() };
+    const typist = new Typist(processor, { input, isRunning: () => true });
+    const finish = () => vi.advanceTimersByTime(100 * processor.model.pasteKeyDelayMs);
+    return { typist, processor, finish };
+}
+
 describe("Typist", () => {
+    describe("the promise type() returns", () => {
+        afterEach(() => vi.useRealTimers());
+
+        const strand = (processor) => ++processor.resetsAndLoads;
+        const restore = (processor) => {
+            ++processor.resetsAndLoads;
+            processor.scheduler.restoreState({ epoch: 0 });
+        };
+        it.each([
+            ["between instructions", typistFor, "finished", () => {}, "resolves"],
+            ["between instructions", typistFor, "cancelled", ({ typist }) => typist.cancel(), "rejects"],
+            ["between instructions", typistFor, "overtaken", ({ typist }) => typist.type([BBC.X], false), "rejects"],
+            ["between instructions", typistFor, "reset part way", ({ processor }) => strand(processor), "rejects"],
+            ["between instructions", typistFor, "restored part way", ({ processor }) => restore(processor), "rejects"],
+            ["by the wall clock", wallClockTypistFor, "finished", () => {}, "resolves"],
+            ["by the wall clock", wallClockTypistFor, "cancelled", ({ typist }) => typist.cancel(), "rejects"],
+            [
+                "by the wall clock",
+                wallClockTypistFor,
+                "overtaken",
+                ({ typist }) => typist.type([BBC.X], false),
+                "rejects",
+            ],
+        ])("typing %s, %s: %s", async (_, makeTypist, __, interrupt, outcome) => {
+            vi.useFakeTimers();
+            const typing = makeTypist("B-DFS1.2");
+            const typed = typing.typist.type([BBC.A, BBC.B, BBC.C], false);
+            typing.processor.runInstruction(1);
+            interrupt(typing);
+            typing.finish();
+            if (outcome === "resolves") await expect(typed).resolves.toBeUndefined();
+            else await expect(typed).rejects.toMatchObject({ name: "AbortError" });
+        });
+
+        it("rejects nothing unhandled when nobody awaits it", async () => {
+            const unhandled = vi.fn();
+            process.on("unhandledRejection", unhandled);
+            const { typist } = typistFor("B-DFS1.2");
+            typist.type([BBC.A], false);
+            typist.cancel();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            process.off("unhandledRejection", unhandled);
+            expect(unhandled).not.toHaveBeenCalled();
+        });
+    });
+
     describe("on a BBC", () => {
         it("presses a key on one tick and releases it on the next, then gives the keyboard back", () => {
             const { typist, keyboard, fire, tick, toggles } = typistFor("B-DFS1.2");
