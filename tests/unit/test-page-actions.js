@@ -13,7 +13,7 @@ describe("PageActions", () => {
         deps = {
             loop: { isRunning: vi.fn(() => true) },
             processor: { sysvia: { hasAnyKeyDown: vi.fn(() => false) }, filestore: null },
-            beeb: { reset: vi.fn() },
+            beeb: { reset: vi.fn(), keyboard: { type: vi.fn(async () => {}) } },
             modals: { show: vi.fn(), hide: vi.fn() },
             parsedQuery: {},
             version: "1.2.3",
@@ -50,6 +50,14 @@ describe("PageActions", () => {
         make();
         expect(click(id).defaultPrevented).toBe(true);
         expect(deps.beeb.reset.mock.calls).toEqual([[{ hard }]]);
+    });
+
+    it("types what is pasted into the paste box into the machine", () => {
+        make();
+        const paste = new Event("paste", { bubbles: true, cancelable: true });
+        Object.defineProperty(paste, "clipboardData", { value: { getData: () => "*CAT" } });
+        document.getElementById("paste-text").dispatchEvent(paste);
+        expect(deps.beeb.keyboard.type.mock.calls).toEqual([["*CAT"]]);
     });
 
     describe("the filestore", () => {

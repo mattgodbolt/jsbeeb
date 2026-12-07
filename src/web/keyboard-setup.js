@@ -2,25 +2,19 @@ import { Keyboard } from "./keyboard.js";
 import { NoticeEvent } from "../notice.js";
 import { keyCodes } from "../keymap.js";
 
-const PasteBoxId = "paste-text";
 /** The eight accessibility switches, on the number keys. */
 const SwitchKeys = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8"];
 
 const NotTypedIntoInputs = ["checkbox", "radio", "range", "file", "color", "button", "submit", "reset", "image"];
-const TypingTargets = [
+/** The fields a person types into, whose keys and pastes are theirs and not the machine's. */
+export const TypingFields = [
     "textarea",
     "select",
     '[contenteditable]:not([contenteditable="false"])',
     `input:not(${NotTypedIntoInputs.map((type) => `[type="${type}"]`).join(", ")})`,
 ].join(", ");
-export const typingIntoField = () => !!document.activeElement?.matches(TypingTargets);
-// Where keys are for the page, not the machine: the paste box, the media window's controls and panels' text fields.
-const KeyboardSinks = `#${PasteBoxId}, #media-panel, .panel-field`;
-// The media window's own shortcuts have to answer from inside it, or it cannot be re-aimed from
-// the keyboard at all. The paste box keeps every key, because on a Mac Alt is Option and types
-// an accented character rather than nothing.
-const ShortcutSinks = `#${PasteBoxId}`;
-export const inKeyboardSink = () => !!document.activeElement?.closest(KeyboardSinks);
+export const typingIntoField = () => !!document.activeElement?.matches(TypingFields);
+const focusIsIn = (selector) => !!document.activeElement?.closest(selector);
 
 // Chrome resets the input method when focus moves into a text field and out again.
 function resetInputMethodThrough(textField) {
@@ -46,6 +40,8 @@ export class KeyboardSetup {
      *   every key when focus leaves it, other than through the IME reset field
      * @param {HTMLElement} [opts.imeResetField] a hidden text field, anywhere on the page, that focus passes through
      *   to drop a dead key the input method holds
+     * @param {string} [opts.keepKeys] a selector: focus in an element it matches leaves the keys to the page
+     * @param {string} [opts.keepShortcuts] a selector: focus in an element it matches stops the shortcuts running
      * @param {(notice: { message: string, title: string, quietKey?: string }) => void} opts.onNotice
      */
     constructor({
@@ -56,14 +52,16 @@ export class KeyboardSetup {
         keyLayout,
         target,
         imeResetField,
+        keepKeys = TypingFields,
+        keepShortcuts = TypingFields,
         shortcuts = [],
         onNotice,
     }) {
         this.resettingInputMethod = false;
         const keyboard = (this.keyboard = new Keyboard({
             processor,
-            inputEnabledFunction: inKeyboardSink,
-            shortcutsBlockedFunction: () => !!document.activeElement?.closest(ShortcutSinks),
+            inputEnabledFunction: () => focusIsIn(keepKeys),
+            shortcutsBlockedFunction: () => focusIsIn(keepShortcuts),
             runningFunction: () => loop.isRunning(),
             resetInputMethodFunction: imeResetField ? () => this.resetInputMethod(imeResetField) : undefined,
             keyLayout,
@@ -91,7 +89,7 @@ export class KeyboardSetup {
         });
         listen("keyup", (evt) => keyboard.keyUp(evt));
         listen("paste", (evt) => {
-            if (document.activeElement?.id !== PasteBoxId && typingIntoField()) return;
+            if (typingIntoField()) return;
             const text = evt.clipboardData?.getData("text/plain");
             if (text) actions.paste(text);
         });

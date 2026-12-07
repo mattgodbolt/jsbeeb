@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccessibilitySwitches } from "../../src/web/accessibility-switches.js";
 import { RunMode } from "../../src/web/emulation-loop.js";
 import { KeyboardSetup } from "../../src/web/keyboard-setup.js";
+import { PageKeepsKeys, PageKeepsShortcuts } from "../../src/web/machine-options.js";
 import { domFromIndexHtml, showFromIndexHtml, stubLoop, teardownDom } from "./helpers.js";
 import { fakeKeyboardProcessor } from "../helpers/fake-keyboard-processor.js";
 import { keyCodes } from "../../src/keymap.js";
@@ -43,6 +44,8 @@ describe("KeyboardSetup", () => {
             shortcuts: shortcutsOf(ran),
             keyLayout: "physical",
             target: document,
+            keepKeys: PageKeepsKeys,
+            keepShortcuts: PageKeepsShortcuts,
             imeResetField: document.getElementById("ime-reset"),
             onNotice: () => {},
         });
@@ -228,7 +231,11 @@ describe("KeyboardSetup", () => {
 
         it.each([
             ["the page at large", true, () => document.body],
-            ["the paste box", true, () => document.getElementById("paste-text")],
+            [
+                "the paste box, which the site's page actions type from",
+                false,
+                () => document.getElementById("paste-text"),
+            ],
             ["a control that takes no typing", true, () => focusedInput("checkbox")],
             ["any other field being typed into", false, () => focusedInput("text")],
         ])("from %s goes to the machine: %s", (_, reaches, target) => {
@@ -258,6 +265,24 @@ describe("KeyboardSetup", () => {
         expect(trail.slice(0, 2)).toEqual(["TEXTAREA", "BUTTON"]);
         expect(document.activeElement).toBe(button);
         expect(processor.sysvia.keyDown).toHaveBeenCalledWith(keyCodes.APOSTROPHE, true);
+    });
+
+    it.each([
+        ["the canvas", {}, true],
+        ["a text field", {}, false],
+        ["a button matching keepKeys", { keepKeys: ".mine" }, false],
+        ["the body", {}, true],
+    ])("by default, with focus on %s and options %o, the machine gets the key: %s", (focused, options, reaches) => {
+        listenOn(document, options);
+        const places = {
+            "the canvas": () => Object.assign(document.createElement("canvas"), { tabIndex: 0 }),
+            "a text field": () => document.createElement("input"),
+            "a button matching keepKeys": () => Object.assign(document.createElement("button"), { className: "mine" }),
+        };
+        const place = places[focused] ? document.body.appendChild(places[focused]()) : document.body;
+        place.focus();
+        document.dispatchEvent(keyEvent("keydown", keyCodes.A));
+        expect(processor.sysvia.keyDown).toHaveBeenCalledTimes(reaches ? 1 : 0);
     });
 
     describe("where keys go", () => {

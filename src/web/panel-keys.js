@@ -1,5 +1,6 @@
 import { RunMode } from "./emulation-loop.js";
-import { inKeyboardSink, typingIntoField } from "./keyboard-setup.js";
+import { typingIntoField } from "./keyboard-setup.js";
+import { inKeyboardSink } from "./machine-options.js";
 
 /** A pause's own keys, beneath any panel's. */
 export const PauseKeys = [

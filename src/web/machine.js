@@ -18,11 +18,16 @@ export function fittingsFor(model, { tube, music5000, teletextAdaptor, midi }) {
  * The machine's fittings as the CPU wants them handed over. Pure, so the bank
  * and flag decisions are testable on their own.
  */
+const browserGamepads = () =>
+    // Gamepads are only available in secure contexts. If e.g. loading from http:// urls they aren't there.
+    navigator.getGamepads ? navigator.getGamepads() : [];
+
 export function buildEmulationConfig({
     model,
     fittings,
     keyLayout,
     keymap,
+    gamepads = browserGamepads,
     cpuMultiplier,
     tubeCpuMultiplier,
     videoCyclesBatch,
@@ -46,10 +51,7 @@ export function buildEmulationConfig({
         extraRoms: fittings.extraRoms,
         userPort,
         printerPort: printer,
-        getGamepads: function () {
-            // Gamepads are only available in secure contexts. If e.g. loading from http:// urls they aren't there.
-            return navigator.getGamepads ? navigator.getGamepads() : [];
-        },
+        getGamepads: gamepads,
     });
 }
 
@@ -63,6 +65,7 @@ export class Machine {
         fittings,
         keyLayout,
         keymap,
+        gamepads,
         cpuMultiplier,
         tubeCpuMultiplier,
         videoCyclesBatch,
@@ -85,6 +88,7 @@ export class Machine {
             fittings,
             keyLayout,
             keymap,
+            gamepads,
             cpuMultiplier,
             tubeCpuMultiplier,
             videoCyclesBatch,

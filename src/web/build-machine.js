@@ -5,7 +5,7 @@ import { Autoboot } from "./autoboot.js";
 import { Display, MissingVideoNulaNotice, NulaOverCompositeNotice } from "./display.js";
 import { Drives } from "./drives.js";
 import { EmulationLoop, TickEvent } from "./emulation-loop.js";
-import { KeyboardSetup } from "./keyboard-setup.js";
+import { KeyboardSetup, TypingFields } from "./keyboard-setup.js";
 import { fittingsFor, Machine } from "./machine.js";
 import { Beeb, LoadFailureEvent } from "./beeb.js";
 import { MediaLoader } from "./media-loader.js";
@@ -45,8 +45,11 @@ const OptionGroups = {
         imeResetField: null,
         keyLayout: KeyLayout.physical,
         keymap: Object.freeze([]),
+        keepKeys: TypingFields,
+        keepShortcuts: TypingFields,
         shortcuts: Object.freeze([]),
         gamepad: undefined,
+        gamepads: undefined,
         mouseJoystick: false,
         microphoneChannel: undefined,
     },
@@ -146,7 +149,9 @@ function resolveOptions(options) {
  *   events reach the machine (the screen); `imeResetField` (see KeyboardSetup); `keyLayout`, a KeyLayout (physical);
  *   `keymap`, `{ host, key }` binding a host key (as `hostKeyCodes` names it) to a key of the machine's (`BBC` or
  *   `ATOM` names it) over the layout (none); `shortcuts`, `{ key, run(shift) }` run on Alt and a `keyCodes` key
- *   (none); `gamepad`, a GamePad (one of its own); `mouseJoystick` (off); `microphoneChannel`, 0 to 3 (none)
+ *   (none); `keepKeys` and `keepShortcuts`, selectors for where focus leaves the keys to the page and stops the
+ *   shortcuts running (the page's typing fields, `TypingFields`); `gamepad`, a GamePad (one of its own);
+ *   `gamepads`, a function giving the gamepads to read (`navigator.getGamepads`); `mouseJoystick` (off); `microphoneChannel`, 0 to 3 (none)
  * @param {object} [options.display] `mode`, a DisplayMode (rgb); `replaceCanvas`, whether a 2D fallback may draw on a
  *   copy put in the canvas's place (no)
  * @param {object} [options.sound] `output`, an AudioOutputs (the speaker); `speakerAmount` (1); `muted`, making no
@@ -267,6 +272,7 @@ function assemble({
         fittings,
         keyLayout,
         keymap: input.keymap,
+        gamepads: input.gamepads,
         cpuMultiplier,
         tubeCpuMultiplier: tuning.tubeCpuMultiplier,
         videoCyclesBatch: tuning.videoCyclesBatch,
@@ -316,6 +322,8 @@ function assemble({
         keyLayout,
         target: keyTarget,
         imeResetField: input.imeResetField,
+        keepKeys: input.keepKeys,
+        keepShortcuts: input.keepShortcuts,
         shortcuts: input.shortcuts,
         onNotice,
     });
@@ -378,6 +386,8 @@ function assemble({
         media,
         autoBoot,
         audioHandler,
+        keyboard,
+        keyTarget,
         onLoadFailure,
         dispose,
     });

@@ -22,9 +22,8 @@ import { ssdImage, teardownDom } from "./helpers.js";
 const BuilderModule = "src/web/build-machine.js";
 const SiteOnlyModule =
     /^src\/web\/(?:analytics|audio-warning|browser-storage|config[^/]*|console-surface|debug[^/]*|floating-panel|help|machine-options|modals|page-actions|parameters|panel-[^/]*|[^/]*-panel|popup-menu|quick-settings|reporting|run-controls|settings|startup|toast|url-state)\.js$/;
-// Both are gaps for #1956: labelPageShortcuts relabels the site's help, and the keyboard leaves the site's
-// paste box, media window and panel fields their keys.
-const KnownPageLookups = ["src/web/shortcuts.js", "src/web/keyboard-setup.js"];
+// A gap for #1956: labelPageShortcuts relabels the site's help.
+const KnownPageLookups = ["src/web/shortcuts.js"];
 // An id selector in any string, written out or interpolated; the disassembler's "#$" is an immediate operand, and
 // `from "#x"` a module of package.json's imports.
 const PageLookup = /getElementById|(?<!from )["'`][^"'`\n]*#(?:[a-zA-Z]|\$\{)/;
@@ -233,19 +232,19 @@ describe("buildMachine", () => {
 
         it.each([
             ["the canvas", "the canvas", "mousemove", "the canvas", true],
-            ["the canvas", "a field", "mousemove", "a field", true],
-            ["the canvas", "a field", "mousedown", "the canvas", true],
-            ["the document", "a field", "mousemove", "the body", true],
-            ["the document", "a field", "mousedown", "the body", true],
-            ["the body", "a field", "mousemove", "the body", false],
-            ["the body", "a field", "mousedown", "the body", false],
+            ["the canvas", "a button", "mousemove", "a button", true],
+            ["the canvas", "a button", "mousedown", "the canvas", true],
+            ["the document", "a button", "mousemove", "the body", true],
+            ["the document", "a button", "mousedown", "the body", true],
+            ["the body", "a button", "mousemove", "the body", false],
+            ["the body", "a button", "mousedown", "the body", false],
             ["a wrapper", "the canvas", "mousedown", "the canvas", true],
-            ["a wrapper", "a field", "mousedown", "the body", true],
+            ["a wrapper", "a button", "mousedown", "the body", true],
         ])(
             "with keys on %s, focus on %s and a %s on the screen, leaves focus on %s and a held key held: %s",
             async (keysOn, focusedBefore, mouseEvent, focusedAfter, keyHeld) => {
                 stubWebAudio();
-                const field = document.body.appendChild(document.createElement("input"));
+                const button = document.body.appendChild(document.createElement("button"));
                 const inputs = {
                     "the canvas": { target: null },
                     "the document": { target: document },
@@ -259,7 +258,7 @@ describe("buildMachine", () => {
                     "the document": document,
                     "the body": document.body,
                     "a wrapper": parts.screenCanvas.parentElement,
-                    "a field": field,
+                    "a button": button,
                 };
                 const keyTarget = places[keysOn];
 

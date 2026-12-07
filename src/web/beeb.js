@@ -43,6 +43,56 @@ export class MachineErrorEvent extends Event {
 // loop rethrows its exception and the browser reports an uncaught error.
 const handledErrors = new WeakSet();
 
+/** The machine's keyboard, as docs/embedding.md describes the `keyboard` facet. */
+class BeebKeyboard {
+    constructor({ keyboard, autoBoot, lifetime }) {
+        this._keyboard = keyboard;
+        this._autoBoot = autoBoot;
+        this._lifetime = lifetime;
+    }
+
+    /**
+     * Types `text` as a paste does. Resolves when the last key is up; rejects with an AbortError when cancelled,
+     * overtaken by more typing, cut off by a reset or a restore, or when the machine is destroyed.
+     */
+    async type(text) {
+        this._lifetime.signal.throwIfAborted();
+        return this._keyboard.sendRawKeyboard(this._autoBoot.stringToMachineKeys(text), true);
+    }
+
+    /** Presses a host key by its `KeyboardEvent.code`, through the layout and keymap as a key on the page is. */
+    keyDown(code, shift = false) {
+        this._keyboard.input.keyDown(code, shift);
+    }
+
+    keyUp(code) {
+        this._keyboard.input.keyUp(code);
+    }
+
+    /** Lets go of every key, and drops any typing still to come. */
+    releaseAll() {
+        this._keyboard.cancelPaste();
+        this._keyboard.clearKeys();
+    }
+
+    get typing() {
+        return this._keyboard.isPasting;
+    }
+
+    cancelTyping() {
+        this._keyboard.cancelPaste();
+    }
+
+    /** A KeyLayout. */
+    get layout() {
+        return this._keyboard.keyLayout;
+    }
+
+    set layout(layout) {
+        this._keyboard.setKeyLayout(layout);
+    }
+}
+
 const sameLights = (a, b) => a.size === b.size && [...a].every((light) => b.has(light));
 
 /** Media named to the machine that could not be loaded; a failed load into a slot is also a MediaLoadEvent. */
@@ -63,11 +113,25 @@ export class LoadFailureEvent extends Event {
  * events. `lights` is the Set of lights on, of those in `fittedLights`, and a LightsEvent says when it changes.
  */
 export class Beeb extends EventTarget {
-    constructor({ machine, processor, model, loop, media, autoBoot, audioHandler, onLoadFailure, dispose }) {
+    constructor({
+        machine,
+        processor,
+        model,
+        loop,
+        media,
+        autoBoot,
+        audioHandler,
+        keyboard,
+        keyTarget,
+        onLoadFailure,
+        dispose,
+    }) {
         super();
         this._errorListenerWrappers = new WeakMap();
         this._lifetime = new AbortController();
         this._release = dispose;
+        this._keyTarget = keyTarget;
+        this.keyboard = new BeebKeyboard({ keyboard, autoBoot, lifetime: this._lifetime });
         this.machine = machine;
         this.processor = processor;
         this.model = model;
@@ -309,6 +373,12 @@ export class Beeb extends EventTarget {
 
     pause() {
         this.loop.stop(false);
+    }
+
+    /** Gives the machine the keys, when they are listened for on an element, and resumes its sound. */
+    focus() {
+        if (this._keyTarget instanceof HTMLElement) this._keyTarget.focus();
+        this.audioHandler.tryResume();
     }
 
     /** BREAK, or power off and on again when `hard`. */
