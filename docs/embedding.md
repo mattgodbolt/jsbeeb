@@ -41,6 +41,8 @@ Parameters go in the query or the fragment of a `bbc.xania.org` URL. A flag may 
 ### Library: `jsbeeb/web`
 
 ```js
+import { Boot, createBeeb } from "jsbeeb/web";
+
 const beeb = await createBeeb({ canvas, model: "Master", media: { disc1: url }, boot: Boot.disc });
 await beeb.keyboard.type("RUN\n");
 ```
