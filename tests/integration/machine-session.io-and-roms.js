@@ -383,13 +383,14 @@ describe("MachineSession fittings", () => {
         ["B-DFS1.2", { tube: CoProcessor.turbo65c102 }, { tube: CoProcessor.turbo65c102 }],
         ["B-DFS1.2", { hasTeletextAdaptor: true }, { teletextAdaptor: true }],
         ["B-DFS1.2", { hasVideoNula: true }, { videoNula: true }],
-        ["B-DFS1.2", { econet: true }, { econet: {} }],
+        ["Master", { econet: true }, { econet: {} }],
         ["Master", { econet: true, stationId: 42 }, { econet: { stationId: 42 } }],
         ["B-DFS1.2", { extraRoms: ["ample.rom"] }, { extraRoms: ["ample.rom"] }],
         ["B-DFS1.2", { bankRoms: [{ bank: 7, rom: "ample.rom" }] }, { bankRoms: [{ bank: 7, rom: "ample.rom" }] }],
     ])("fits a %s given %o as it fits one given the fittings %o", async (model, flat, fittings) => {
         const [byFlat, byGroup] = await Promise.all([initialised(model, flat), initialised(model, { fittings })]);
         expect(byGroup.coProcessor).toBe(byFlat.coProcessor);
+        expect(byGroup.inspectHardware()).toEqual(byFlat.inspectHardware());
         expect(byGroup.saveSnapshot().state).toEqual(byFlat.saveSnapshot().state);
         byFlat.destroy();
         byGroup.destroy();

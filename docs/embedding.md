@@ -84,7 +84,10 @@ await beeb.keyboard.type("RUN\r");
     loads reject when they fail, and fire no `mediaerror`.
 - `MachineSession` takes the same facets in tier 1: `session.keyboard` and `session.media`, where `type()` runs the
   machine until the last key is up, beside the methods it has now, which stay; `fittings` and `cmos: { initial }`
-  options; `session.model`; and `saveSnapshot()` for the Atom too.
+  options; `session.model`, `session.coProcessor`, `session.cyclesPerSecond` (the model's times `cpuMultiplier`)
+  and `session.processor`, an escape hatch with no promise; `keepHistory()` keeping the page's history unless told
+  how much; and `saveSnapshot()` for the Atom too, with `saveSnapshotFile()` and `loadSnapshotFile()` for the
+  file's bytes.
 - Events: `notice`, `error`, `mediaerror`, `audiostate`, `lights` and `reset`, each an exported class whose static type
   is its name. `reset` (`ResetEvent`) was `machine-reset` before tier 1. `error` (`MachineErrorEvent`) says the machine
   threw while running and has stopped; what it threw goes on to the page as well only when nothing listens. `mediaerror`

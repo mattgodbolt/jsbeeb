@@ -70,7 +70,7 @@ export const AutobootMaxFrames = 150;
 const ServiceEntry = 0x8003;
 const ServiceAutoboot = 3;
 
-// The fittings as the flat options name them, and the `fittings` group in their place, as buildMachine's names them.
+// The fittings as the flat options name them, and the `fittings` group in their place, as buildMachine names them.
 const FlatFittings = ["tube", "hasTeletextAdaptor", "hasVideoNula", "econet", "stationId", "extraRoms", "bankRoms"];
 const GroupedFittings = ["tube", "teletextAdaptor", "videoNula", "econet", "extraRoms", "bankRoms"];
 const EconetFittings = ["stationId"];
