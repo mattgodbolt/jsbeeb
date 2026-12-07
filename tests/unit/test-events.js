@@ -39,6 +39,7 @@ describe("our own events", () => {
 
     it("include the events docs/embedding.md promises a page, by the names it gives", () => {
         const library = readFileSync(path.join(RepoRoot, "docs/embedding.md"), "utf8").split("### Library")[1];
+        expect(types.filter((type) => NotYetBuilt.includes(type))).toEqual([]);
         const promised = [...library.match(/Events:([^.]*)\./)[1].matchAll(/`(\w+)`/g)].map(([, name]) => name);
         expect([NoticeEvent, LoadFailureEvent, AudioStateEvent, LightsEvent].map(({ type }) => type)).toEqual(
             promised.filter((name) => !NotYetBuilt.includes(name)),
