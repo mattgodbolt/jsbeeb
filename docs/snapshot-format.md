@@ -381,6 +381,8 @@ A machine built with `FakeVideo` (TestMachine, or the page's `fakeVideo` option;
 
 ### Sound chip (`state.soundChip`)
 
+A page with no Web Audio runs without a sound chip and saves a chip's power-on state.
+
 | Field              | Type         | Description                                           |
 | ------------------ | ------------ | ----------------------------------------------------- |
 | `registers`        | Uint16Array  | 4 channel tone/noise period registers                 |

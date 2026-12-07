@@ -691,8 +691,11 @@ export class FakeSoundChip {
         };
     }
 
+    /** A real chip's power-on state, so that a page without sound saves a file that restores where there is sound. */
     snapshotState() {
-        return {};
+        const chip = new SoundChip(() => {});
+        chip.reset(true);
+        return chip.snapshotState();
     }
 
     restoreState() {}

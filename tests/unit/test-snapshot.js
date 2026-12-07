@@ -11,6 +11,7 @@ import {
 import { DiscLayout } from "../../src/disc.js";
 import { CoProcessor, findModel, TEST_6502, TEST_65C12 } from "../../src/models.js";
 import { fake6502 } from "../../src/fake6502.js";
+import { FakeSoundChip } from "../../src/soundchip.js";
 import { ssdDisc } from "../helpers/disc-builders.js";
 import { RomBankBytes } from "../../src/6502.js";
 import { machineWithRealChips } from "./helpers.js";
@@ -45,6 +46,7 @@ describe("Snapshot coordinator", () => {
     describe("restoreSnapshot", () => {
         const host = () => cpu;
         const withCoProcessor = () => machineWithRealChips(TEST_6502, { tube: true });
+        const withoutSound = () => machineWithRealChips(TEST_6502, { soundChip: new FakeSoundChip() });
 
         it.each([
             ["a different model", { restoreModel: { name: "Completely Different Machine" } }, /Model mismatch/],
@@ -105,6 +107,14 @@ describe("Snapshot coordinator", () => {
             loadDisc(restored);
 
             expect(() => restoreSnapshot(restored, model, snapshot)).not.toThrow();
+        });
+
+        it.each([
+            ["a machine without a sound chip", "one with", withoutSound, host],
+            ["a machine with a sound chip", "one without", host, withoutSound],
+        ])("restores a save from %s into %s", (_, __, from, into) => {
+            const saved = snapshotFromJSON(snapshotToJSON(createSnapshot(from(), model)));
+            expect(() => restoreSnapshot(into(), model, saved)).not.toThrow();
         });
 
         it("drops an AMX mouse's move under way on restoring a snapshot from a machine without one", async () => {
