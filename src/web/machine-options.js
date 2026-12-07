@@ -49,6 +49,7 @@ export function machineOptions({
             discNoise: !parsedQuery.noseek,
         },
         drives: { tracks: driveTracks },
+        archives: false,
         cmos: {
             store: localStoragePersistence(
                 storage,

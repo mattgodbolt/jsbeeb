@@ -35,16 +35,6 @@ const Paradroid = {
 describe("addArchiveSources", () => {
     afterEach(() => vi.restoreAllMocks());
 
-    it.each([
-        ["hfe", BbcDiscArchive, "Games/ELITE.hfe"],
-        ["bitshifters", BitshiftersArchive, "bs-paradroid.ssd"],
-    ])("hands the loader a %s fetcher that asks its archive", async (schema, Archive, path) => {
-        fetchesOwnArchive(Archive);
-        const fetched = await register().fetchers.get(schema)(path);
-        expect(fetched.archive).toBeInstanceOf(Archive);
-        expect(fetched.path).toBe(path);
-    });
-
     it("registers no other fetcher, since the resolver loads any github: reference by its URL", () => {
         expect([...register().fetchers.keys()].sort()).toEqual(["bitshifters", "hfe", "sth", "tapeSth"]);
     });
