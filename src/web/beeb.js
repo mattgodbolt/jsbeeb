@@ -6,6 +6,7 @@ import { Boot } from "./autoboot.js";
 import { describeRef } from "./media-catalogue.js";
 import { reloadSnapshotMedia } from "./snapshot-media.js";
 import { LoopErrorEvent, TickEvent } from "./emulation-loop.js";
+import { clearFocusForKeys, keysOnPage } from "./keyboard-setup.js";
 import { fittedLights, litLights, LightsEvent } from "./lights.js";
 
 /** The machine was reset: `hard` for power on, after which it has no past to go back to. */
@@ -49,8 +50,6 @@ class BeebKeyboard {
         this._keyboard = keyboard;
         this._autoBoot = autoBoot;
         this._lifetime = lifetime;
-        // A shared session's input keeps no keys of its own to clear, so the facet lets go of its own by name.
-        this._held = new Set();
     }
 
     /**
@@ -71,23 +70,17 @@ class BeebKeyboard {
      * a key that types a character is named by that character, as the page's keys are. Dropped while typing.
      */
     keyDown(key, shift = false) {
-        if (this._destroyed || this.typing) return;
-        this._held.add(key);
-        this._keyboard.input.keyDown(key, shift);
+        if (!this._destroyed) this._keyboard.pressMachineKey(key, shift);
     }
 
     keyUp(key) {
-        if (this._destroyed) return;
-        this._held.delete(key);
-        this._keyboard.input.keyUp(key);
+        if (!this._destroyed) this._keyboard.releaseMachineKey(key);
     }
 
     /** Lets go of every key, and drops any typing still to come. */
     releaseAll() {
         if (this._destroyed) return;
         this._keyboard.cancelPaste();
-        for (const key of this._held) this._keyboard.input.keyUp(key);
-        this._held.clear();
         this._keyboard.clearKeys();
     }
 
@@ -391,13 +384,12 @@ export class Beeb extends EventTarget {
         this.loop.stop(false);
     }
 
-    /** Gives the machine the keys, when they are listened for on an element, and resumes its sound. */
+    /** Gives the machine the keys as a click on its screen does, and resumes its sound. */
     focus() {
         if (this.destroyed) return;
         const target = this._keyTarget;
-        if (target instanceof Element && target !== document.body)
-            target.focus({ preventScroll: true, focusVisible: false });
-        else if (document.activeElement !== document.body) document.activeElement?.blur();
+        if (!keysOnPage(target)) target.focus({ preventScroll: true, focusVisible: false });
+        clearFocusForKeys(target);
         this.audioHandler.tryResume();
     }
 

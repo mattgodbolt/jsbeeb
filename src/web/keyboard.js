@@ -31,6 +31,9 @@ const isComposing = (evt) => evt.key === "Process" || evt.keyCode === InputMetho
  * @property {string} [keyLayout=KeyLayout.physical] - The keyboard layout, a KeyLayout
  */
 
+// Keeps the keys pressed by machine name apart from the host codes `releases` is otherwise keyed by.
+const MachineKeyPrefix = "machine:";
+
 /**
  * Keyboard class that handles all keyboard related functionality
  */
@@ -275,6 +278,26 @@ export class Keyboard extends EventTarget {
                 quietKey: "warnedAboutRubbishMacs",
             }),
         );
+    }
+
+    /**
+     * Presses a key by the name the machine's key map gives it, held as a host key is, so that whatever lets go of
+     * the host's keys lets go of it too. Nothing is pressed while typing.
+     */
+    pressMachineKey(machineKey, shift) {
+        if (this.isPasting) return;
+        const id = MachineKeyPrefix + machineKey;
+        this.releases.get(id)?.();
+        this.input.keyDown(machineKey, shift);
+        this.releases.set(id, () => this.input.keyUp(machineKey));
+    }
+
+    releaseMachineKey(machineKey) {
+        const id = MachineKeyPrefix + machineKey;
+        const release = this.releases.get(id);
+        if (!release) return;
+        this.releases.delete(id);
+        release();
     }
 
     /**

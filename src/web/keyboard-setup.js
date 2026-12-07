@@ -16,6 +16,15 @@ const TypingFields = [
 export const typingIntoField = () => !!document.activeElement?.matches(TypingFields);
 const focusIsIn = (selector) => !!document.activeElement?.closest(selector);
 
+/** Whether the keys are listened for on the page as a whole rather than on one element of it. */
+export const keysOnPage = (keyTarget) => keyTarget === document || keyTarget === document.body;
+
+/** Takes focus from whatever outside `keyTarget` has it, so that the keys go to the machine. */
+export function clearFocusForKeys(keyTarget) {
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && (keysOnPage(keyTarget) || !keyTarget.contains(focused))) focused.blur();
+}
+
 // Chrome resets the input method when focus moves into a text field and out again.
 function resetInputMethodThrough(textField) {
     const focused = document.activeElement;

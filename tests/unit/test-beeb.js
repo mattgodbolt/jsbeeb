@@ -268,8 +268,7 @@ describe("Beeb", () => {
                 expect(keyboard.typing).toBe(false);
             });
 
-            it("presses keys through a shared session's input, drops them while typing, and lets go of its own", () => {
-                const { beeb, keyboard } = parts;
+            const throughASession = () => {
                 const input = {
                     keyDown: vi.fn(),
                     keyUp: vi.fn(),
@@ -277,15 +276,33 @@ describe("Beeb", () => {
                     setReset: vi.fn(),
                     clearKeys: vi.fn(),
                 };
-                keyboard.setInput(input);
-                beeb.keyboard.keyDown(keyCodes.A);
-                beeb.keyboard.type("BBBB").catch(() => {});
-                beeb.keyboard.keyDown(keyCodes.C);
-                beeb.keyboard.releaseAll();
+                parts.keyboard.setInput(input);
+                return input;
+            };
+
+            it("presses keys through a shared session's input, and drops them while typing", () => {
+                const { keyboard } = parts.beeb;
+                const input = throughASession();
+                keyboard.keyDown(keyCodes.A);
+                keyboard.type("BBBB").catch(() => {});
+                keyboard.keyDown(keyCodes.C);
+                keyboard.keyUp(keyCodes.B);
                 expect([input.keyDown.mock.calls, input.keyUp.mock.calls]).toEqual([
                     [[keyCodes.A, false]],
                     [[keyCodes.A]],
                 ]);
+            });
+
+            it.each([
+                ["releaseAll", (beeb) => beeb.keyboard.releaseAll()],
+                ["a layout", (beeb) => (beeb.keyboard.layout = KeyLayout.natural)],
+                ["typing", (beeb) => beeb.keyboard.type("B").catch(() => {})],
+                ["the window losing focus", () => window.dispatchEvent(new Event("blur"))],
+            ])("lets go of its keys through a shared session's input on %s", (_what, change) => {
+                const input = throughASession();
+                parts.beeb.keyboard.keyDown(keyCodes.A);
+                change(parts.beeb);
+                expect(input.keyUp.mock.calls).toEqual([[keyCodes.A]]);
             });
 
             it("presses and lets go of keys by their host code, and all of them at once", () => {
@@ -315,8 +332,10 @@ describe("Beeb", () => {
         it.each([
             ["the canvas", null, (machine) => machine.screenCanvas],
             ["the document", document, () => document.body],
+            ["a wrapper that takes no focus", "wrapper", () => document.body],
         ])("focus with the keys on %s takes focus from a field and resumes the sound", (_name, target, focused) => {
-            const machine = built({ input: { target } });
+            const wrapper = document.body.appendChild(document.createElement("div"));
+            const machine = built({ input: { target: target === "wrapper" ? wrapper : target } });
             const resume = vi.spyOn(machine.audioHandler, "tryResume");
             document.body.appendChild(document.createElement("input")).focus();
             machine.beeb.focus();
