@@ -224,7 +224,7 @@ describe("buildMachine", () => {
                 const field = document.body.appendChild(document.createElement("input"));
                 const parts = await runningMachine({ input: { target: keysOn === "the document" ? document : null } });
                 const places = { "the canvas": parts.screenCanvas, "a field": field, "the body": document.body };
-                const keyTarget = keysOn === "the document" ? document : parts.screenCanvas;
+                const keyTarget = places[keysOn] ?? document;
 
                 places[focusedBefore].focus();
                 keyTarget.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA", key: "a", keyCode: 65 }));

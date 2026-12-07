@@ -55,7 +55,8 @@ export class AnalogueInputs extends EventTarget {
      * @param {object} options.processor - the machine whose ADC and touchscreen the inputs feed
      * @param {HTMLCanvasElement} options.screenCanvas - the screen, which mouse positions are measured across
      * @param {HTMLElement} options.monitor - the element whose mouse events reach the machine, the screen or around it
-     * @param {Element | Document} options.keyTarget - where keys are listened for; a press on the monitor focuses it
+     * @param {HTMLElement | Document} options.keyTarget - where keys are listened for; a press on the monitor focuses it
+     *   when it is an element
      * @param {() => Gamepad[]} options.getGamepads
      * @param {object} options.audioHandler - woken by any mouse event on the monitor
      * @param {(notice: { message: string, title: string }) => void} options.onNotice
@@ -94,7 +95,7 @@ export class AnalogueInputs extends EventTarget {
             // Preventing a mousedown's default also stops the browser moving focus into a cross-site frame.
             if (evt.type === "mousedown") {
                 window.focus();
-                if (keysOnElement) keyTarget.focus();
+                if (keysOnElement) keyTarget.focus({ preventScroll: true, focusVisible: false });
             }
             evt.preventDefault();
             if (evt.type === "mousedown" && evt.button === 0 && taken(evt, { x, y })) return;
