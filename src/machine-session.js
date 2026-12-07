@@ -21,7 +21,7 @@ import { findModel } from "./models.js";
 import { PagedView, requireBank } from "./paging.js";
 import { hexbyte, hexword } from "./hex.js";
 import { copySnapshot } from "./6502.js";
-import { LandedEvent, ReplayHistory, finished, resetFromHost, snapshotCycle } from "./replay.js";
+import { LandedEvent, PageHistory, ReplayHistory, finished, resetFromHost, snapshotCycle } from "./replay.js";
 import { recentInstructions } from "./instruction-trace.js";
 import { RewindBuffer } from "./rewind.js";
 import { cycleCount } from "./lockstep.js";
@@ -70,6 +70,39 @@ export const AutobootMaxFrames = 150;
 const ServiceEntry = 0x8003;
 const ServiceAutoboot = 3;
 
+// The fittings as the flat options name them, and the `fittings` group in their place, as buildMachine's names them.
+const FlatFittings = ["tube", "hasTeletextAdaptor", "hasVideoNula", "econet", "stationId", "extraRoms", "bankRoms"];
+const GroupedFittings = ["tube", "teletextAdaptor", "videoNula", "econet", "extraRoms", "bankRoms"];
+const EconetFittings = ["stationId"];
+const SessionOptions = ["discImage", "cpuMultiplier", "vdfsFolder", "cmos", "fittings", ...FlatFittings];
+
+function requireKnown(name, given, known) {
+    const unknown = Object.keys(given).filter((key) => !known.includes(key));
+    if (unknown.length) throw new Error(`Unknown ${name} options: ${unknown.join(", ")}`);
+}
+
+/** The session's options with any `fittings` group put as the flat options name them. */
+function withFlatFittings(opts) {
+    requireKnown("MachineSession", opts, SessionOptions);
+    const { fittings, ...rest } = opts;
+    if (!fittings) return rest;
+    const flat = FlatFittings.filter((key) => opts[key] !== undefined);
+    if (flat.length) throw new Error(`Give the fittings in \`fittings\` or as ${flat.join(", ")}, not both`);
+    requireKnown("fittings", fittings, GroupedFittings);
+    const { tube, teletextAdaptor, videoNula, econet, extraRoms, bankRoms } = fittings;
+    if (econet) requireKnown("fittings.econet", econet, EconetFittings);
+    return {
+        ...rest,
+        tube,
+        hasTeletextAdaptor: teletextAdaptor,
+        hasVideoNula: videoNula,
+        econet: !!econet,
+        stationId: econet?.stationId,
+        extraRoms,
+        bankRoms,
+    };
+}
+
 export class MachineSession {
     /**
      * @param {string} modelName - e.g. "B-DFS1.2", "Master"
@@ -103,10 +136,15 @@ export class MachineSession {
      * @param {{initial?: Record<number, number>}} [opts.cmos] - on a Master or Compact, `initial` sets CMOS bytes
      *   before the first reset, numbered from 0 as the MOS's `CMOSBytes`: on a Master the RTC register less &0E, on a
      *   Compact the EEPROM address. It goes over the model's defaults, and Econet's station number goes over it;
-     *   a byte the chip lacks, or any on a model with no CMOS, throws
+     *   a byte the chip lacks, or any on a model with no CMOS, throws. Its keys may be strings, as JSON gives them:
+     *   "12" is byte 12
+     * @param {Object} [opts.fittings] - the fittings as buildMachine groups them, in place of the flat options above:
+     *   `tube`, `teletextAdaptor`, `videoNula`, `econet` (`{ stationId }`, or null for none), `extraRoms` and
+     *   `bankRoms`. Giving both, or an option the session does not know, throws
      */
     constructor(modelName = "B-DFS1.2", opts = {}) {
         this.modelName = modelName;
+        opts = withFlatFittings(opts);
         this._opts = opts;
 
         // _completeFb8 is a snapshot taken at paint time (the equivalent of the browser canvas)
@@ -179,6 +217,28 @@ export class MachineSession {
 
         this.keyboard = new SessionKeyboard(this);
         this.media = new SessionMedia(this);
+    }
+
+    /** The model, from models.js. */
+    get model() {
+        return this._machine.model;
+    }
+
+    /** The emulated CPU, with everything fitted to it: an escape hatch, with no promise that its members stay. */
+    get processor() {
+        return this._machine.processor;
+    }
+
+    /** The host CPU's cycles in an emulated second, the model's own times `cpuMultiplier`. */
+    get cyclesPerSecond() {
+        const { model, cpuMultiplier } = this._machine.processor;
+        return model.cyclesPerSecond * cpuMultiplier;
+    }
+
+    /** The co-processor fitted, by its model name as CoProcessor in models.js names it, or null. */
+    get coProcessor() {
+        const cpu = this._machine.processor;
+        return cpu.hasTube ? cpu.config.tube.name : null;
     }
 
     /** Load ROMs and hardware; call once before anything else */
@@ -512,9 +572,9 @@ export class MachineSession {
      * Forgets any history kept before. Call it after initialise(), whose reset would leave a snapshot from before
      * the ROMs. A ring of one keeps only the newest snapshot, often at where the machine is now, so it gives a step
      * back nothing to start from.
-     * @param {{recent: number, seconds: number}} sizes
+     * @param {{recent: number, seconds: number}} [sizes] the page's, PageHistory, when left out
      */
-    keepHistory({ recent, seconds }) {
+    keepHistory({ recent, seconds } = PageHistory) {
         const cpu = this._machine.processor;
         this._history?.log.detach();
         this._history = null;
