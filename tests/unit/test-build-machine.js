@@ -211,6 +211,48 @@ describe("buildMachine", () => {
             parts.dispose();
         });
 
+        it.each([
+            ["the canvas", "the canvas", "mousemove", "the canvas", true],
+            ["the canvas", "a field", "mousemove", "a field", true],
+            ["the canvas", "a field", "mousedown", "the canvas", true],
+            ["the document", "a field", "mousemove", "the body", true],
+            ["the document", "a field", "mousedown", "the body", true],
+            ["the body", "a field", "mousemove", "the body", false],
+            ["the body", "a field", "mousedown", "the body", false],
+            ["a wrapper", "the canvas", "mousedown", "the canvas", true],
+            ["a wrapper", "a field", "mousedown", "the body", true],
+        ])(
+            "with keys on %s, focus on %s and a %s on the screen, leaves focus on %s and a held key held: %s",
+            async (keysOn, focusedBefore, mouseEvent, focusedAfter, keyHeld) => {
+                stubWebAudio();
+                const field = document.body.appendChild(document.createElement("input"));
+                const inputs = {
+                    "the canvas": { target: null },
+                    "the document": { target: document },
+                    "the body": { target: document.body },
+                    "a wrapper": {},
+                };
+                const parts = await runningMachine({ input: inputs[keysOn] });
+                parts.screenCanvas.tabIndex = 0;
+                const places = {
+                    "the canvas": parts.screenCanvas,
+                    "the document": document,
+                    "the body": document.body,
+                    "a wrapper": parts.screenCanvas.parentElement,
+                    "a field": field,
+                };
+                const keyTarget = places[keysOn];
+
+                places[focusedBefore].focus();
+                keyTarget.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA", key: "a", keyCode: 65 }));
+                parts.screenCanvas.dispatchEvent(new MouseEvent(mouseEvent, { button: 0, buttons: 1, bubbles: true }));
+
+                expect(document.activeElement).toBe(places[focusedAfter]);
+                expect(parts.processor.sysvia.hasAnyKeyDown()).toBe(keyHeld);
+                parts.dispose();
+            },
+        );
+
         it("times a fitted MIDI interface's output from the start of each tick", async () => {
             stubWebAudio();
             const output = { beginBatch: vi.fn(), sendByte: vi.fn() };

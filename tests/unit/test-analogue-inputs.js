@@ -29,6 +29,7 @@ describe("AnalogueInputs", () => {
             },
             screenCanvas: document.getElementById("screen"),
             monitor: document.getElementById("cub-monitor"),
+            keyTarget: document,
             getGamepads: () => [],
             audioHandler: { tryResume: vi.fn() },
             onNotice: ({ message }) => notices.push(message),
