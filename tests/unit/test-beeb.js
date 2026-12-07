@@ -268,6 +268,26 @@ describe("Beeb", () => {
                 expect(keyboard.typing).toBe(false);
             });
 
+            it("presses keys through a shared session's input, drops them while typing, and lets go of its own", () => {
+                const { beeb, keyboard } = parts;
+                const input = {
+                    keyDown: vi.fn(),
+                    keyUp: vi.fn(),
+                    keyRaw: vi.fn(),
+                    setReset: vi.fn(),
+                    clearKeys: vi.fn(),
+                };
+                keyboard.setInput(input);
+                beeb.keyboard.keyDown(keyCodes.A);
+                beeb.keyboard.type("BBBB").catch(() => {});
+                beeb.keyboard.keyDown(keyCodes.C);
+                beeb.keyboard.releaseAll();
+                expect([input.keyDown.mock.calls, input.keyUp.mock.calls]).toEqual([
+                    [[keyCodes.A, false]],
+                    [[keyCodes.A]],
+                ]);
+            });
+
             it("presses and lets go of keys by their host code, and all of them at once", () => {
                 const { beeb, processor } = parts;
                 beeb.keyboard.keyDown(keyCodes.A);
@@ -295,9 +315,10 @@ describe("Beeb", () => {
         it.each([
             ["the canvas", null, (machine) => machine.screenCanvas],
             ["the document", document, () => document.body],
-        ])("focus with the keys on %s focuses it and resumes the sound", (_name, target, focused) => {
+        ])("focus with the keys on %s takes focus from a field and resumes the sound", (_name, target, focused) => {
             const machine = built({ input: { target } });
             const resume = vi.spyOn(machine.audioHandler, "tryResume");
+            document.body.appendChild(document.createElement("input")).focus();
             machine.beeb.focus();
             expect(document.activeElement).toBe(focused(machine));
             expect(resume).toHaveBeenCalledOnce();

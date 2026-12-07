@@ -49,6 +49,8 @@ class BeebKeyboard {
         this._keyboard = keyboard;
         this._autoBoot = autoBoot;
         this._lifetime = lifetime;
+        // A shared session's input keeps no keys of its own to clear, so the facet lets go of its own by name.
+        this._held = new Set();
     }
 
     /**
@@ -66,20 +68,26 @@ class BeebKeyboard {
 
     /**
      * Presses a key as the layout's key map names it: by its `KeyboardEvent.code`, except that in the natural layout
-     * a key that types a character is named by that character, as the page's keys are.
+     * a key that types a character is named by that character, as the page's keys are. Dropped while typing.
      */
     keyDown(key, shift = false) {
-        if (!this._destroyed) this._keyboard.input.keyDown(key, shift);
+        if (this._destroyed || this.typing) return;
+        this._held.add(key);
+        this._keyboard.input.keyDown(key, shift);
     }
 
     keyUp(key) {
-        if (!this._destroyed) this._keyboard.input.keyUp(key);
+        if (this._destroyed) return;
+        this._held.delete(key);
+        this._keyboard.input.keyUp(key);
     }
 
     /** Lets go of every key, and drops any typing still to come. */
     releaseAll() {
         if (this._destroyed) return;
         this._keyboard.cancelPaste();
+        for (const key of this._held) this._keyboard.input.keyUp(key);
+        this._held.clear();
         this._keyboard.clearKeys();
     }
 
@@ -386,8 +394,10 @@ export class Beeb extends EventTarget {
     /** Gives the machine the keys, when they are listened for on an element, and resumes its sound. */
     focus() {
         if (this.destroyed) return;
-        if (this._keyTarget instanceof Element && this._keyTarget !== document.body)
-            this._keyTarget.focus({ preventScroll: true, focusVisible: false });
+        const target = this._keyTarget;
+        if (target instanceof Element && target !== document.body)
+            target.focus({ preventScroll: true, focusVisible: false });
+        else if (document.activeElement !== document.body) document.activeElement?.blur();
         this.audioHandler.tryResume();
     }
 
