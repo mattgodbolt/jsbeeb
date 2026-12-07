@@ -277,10 +277,13 @@ export class Keyboard extends EventTarget {
         );
     }
 
-    /** Sends raw keys, and millisecond delays, to the machine: paste and autoboot come through here. */
+    /**
+     * Sends raw keys, and millisecond delays, to the machine: paste and autoboot come through here.
+     * @returns {Promise<void>} settles as `Typist.type`'s does
+     */
     sendRawKeyboard(keysToSend, checkCapsAndShiftLocks) {
         this.clearKeys();
-        this.typist.type(keysToSend, checkCapsAndShiftLocks);
+        return this.typist.type(keysToSend, checkCapsAndShiftLocks);
     }
 
     cancelPaste() {

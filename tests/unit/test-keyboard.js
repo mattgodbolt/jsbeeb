@@ -509,9 +509,9 @@ describe("Keyboard", () => {
         expect(handler.mock.calls.filter(([down]) => down)).toHaveLength(1);
     });
 
-    test("keeps the keyboard from the machine while a paste types, until Escape cancels it", () => {
+    test("keeps the keyboard from the machine while a paste types, until Escape cancels it", async () => {
         running = true;
-        keyboard.sendRawKeyboard([BBC.A, BBC.B], false);
+        const typed = keyboard.sendRawKeyboard([BBC.A, BBC.B], false);
         expect(mockSysvia.disableKeyboard).toHaveBeenCalled();
         expect(keyboard.isPasting).toBe(true);
 
@@ -519,6 +519,7 @@ describe("Keyboard", () => {
 
         expect(keyboard.isPasting).toBe(false);
         expect(mockSysvia.enableKeyboard).toHaveBeenCalled();
+        await expect(typed).rejects.toMatchObject({ name: "AbortError" });
     });
 
     test("handleMacCapsLock taps the key and says why, however often it is pressed", () => {

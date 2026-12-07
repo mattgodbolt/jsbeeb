@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Typist } from "../../src/typist.js";
 import { BBC } from "../../src/keymap.js";
@@ -20,7 +20,69 @@ function typistFor(modelName) {
     return { typist, processor, keyboard, fire, tick, toggles, finish, model };
 }
 
+function wallClockTypistFor(modelName) {
+    const processor = fakeKeyboardProcessor(modelName);
+    const input = { keyRaw: vi.fn() };
+    const typist = new Typist(processor, { input, isRunning: () => true });
+    const tick = (ms) => vi.advanceTimersByTime(ms);
+    const keyChanges = () => input.keyRaw.mock.calls.length;
+    return { typist, processor, tick, keyChanges };
+}
+
 describe("Typist", () => {
+    describe("the promise type() returns", () => {
+        afterEach(() => vi.useRealTimers());
+
+        const instructionTyping = (modelName) => {
+            const typing = typistFor(modelName);
+            return { ...typing, keyChanges: () => typing.toggles().length };
+        };
+
+        const strand = (processor) => ++processor.resetsAndLoads;
+        it.each([
+            ["between instructions", instructionTyping, () => {}],
+            ["by the wall clock", wallClockTypistFor, () => {}],
+            ["by the wall clock, through a reset part way", wallClockTypistFor, strand],
+        ])("resolves as the last key goes up, typing %s", async (_, makeTypist, interrupt) => {
+            vi.useFakeTimers();
+            const { typist, processor, tick, keyChanges } = makeTypist("B-DFS1.2");
+            let resolved = false;
+            typist.type([BBC.A, BBC.B], false).then(() => (resolved = true));
+            let keyChangesWhenResolved = null;
+            for (let ms = 0; ms < 1000 && !resolved; ++ms) {
+                tick(1);
+                if (ms === 0) interrupt(processor);
+                await Promise.resolve();
+                if (resolved) keyChangesWhenResolved = keyChanges();
+            }
+            expect(keyChangesWhenResolved).toBe(4);
+        });
+
+        it.each([
+            ["cancelled", ({ typist }) => typist.cancel()],
+            ["overtaken", ({ typist }) => typist.type([BBC.X], false)],
+            ["reset part way", ({ processor }) => strand(processor)],
+        ])("rejects with an AbortError when %s", async (_, interrupt) => {
+            const typing = typistFor("B-DFS1.2");
+            const typed = typing.typist.type([BBC.A, BBC.B, BBC.C], false);
+            typing.fire();
+            interrupt(typing);
+            typing.finish();
+            await expect(typed).rejects.toMatchObject({ name: "AbortError" });
+        });
+
+        it("rejects nothing unhandled when nobody awaits it", async () => {
+            const unhandled = vi.fn();
+            process.on("unhandledRejection", unhandled);
+            const { typist } = typistFor("B-DFS1.2");
+            typist.type([BBC.A], false);
+            typist.cancel();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            process.off("unhandledRejection", unhandled);
+            expect(unhandled).not.toHaveBeenCalled();
+        });
+    });
+
     describe("on a BBC", () => {
         it("presses a key on one tick and releases it on the next, then gives the keyboard back", () => {
             const { typist, keyboard, fire, tick, toggles } = typistFor("B-DFS1.2");
