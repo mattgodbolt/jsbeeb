@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createZipBlob } from "../../src/archive.js";
@@ -15,47 +13,28 @@ import { buildMachine } from "../../src/web/build-machine.js";
 import { findModel } from "../../src/models.js";
 import { built, runningMachine, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
-import { RepoRoot } from "../helpers/repo-files.js";
+import { BrowserRules, browserBreaches, importGraph, moduleOf } from "../helpers/import-graph.js";
 import { stubWebAudio } from "../helpers/stub-audio-context.js";
 import { ssdImage, teardownDom } from "./helpers.js";
 
 const BuilderModule = "src/web/build-machine.js";
 const SiteOnlyModule =
-    /^src\/web\/(?:analytics|audio-warning|browser-storage|config[^/]*|console-surface|debug[^/]*|floating-panel|help|machine-options|modals|page-actions|parameters|panel-[^/]*|[^/]*-panel|popup-menu|quick-settings|reporting|run-controls|settings|startup|toast|url-state)\.js$|^bootstrap/;
+    /^src\/web\/(?:analytics|audio-warning|browser-storage|config[^/]*|console-surface|debug[^/]*|floating-panel|help|machine-options|modals|page-actions|parameters|panel-[^/]*|[^/]*-panel|popup-menu|quick-settings|reporting|run-controls|settings|startup|toast|url-state)\.js$/;
 // Both are gaps for #1956: labelPageShortcuts relabels the site's help, and the keyboard leaves the site's
 // paste box, media window and panel fields their keys.
 const KnownPageLookups = ["src/web/shortcuts.js", "src/web/keyboard-setup.js"];
 // An id selector in any string, written out or interpolated; the disassembler's "#$" is an immediate operand, and
 // `from "#x"` a module of package.json's imports.
 const PageLookup = /getElementById|(?<!from )["'`][^"'`\n]*#(?:[a-zA-Z]|\$\{)/;
-const StaticImport = /^(?:import|export)\b[^;]*?\bfrom\s+"([^"]+)";|^import\s+"([^"]+)";/gm;
-const DynamicImport = /\bimport\(\s*"([^"]+)"\s*\)/g;
-
-const code = (file) => readFileSync(path.join(RepoRoot, file), "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
-
-/** Every module `file` imports, directly or not, as a path from the repository's root or a package's name. */
-function reachedFrom(file, reached = new Set()) {
-    reached.add(file);
-    const text = code(file);
-    for (const [, ...specifiers] of [...text.matchAll(StaticImport), ...text.matchAll(DynamicImport)]) {
-        const specifier = specifiers.find(Boolean).split("?")[0];
-        const module = specifier.startsWith(".") ? path.posix.join(path.posix.dirname(file), specifier) : specifier;
-        if (!reached.has(module)) {
-            if (module.startsWith("src/")) reachedFrom(module, reached);
-            else reached.add(module);
-        }
-    }
-    return reached;
-}
-
 describe("buildMachine", () => {
     describe("what it reaches", () => {
-        const reached = [...reachedFrom(BuilderModule)];
-        const ours = reached.filter((module) => module.startsWith("src/"));
+        const graph = importGraph(BuilderModule);
+        const ours = [...graph.keys()];
+        const code = (module) => graph.get(module).code;
 
         it("is the machine, not the site around it", () => {
-            expect(reached).toContain("src/web/machine.js");
-            expect(reached.filter((module) => SiteOnlyModule.test(module))).toEqual([]);
+            expect(ours).toContain("src/web/machine.js");
+            expect(ours.filter((module) => SiteOnlyModule.test(module))).toEqual([]);
         });
 
         it("looks up no page element by id and reaches no storage of its own", () => {
@@ -65,6 +44,47 @@ describe("buildMachine", () => {
             expect(looksUp).toEqual([]);
             expect(KnownPageLookups.filter((module) => !PageLookup.test(code(module)))).toEqual([]);
             expect(ours.filter((module) => /\blocalStorage\b/.test(code(module)))).toEqual([]);
+        });
+
+        it("is nothing a browser cannot run, taking package.json's imports as a browser build does", () => {
+            expect(ours).toContain("src/local-files-none.js");
+            expect(ours).not.toContain("src/local-files-node.js");
+            expect(browserBreaches(graph)).toEqual([]);
+        });
+
+        it.each([
+            ["a Node built-in", 'import { readFileSync } from "node:fs";', "node:fs"],
+            ["a Node built-in", 'import assert from "assert";', "assert"],
+            [
+                "a package not known to bundle for the browser",
+                'const { default: sharp } = await import("sharp");',
+                "sharp",
+            ],
+            ["a Vite query beyond those allowed", 'import shader from "./a.glsl?inline";', "?inline"],
+            ["an import of JSON", 'import discs from "./discs.json";', "./discs.json"],
+            ["an import of JSON", 'import discs from "./discs.json" with { type: "json" };', "./discs.json"],
+            ["an import() of a name not written out", "await import(`./${name}.js`);", "import(`./${name}.js`)"],
+            ["a Node global", "const home = process.env.HOME;", "process."],
+            ["a Node global", "const home = process?.env.HOME;", "process?."],
+            ["a Node global", "Buffer.from(bytes);", "Buffer."],
+            ["a Node global", 'Buffer["from"](bytes);', "Buffer["],
+            ["a Node global", 'const fs = require("fs");', "require("],
+            ["a Node global", "const here = import.meta.dirname;", "import.meta.dirname"],
+            ["a Node global", "const here = import.meta.filename;", "import.meta.filename"],
+            ["a Node global", "const here = __dirname;", "__dirname"],
+            ["a Node global", "const here = __filename;", "__filename"],
+        ])("would find %s in `%s`", (rule, line, found) => {
+            expect(BrowserRules[rule](moduleOf("sample.js", line))).toEqual([found]);
+        });
+
+        it("would find what makes src/machine-session.js Node's", () => {
+            expect(browserBreaches(importGraph("src/machine-session.js"))).toEqual(
+                expect.arrayContaining([
+                    "src/machine-session.js: a Node built-in: fs",
+                    "src/machine-session.js: a package not known to bundle for the browser: sharp",
+                    "src/machine-session.js: a Node global: Buffer.",
+                ]),
+            );
         });
     });
 
