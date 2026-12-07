@@ -173,7 +173,7 @@ export class GlCanvas {
             preserveDrawingBuffer: true,
             stencil: false,
             failIfMajorPerformanceCaveat: true,
-            // Skips the compositor queue, a frame or so less latency: https://developer.chrome.com/blog/desynchronized
+            // A hint to skip the compositor queue, which can save a frame or so: https://developer.chrome.com/blog/desynchronized
             desynchronized: lowLatency,
         };
         const gl = canvas.getContext("webgl", glAttrs) || canvas.getContext("experimental-webgl", glAttrs);
