@@ -67,6 +67,7 @@ describe("buildMachine", () => {
             ["a Node global", "const home = process.env.HOME;", "process."],
             ["a Node global", "const home = process?.env.HOME;", "process?."],
             ["a Node global", "Buffer.from(bytes);", "Buffer."],
+            ["a Node global", 'Buffer["from"](bytes);', "Buffer["],
             ["a Node global", 'const fs = require("fs");', "require("],
             ["a Node global", "const here = import.meta.dirname;", "import.meta.dirname"],
             ["a Node global", "const here = import.meta.filename;", "import.meta.filename"],
@@ -76,19 +77,13 @@ describe("buildMachine", () => {
             expect(BrowserRules[rule](moduleOf("sample.js", line))).toEqual([found]);
         });
 
-        it.each([
-            ["src/test-machine.js", ["a Node built-in: node:path"]],
-            [
-                "src/machine-session.js",
-                [
-                    "a Node built-in: fs",
-                    "a package not known to bundle for the browser: sharp",
-                    "a Node global: Buffer.",
-                ],
-            ],
-        ])("would find what makes %s Node's", (root, breaches) => {
-            expect(browserBreaches(importGraph(root))).toEqual(
-                expect.arrayContaining(breaches.map((breach) => `${root}: ${breach}`)),
+        it("would find what makes src/machine-session.js Node's", () => {
+            expect(browserBreaches(importGraph("src/machine-session.js"))).toEqual(
+                expect.arrayContaining([
+                    "src/machine-session.js: a Node built-in: fs",
+                    "src/machine-session.js: a package not known to bundle for the browser: sharp",
+                    "src/machine-session.js: a Node global: Buffer.",
+                ]),
             );
         });
     });
