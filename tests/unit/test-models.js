@@ -188,12 +188,7 @@ describe("findModel", () => {
 
 describe("findIdleAddress", () => {
     const osOf = (model) => readFileSync(path.join(RepoRoot, "public/roms", model.os[0])).subarray(0, RomBankBytes);
-    const IdleLoop = [0x90, 0xfb, 0x24, 0xe6, 0x10];
-    const withIdleLoopsAt = (...offsets) => {
-        const os = new Uint8Array(RomBankBytes);
-        for (const offset of offsets) os.set(IdleLoop, offset);
-        return os;
-    };
+    const coProcessors = new Set(["Tube65C02", "Tube65C102"].map(findModel));
 
     it("finds each Master's own idle address in its OS", () => {
         for (const model of allModels.filter(({ isMaster }) => isMaster))
@@ -201,14 +196,17 @@ describe("findIdleAddress", () => {
     });
 
     it("finds none in each other BBC's OS", () => {
-        for (const model of allModels.filter(({ isMaster, isAtom }) => !isMaster && !isAtom))
+        const others = allModels.filter((model) => !model.isMaster && !model.isAtom && !coProcessors.has(model));
+        for (const model of others)
             expect(() => findIdleAddress(osOf(model)), model.name).toThrow("and has none. Give its idle address");
     });
 
     it("refuses an OS with two", () => {
-        expect(() => findIdleAddress(withIdleLoopsAt(0, 0x1000))).toThrow(
-            "and has 2, at &C002, &D002. Give its idle address",
-        );
+        const IdleLoop = [0x90, 0xfb, 0x24, 0xe6, 0x10];
+        const os = new Uint8Array(RomBankBytes);
+        os.set(IdleLoop, 0);
+        os.set(IdleLoop, 0x1000);
+        expect(() => findIdleAddress(os)).toThrow("and has 2, at &C002, &D002. Give its idle address");
     });
 });
 
