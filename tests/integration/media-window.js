@@ -99,7 +99,7 @@ describe("the media window against a real machine", () => {
         disposers.push(() => mediaWindow.dispose());
         return { machine, urlState, drives, media, mediaWindow };
     };
-    const withOperations = ({ machine, urlState, media }, modals) => {
+    const withBeeb = ({ machine, urlState, media }, modals) => {
         const { processor, model } = machine;
         const loop = Object.assign(new EventTarget(), { hold: () => () => {}, replacingState: () => {} });
         const beeb = new Beeb({ processor, model, loop, media });
@@ -204,7 +204,7 @@ describe("the media window against a real machine", () => {
         const parts = await setUp();
         const { machine, urlState, drives, media, mediaWindow } = parts;
         const modals = { showError: vi.fn() };
-        const { beeb, ui } = withOperations(parts, modals);
+        const { beeb, ui } = withBeeb(parts, modals);
         mediaWindow.open();
         await search("elite");
         document.querySelector("#media-list .media-row-main").click();
@@ -307,7 +307,7 @@ describe("the media window against a real machine", () => {
                 },
             });
             const { machine, media } = parts;
-            const { beeb, ui } = withOperations(parts, {
+            const { beeb, ui } = withBeeb(parts, {
                 showError: (_, error) => {
                     throw error;
                 },

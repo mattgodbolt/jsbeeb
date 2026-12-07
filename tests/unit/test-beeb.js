@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { InitialisedEvent, Beeb, ResetEvent } from "../../src/web/beeb.js";
+import { Beeb, InitialisedEvent, ResetEvent } from "../../src/web/beeb.js";
 import { Boot } from "../../src/web/autoboot.js";
 import { ReplacingStateEvent, TickEvent } from "../../src/web/emulation-loop.js";
 import { SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
@@ -259,7 +259,7 @@ describe("Beeb", () => {
             });
         });
 
-        it("finishes starting whatever became of an image", async () => {
+        it("finishes initialising whatever became of an image", async () => {
             deps.media.slots.load.mockResolvedValue("failed");
             await expect(make().initialise({ discImage: "gone.ssd", tape: "t.uef" })).resolves.toBeDefined();
         });

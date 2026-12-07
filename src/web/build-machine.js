@@ -7,7 +7,7 @@ import { Drives } from "./drives.js";
 import { EmulationLoop, TickEvent } from "./emulation-loop.js";
 import { KeyboardSetup } from "./keyboard-setup.js";
 import { fittingsFor, Machine } from "./machine.js";
-import { LoadFailureEvent, Beeb } from "./beeb.js";
+import { Beeb, LoadFailureEvent } from "./beeb.js";
 import { MediaLoader } from "./media-loader.js";
 import { SpeechOutput } from "./speech-output.js";
 import { DisplayMode } from "./canvas.js";
@@ -109,9 +109,9 @@ function resolveOptions(options) {
  * @property {AnalogueInputs} inputs which offers each click on the screen as a ScreenClickEvent
  * @property {Printer} printer
  * @property {SpeechOutput} speechOutput
- * @property {Beeb} beeb the machine as a whole: initialising and booting it, resets,
- *   saving and restoring its state, and its lights; and where the machine says what it has to say, as a NoticeEvent,
- *   LoadFailureEvent, AudioStateEvent or MicrophoneEvent
+ * @property {Beeb} beeb the machine as a whole: initialising and booting it, resets, saving and restoring its state,
+ *   and its lights; and where the machine says what it has to say, as a NoticeEvent, LoadFailureEvent,
+ *   AudioStateEvent or MicrophoneEvent
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
  *   machine's own does, to wake the sound and the microphone
  * @property {() => void} dispose stops the machine for good and lets go of what its parts hold on the page (see
