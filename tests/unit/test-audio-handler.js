@@ -389,6 +389,17 @@ describe("AudioHandler", () => {
             await vi.waitFor(() => expect(notices).toEqual([expect.stringContaining("Music 5000 will be silent")]));
             expect(states).toEqual([]);
         });
+
+        it("survives its notice and a state change when built without onAudioState or onNotice", async () => {
+            stubAudio({ addModule: rejectModule("music5000") });
+
+            new AudioHandler({ noSeek: true, cpuSpeed: 2000000, hasMusic5000: true });
+
+            await vi.waitFor(() =>
+                expect(console.error).toHaveBeenCalledWith("Unable to initialise Music 5000 audio", expect.anything()),
+            );
+            expect(() => contexts[0].onstatechange()).not.toThrow();
+        });
     });
 
     describe("when drive sounds fail to load", () => {

@@ -39,15 +39,15 @@ export class AudioStateEvent extends Event {
 export class AudioHandler {
     /**
      * @param {object} options
-     * @param {(state: (typeof AudioState)[keyof typeof AudioState], reason?: string) => void} options.onAudioState
+     * @param {(state: (typeof AudioState)[keyof typeof AudioState], reason?: string) => void} [options.onAudioState]
      * told the status each time it is checked, and once if the sound cannot start; a browser without Web Audio at all
      * is reported only by `failure`
-     * @param {(notice: { message: string, title: string, quietKey: string }) => void} options.onNotice
+     * @param {(notice: { message: string, title: string, quietKey: string }) => void} [options.onNotice]
      * @param {boolean} [options.muted] make no sound: no audio context is made
      */
     constructor({
-        onAudioState,
-        onNotice,
+        onAudioState = () => {},
+        onNotice = () => {},
         statsNode,
         audioOutput,
         audioFilterFreq,
