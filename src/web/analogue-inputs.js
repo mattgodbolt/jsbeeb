@@ -55,13 +55,14 @@ export class AnalogueInputs extends EventTarget {
      * @param {object} options.processor - the machine whose ADC and touchscreen the inputs feed
      * @param {HTMLCanvasElement} options.screenCanvas - the screen, which mouse positions are measured across
      * @param {HTMLElement} options.monitor - the element whose mouse events reach the machine, the screen or around it
+     * @param {Element | Document} options.keyTarget - where keys are listened for; a press on the monitor focuses it
      * @param {() => Gamepad[]} options.getGamepads
      * @param {object} options.audioHandler - woken by any mouse event on the monitor
      * @param {(notice: { message: string, title: string }) => void} options.onNotice
      * @param {(state: string, reason?: string) => void} options.onMicrophone - told how turning the microphone on went,
      *   a MicrophoneState
      */
-    constructor({ processor, screenCanvas, monitor, getGamepads, audioHandler, onNotice, onMicrophone }) {
+    constructor({ processor, screenCanvas, monitor, keyTarget, getGamepads, audioHandler, onNotice, onMicrophone }) {
         super();
         this.processor = processor;
         this.onNotice = onNotice;
@@ -85,12 +86,16 @@ export class AnalogueInputs extends EventTarget {
             processor.amxMouse && new AmxMouseInput({ mouse: processor.amxMouse, target: monitor, screenCanvas }));
         const screenPoint = (evt) => calculateMouseCoordinates(evt, screenCanvas.getBoundingClientRect());
         const taken = (mouseEvent, { x, y }) => !this.dispatchEvent(new ScreenClickEvent({ x, y, mouseEvent }));
+        const keysOnElement = keyTarget instanceof Element;
         const onCubMouseEvent = (evt) => {
             audioHandler.tryResume();
-            if (document.activeElement !== document.body) document.activeElement.blur();
+            if (!keysOnElement && document.activeElement !== document.body) document.activeElement.blur();
             const { x, y } = screenPoint(evt);
             // Preventing a mousedown's default also stops the browser moving focus into a cross-site frame.
-            if (evt.type === "mousedown") window.focus();
+            if (evt.type === "mousedown") {
+                window.focus();
+                if (keysOnElement) keyTarget.focus();
+            }
             evt.preventDefault();
             if (evt.type === "mousedown" && evt.button === 0 && taken(evt, { x, y })) return;
             amxMouseInput?.onMouseEvent(evt);

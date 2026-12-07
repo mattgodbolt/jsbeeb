@@ -211,6 +211,31 @@ describe("buildMachine", () => {
             parts.dispose();
         });
 
+        it.each([
+            ["the canvas", "the canvas", "mousemove", "the canvas"],
+            ["the canvas", "a field", "mousemove", "a field"],
+            ["the canvas", "a field", "mousedown", "the canvas"],
+            ["the document", "a field", "mousemove", "the body"],
+            ["the document", "a field", "mousedown", "the body"],
+        ])(
+            "with keys on %s, focus on %s and a %s on the screen, leaves focus on %s and a held key held",
+            async (keysOn, focusedBefore, mouseEvent, focusedAfter) => {
+                stubWebAudio();
+                const field = document.body.appendChild(document.createElement("input"));
+                const parts = await runningMachine({ input: { target: keysOn === "the document" ? document : null } });
+                const places = { "the canvas": parts.screenCanvas, "a field": field, "the body": document.body };
+                const keyTarget = keysOn === "the document" ? document : parts.screenCanvas;
+
+                places[focusedBefore].focus();
+                keyTarget.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyA", key: "a", keyCode: 65 }));
+                parts.screenCanvas.dispatchEvent(new MouseEvent(mouseEvent, { button: 0, buttons: 1, bubbles: true }));
+
+                expect(document.activeElement).toBe(places[focusedAfter]);
+                expect(parts.processor.sysvia.hasAnyKeyDown()).toBe(true);
+                parts.dispose();
+            },
+        );
+
         it("times a fitted MIDI interface's output from the start of each tick", async () => {
             stubWebAudio();
             const output = { beginBatch: vi.fn(), sendByte: vi.fn() };

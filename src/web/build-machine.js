@@ -343,6 +343,7 @@ function assemble({
         processor,
         screenCanvas,
         monitor: input.monitor ?? screenCanvas,
+        keyTarget,
         getGamepads: machine.spec.getGamepads,
         audioHandler,
         onNotice,
