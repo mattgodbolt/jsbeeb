@@ -168,9 +168,7 @@ export class MachineSession {
         this._historySizes = { recent: 0, seconds: 0 };
         this._historyRings = [];
 
-        /** The keyboard as a web `Beeb` has it, over the session's own key methods. */
         this.keyboard = new SessionKeyboard(this);
-        /** Discs, tapes and BASIC as a web `Beeb` has them, over the session's own load methods. */
         this.media = new SessionMedia(this);
     }
 

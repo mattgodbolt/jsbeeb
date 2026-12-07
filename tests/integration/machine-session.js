@@ -1142,14 +1142,17 @@ describe("MachineSession keyboard and media facets", () => {
             async (s) => (await typeUntilEcho(s, (text) => s.type(text)), s.typingPending),
             (s) => s.typingPending,
         ],
-        ["keyboard.cancelTyping", (s) => s.keyboard.cancelTyping(), (s) => s.cancelTyping(), (s) => s.typingPending],
+        [
+            "keyboard.cancelTyping",
+            (s) => (s.keyboard.cancelTyping(), s.keyboard.typing),
+            (s) => (s.cancelTyping(), s.typingPending),
+            (s) => s.typingPending,
+        ],
     ])("%s does as the session's own method does", async (_, viaFacet, viaMethod, observe) => {
         const byFacetReturned = await viaFacet(byFacet);
         const byMethodReturned = await viaMethod(byMethod);
-        expect({ returned: byFacetReturned, observed: await observe(byFacet) }).toMatchObject({
-            returned: byMethodReturned,
-            observed: await observe(byMethod),
-        });
+        expect({ returned: byFacetReturned }).toMatchObject({ returned: byMethodReturned });
+        expect(await observe(byFacet)).toEqual(await observe(byMethod));
     });
 
     it("names what it loaded, ejects it, and maps keys through the layout it is given", async () => {
@@ -1171,6 +1174,7 @@ describe("MachineSession keyboard and media facets", () => {
 
         session.keyboard.layout = KeyLayout.gaming;
         expect(() => (session.keyboard.layout = "dvorak")).toThrow("Unknown key layout: dvorak");
+        expect(() => (session.keyboard.layout = KeyLayout.natural)).toThrow("natural layout does not map");
         expect(session.keyboard.layout).toBe(KeyLayout.gaming);
         session.keyboard.keyDown(keyCodes.BACK_QUOTE);
         expect(session.keyboard.held()).toEqual([BBC.ESCAPE]);

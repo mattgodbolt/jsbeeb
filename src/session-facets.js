@@ -1,4 +1,5 @@
 import { discFor } from "./fdc.js";
+import { KeyLayout } from "./keymap.js";
 import { loadData } from "./loader.js";
 import { openIfZip } from "./media-resolver.js";
 
@@ -55,10 +56,17 @@ export class SessionKeyboard {
         return this._session._machine.processor.keyLayout;
     }
 
-    /** Releases the keys held first, as they were pressed through the layout before. */
+    /**
+     * Releases the keys held, which were pressed through the layout before. The natural layout is refused: it maps
+     * the character a host key types, and a session presses keys by `KeyboardEvent.code`.
+     */
     set layout(layout) {
-        this._session._keyboard.clearKeys();
+        if (layout === KeyLayout.natural)
+            throw new Error(
+                "A session presses keys by code, which the natural layout does not map; use physical or gaming",
+            );
         this._session._machine.processor.setKeyLayout(layout);
+        this._session._keyboard.clearKeys();
     }
 
     /** As the session's `keyDownRaw`. */
