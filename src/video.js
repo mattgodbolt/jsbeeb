@@ -68,6 +68,15 @@ const ClockSwitchRuntTicksCrtc = true;
  * @property {{row: number, scanline: number, column: number} | null} crtc - the 6845's counters, on a machine with one
  */
 
+/**
+ * @typedef {object} DisplayedArea
+ * @property {number} x - the framebuffer column of the first displayed character's left edge
+ * @property {number} y - the framebuffer row of the first displayed scanline: even, as a TV line is two rows and an
+ * interlaced picture's odd field draws the lower of them
+ * @property {number} width - in framebuffer pixels, as wide as the displayed area's first scanline
+ * @property {number} height - in framebuffer rows
+ */
+
 // Three vsyncs finish the field under way and paint both of an interlaced picture's after it.
 const TracedVSyncs = 3;
 const TraceStepClocks = 1024;
@@ -510,6 +519,16 @@ export class Video {
         // The bitmapX the beam would be at had no hsync since the last flyback sent it back.
         this.frameStartX = 0;
         this.oddClock = false;
+        // Where the beam drew the displayed area of the CRTC frame under way, and of the last one it ended in;
+        // NaN when unknown.
+        this.frameDisplayedX = NaN;
+        this.frameDisplayedY = 0;
+        this.frameDisplayedEndX = 0;
+        this.frameDisplayedField = 0;
+        this.lastDisplayedX = NaN;
+        this.lastDisplayedY = 0;
+        this.lastDisplayedWidth = 0;
+        this.lastDisplayedHeight = 0;
         // R6 hits, which a program need never reach; fieldCount counts the TV's fields.
         this.frameCount = 0;
         this.fieldCount = 0;
@@ -728,6 +747,9 @@ export class Video {
         this.hadHalfLineVSyncThisRow = state.hadHalfLineVSyncThisRow ?? state.hadVSyncThisRow;
         // The next paint replaces the picture rather than following on from it.
         this.paintsAfresh = true;
+        // A frame the restore lands part way through was not seen from its start.
+        this.lastDisplayedX = NaN;
+        this.frameDisplayedX = NaN;
         this.checkVertAdjust = state.checkVertAdjust;
         this.endOfMainLatched = state.endOfMainLatched;
         this.endOfVertAdjustLatched = state.endOfVertAdjustLatched;
@@ -871,6 +893,24 @@ export class Video {
             frameCycle: (this.bitmapX - this.frameStartX) / BitmapXPerClock,
             inVSync: this.inVSync,
             crtc: { row: this.vertCounter, scanline: this.scanlineCounter, column: this.horizCounter },
+        };
+    }
+
+    /**
+     * Where the 6845's displayed area (character 0 of row 0 onwards) landed in the 1024x625 framebuffer in its last
+     * frame, which is a field unless a program splits the screen, as the beam drew it: for an embedder drawing over the
+     * picture. Teletext's delay is included. It is current when the field is painted.
+     * @returns {DisplayedArea | null} null when the last frame's displayed area did not end inside it, or a vsync
+     * came part way through it; after power on or a restore until a frame is seen from its start; and always on a
+     * machine without a 6845
+     */
+    displayedArea() {
+        if (Number.isNaN(this.lastDisplayedX)) return null;
+        return {
+            x: this.lastDisplayedX,
+            y: this.lastDisplayedY,
+            width: this.lastDisplayedWidth,
+            height: this.lastDisplayedHeight,
         };
     }
 
@@ -1168,6 +1208,8 @@ export class Video {
     }
 
     endOfFrame() {
+        // With R6 > R4 the frame's displayed area never ended.
+        if (this.dispEnabled & VDISPENABLE) this.lastDisplayedX = NaN;
         this.vertCounter = 0;
         this.firstScanline = true;
         this.nextLineStartAddr = (this.regs[13] | (this.regs[12] << 8)) & 0x3fff;
@@ -1401,6 +1443,11 @@ export class Video {
             const displayEnablePos = this.displayEnableSkew + (this.teletextMode ? 2 : 0);
             if (this.horizCounter === displayEnablePos) {
                 this.dispEnableSet(SKEWDISPENABLE);
+                if (this.firstScanline) {
+                    this.frameDisplayedX = this.bitmapX;
+                    this.frameDisplayedY = this.bitmapY & ~1;
+                    this.frameDisplayedField = this.fieldCount;
+                }
             }
 
             // Latch next line screen address in case we are in the last line of a character row
@@ -1410,6 +1457,7 @@ export class Video {
             // Make sure to account for display enable skew.
             // Also, the last scanline character never displays.
             if (this.horizCounter === regs[1] + displayEnablePos || this.horizCounter === regs[0] + displayEnablePos) {
+                if (this.firstScanline && this.dispEnabled & HDISPENABLE) this.frameDisplayedEndX = this.bitmapX;
                 this.dispEnableClear(HDISPENABLE | SKEWDISPENABLE);
             }
 
@@ -1552,6 +1600,11 @@ export class Video {
             const r6Hit = this.vertCounter === regs[6];
             if (r6Hit && !this.firstScanline && this.dispEnabled & VDISPENABLE) {
                 this.dispEnableClear(VDISPENABLE);
+                // A vsync part way through moved the beam back to the top.
+                this.lastDisplayedX = this.fieldCount === this.frameDisplayedField ? this.frameDisplayedX : NaN;
+                this.lastDisplayedY = this.frameDisplayedY;
+                this.lastDisplayedWidth = this.frameDisplayedEndX - this.frameDisplayedX;
+                this.lastDisplayedHeight = (this.bitmapY & ~1) - this.frameDisplayedY;
                 // Perhaps surprisingly, this happens here. Both cursor
                 // blink and interlace cease if R6 > R4.
                 this.frameCount++;
@@ -1627,6 +1680,10 @@ export class FakeVideo {
     }
 
     addressShownAt() {
+        return null;
+    }
+
+    displayedArea() {
         return null;
     }
 
