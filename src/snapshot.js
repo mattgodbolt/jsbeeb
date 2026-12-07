@@ -1,6 +1,6 @@
 import { deflate } from "pako";
 import { findModel, tubeModelFor } from "./models.js";
-import { inflate } from "./archive.js";
+import { gzipCodec, inflate, isGzip } from "./archive.js";
 import { DiscLayout } from "./disc.js";
 import { discFor } from "./fdc.js";
 
@@ -327,4 +327,22 @@ export function snapshotToJSON(snapshot) {
  */
 export function snapshotFromJSON(json) {
     return JSON.parse(json, (key, value) => (value && value.__typedArray ? decodeTypedArray(value) : value));
+}
+
+/**
+ * The save file's bytes, as the page saves them: the snapshot as snapshotToJSON gives it, gzipped.
+ * @param {object} snapshot
+ * @returns {Promise<Uint8Array>}
+ */
+export function snapshotToFile(snapshot) {
+    return gzipCodec.compress(snapshotToJSON(snapshot));
+}
+
+/**
+ * The snapshot a save file holds, gzipped or plain JSON.
+ * @param {Uint8Array} bytes
+ * @returns {Promise<object>}
+ */
+export async function snapshotFromFile(bytes) {
+    return snapshotFromJSON(isGzip(bytes) ? await gzipCodec.decompress(bytes) : new TextDecoder().decode(bytes));
 }

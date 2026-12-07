@@ -989,16 +989,6 @@ describe("MachineSession save files", () => {
         }
     });
 
-    it("refuses to save an Atom, whose headless sound chip the page could not restore", async () => {
-        const atom = new MachineSession("Atom-Tape");
-        await atom.initialise();
-        try {
-            expect(() => atom.saveSnapshot()).toThrow("no sound chip state");
-        } finally {
-            atom.destroy();
-        }
-    });
-
     it("carries a file: disc under its file name as written, not as the URL encodes it", async () => {
         const folder = await mkdtemp(path.join(os.tmpdir(), "save-file-"));
         try {

@@ -1,6 +1,6 @@
 # jsbeeb Snapshot Format (Version 4)
 
-jsbeeb saves emulator state as gzip-compressed JSON files with the extension `.json.gz`. TypedArrays (RAM, palette data, etc.) are encoded as base64 within the JSON, the larger ones deflated first. Uncompressed `.json` files are also accepted on load for backward compatibility.
+jsbeeb saves emulator state as gzip-compressed JSON files with the extension `.json.gz`. TypedArrays (RAM, palette data, etc.) are encoded as base64 within the JSON, the larger ones deflated first. Uncompressed `.json` files are also accepted on load for backward compatibility. `snapshotToFile` and `snapshotFromFile` in `src/snapshot.js` make and read the file's bytes, for the page and for Node alike.
 
 ## Top-level structure
 
@@ -48,7 +48,7 @@ On restore, discs are reloaded from these source references before the FDC state
 
 For locally-loaded files (via file input), the original disc image bytes are embedded in `discNImageData` so the disc can be reconstructed on restore without requiring the user to reload the file manually.
 
-The headless `MachineSession` writes and reads the same file with `saveSnapshot()` and `loadSnapshot()`. It names a disc it loaded by reference (`loadDiscImage`, `bootDisc`) by that reference, and embeds one it read from a path (`loadDisc`), from bytes (`media.loadDisc({ name, bytes })`) or a `file:` URL as the page embeds a local file. It reloads references through its own `MediaResolver`; one only the page can follow (`local:`, `gd:`, `session:`) is satisfied by a matching disc already in the drive, as a state naming no source is. It refuses a `file:` reference or a path out of the built-in folder, neither of which a save file carries, and it does not save an Atom, whose headless sound chip has no state for the page to restore.
+The headless `MachineSession` writes and reads the same file with `saveSnapshotFile()` and `loadSnapshotFile()`, or as the object with `saveSnapshot()` and `loadSnapshot()`, for every model, the Atom included. It names a disc it loaded by reference (`loadDiscImage`, `bootDisc`) by that reference, and embeds one it read from a path (`loadDisc`), from bytes (`media.loadDisc({ name, bytes })`) or a `file:` URL as the page embeds a local file. It reloads references through its own `MediaResolver`; one only the page can follow (`local:`, `gd:`, `session:`) is satisfied by a matching disc already in the drive, as a state naming no source is. It refuses a `file:` reference or a path out of the built-in folder, neither of which a save file carries.
 
 When `discNCrc32` is present, it is compared against the CRC32 of the reloaded disc image. The restore fails with an error if the reloaded image does not match, or if the state carries a CRC but no source and the disc already in the drive does not match; the dirty track overlays below would otherwise be laid over the wrong disc.
 

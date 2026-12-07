@@ -1,6 +1,5 @@
 import { downloadBlob } from "./dom-utils.js";
-import { gzipCodec, isGzip } from "../archive.js";
-import { snapshotToJSON, snapshotFromJSON, hasCoProcessor } from "../snapshot.js";
+import { snapshotToJSON, snapshotFromJSON, hasCoProcessor, snapshotFromFile, snapshotToFile } from "../snapshot.js";
 import { isBemSnapshot, parseBemSnapshot } from "../bem-snapshot.js";
 import { isUefSnapshot, parseUefSnapshot } from "../uef-snapshot.js";
 import { leaveForNextPage, reloadAsMachine, takeFromLastPage } from "./machine-switch.js";
@@ -24,8 +23,7 @@ export function isSnapshotFile(filename, arrayBuffer) {
 async function readSnapshot(arrayBuffer) {
     if (isBemSnapshot(arrayBuffer)) return await parseBemSnapshot(arrayBuffer);
     if (isUefSnapshot(arrayBuffer)) return parseUefSnapshot(arrayBuffer);
-    const bytes = new Uint8Array(arrayBuffer);
-    return snapshotFromJSON(isGzip(bytes) ? await gzipCodec.decompress(bytes) : new TextDecoder().decode(bytes));
+    return snapshotFromFile(new Uint8Array(arrayBuffer));
 }
 
 /** Saving and restoring states: the menu item, the file input and the reload across a model change. */
@@ -57,8 +55,7 @@ export class SnapshotUI {
         noteFeature(this.saveItem, "save");
         const resume = this.loop.hold("saving state");
         try {
-            const json = snapshotToJSON(this.beeb.saveSnapshot());
-            const blob = new Blob([await gzipCodec.compress(json)]);
+            const blob = new Blob([await snapshotToFile(this.beeb.saveSnapshot())]);
             const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
             downloadBlob(blob, `jsbeeb-${this.model.name}-${timestamp}.json.gz`);
         } catch (e) {

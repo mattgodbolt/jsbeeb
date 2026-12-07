@@ -10,7 +10,7 @@ import { basename } from "path";
 import { fileURLToPath } from "url";
 import { TestMachine } from "./test-machine.js";
 import { VduTextCapture } from "./vdu-capture.js";
-import { InstrumentedSoundChip, FakeSoundChip } from "./soundchip.js";
+import { AtomSoundChip, InstrumentedSoundChip } from "./soundchip.js";
 import * as fdc from "./fdc.js";
 import { loadTapeFromData } from "./tapes.js";
 import { MediaResolver, routeOf, splitImage } from "./media-resolver.js";
@@ -27,7 +27,15 @@ import { RewindBuffer } from "./rewind.js";
 import { cycleCount } from "./lockstep.js";
 import { FramesPerSecond } from "./emulation-tick.js";
 import { FsStore } from "./vdfs-fs-store.js";
-import { assertSnapshotFits, createSnapshot, reloadSnapshotDiscs, restoreSnapshot, snapshotMedia } from "./snapshot.js";
+import {
+    assertSnapshotFits,
+    createSnapshot,
+    reloadSnapshotDiscs,
+    restoreSnapshot,
+    snapshotFromFile,
+    snapshotMedia,
+    snapshotToFile,
+} from "./snapshot.js";
 import { SessionKeyboard, SessionMedia, embeddedDisc } from "./session-facets.js";
 
 // BBC framebuffer is 1024×625 pixels
@@ -130,10 +138,11 @@ export class MachineSession {
             { isAtom: modelObj.isAtom, hasVideoNula: opts.hasVideoNula },
         );
 
-        // Use a real (instrumented) sound chip so we can read registers and capture writes.
-        // Atom models use AtomSoundChip which has a different interface (speakerGenerator,
-        // toneGenerator); FakeSoundChip provides compatible no-op stubs for headless mode.
-        this._soundChip = modelObj.isAtom ? new FakeSoundChip() : new InstrumentedSoundChip();
+        // Real chips, so their state is saved and restored. The BBC's captures its writes; the Atom's drops its events
+        // unheard, as the page's muted one does, and so renders nothing.
+        this._soundChip = modelObj.isAtom
+            ? new AtomSoundChip(null, { cpuSpeed: modelObj.cyclesPerSecond, onEvent: () => {} })
+            : new InstrumentedSoundChip();
 
         this._vdfsStore = opts.vdfsFolder ? new FsStore(opts.vdfsFolder) : null;
 
@@ -426,11 +435,10 @@ export class MachineSession {
      * gives; snapshotToJSON makes the file's text of it. A disc loaded by reference (loadDiscImage, bootDisc) is
      * named by that reference, and one read from a path (loadDisc, `discImage`) or a `file:` URL is carried whole, as
      * the page carries a disc from the user's own computer. Captured text and pending output are the session's, not
-     * the file's. Throws on the Atom, whose headless sound chip has no state for the page's to restore.
+     * the file's.
      * @returns {object}
      */
     saveSnapshot() {
-        if (this._isAtom) throw new Error("saveSnapshot: the headless Atom has no sound chip state to save");
         const { processor, model } = this._machine;
         const drives = processor.fdc.drives.map((drive, index) => ({
             index,
@@ -470,6 +478,23 @@ export class MachineSession {
         restoreSnapshot(processor, model, snapshot);
         this._restartHistory();
         this._startCapture();
+    }
+
+    /**
+     * The save file's bytes, as the page saves them: saveSnapshot()'s state, gzipped JSON.
+     * @returns {Promise<Uint8Array>}
+     */
+    saveSnapshotFile() {
+        return snapshotToFile(this.saveSnapshot());
+    }
+
+    /**
+     * Puts back the state a save file holds, gzipped or plain JSON, from saveSnapshotFile() or the page, as
+     * loadSnapshot() does.
+     * @param {Uint8Array} bytes
+     */
+    async loadSnapshotFile(bytes) {
+        await this.loadSnapshot(await snapshotFromFile(bytes));
     }
 
     _startCapture() {
@@ -565,7 +590,7 @@ export class MachineSession {
     _asReplay(run) {
         const frameCount = this._frameCount;
         try {
-            return this._soundChip.withoutCapturing(run);
+            return this._isAtom ? run() : this._soundChip.withoutCapturing(run);
         } finally {
             this._frameCount = frameCount;
         }
