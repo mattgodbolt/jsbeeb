@@ -76,8 +76,8 @@ writeFileSync("/tmp/screen.png", png);
 - `await session.saveSnapshotFile()` gives the web page's save file (`docs/snapshot-format.md`) as its bytes, and
   `session.saveSnapshot()` as an object. A disc loaded by reference (`loadDiscImage`, `bootDisc`) is named by it;
   one from a path (`loadDisc`), from bytes (`media.loadDisc`) or a `file:` URL is carried whole.
-- `await session.loadSnapshotFile(bytes)` (or `loadSnapshot(object)`) loads one, from Node or the page: it reloads the discs the file
-  names, then restores. It throws for another model or co-processor fitting, drops undrained text and restarts the
+- `await session.loadSnapshotFile(bytes)` (or `loadSnapshot(object)`) loads one, from Node or the page: it reloads
+  the discs the file names, then restores. It throws for another model or co-processor fitting, drops undrained text and restarts the
   history, as `restore()` does.
 
 ## Example: Atom program

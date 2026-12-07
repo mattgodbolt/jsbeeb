@@ -432,7 +432,7 @@ export class MachineSession {
 
     /**
      * The machine's state in the web page's save file format (docs/snapshot-format.md), as the object createSnapshot
-     * gives; snapshotToJSON makes the file's text of it. A disc loaded by reference (loadDiscImage, bootDisc) is
+     * gives; saveSnapshotFile() gives the file's bytes. A disc loaded by reference (loadDiscImage, bootDisc) is
      * named by that reference, and one read from a path (loadDisc, `discImage`) or a `file:` URL is carried whole, as
      * the page carries a disc from the user's own computer. Captured text and pending output are the session's, not
      * the file's.
@@ -449,8 +449,8 @@ export class MachineSession {
     }
 
     /**
-     * Put back a state in the save file format, from saveSnapshot() or the web page (snapshotFromJSON reads the
-     * file's text), as the page does: the discs it names are loaded through mediaResolver() first, and the state's
+     * Put back a state in the save file format, from saveSnapshot() or the web page (loadSnapshotFile() reads the
+     * file's bytes), as the page does: the discs it names are loaded through mediaResolver() first, and the state's
      * written tracks go back over them. A reference only the page can follow (`local:`, `gd:`, `session:`) is
      * satisfied by a matching disc already in the drive, and one no save file carries (`file:`, or a path out of the
      * built-in folder) is refused, so a file cannot read this computer's files into a drive. Throws, changing
