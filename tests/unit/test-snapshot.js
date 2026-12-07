@@ -46,7 +46,6 @@ describe("Snapshot coordinator", () => {
     describe("restoreSnapshot", () => {
         const host = () => cpu;
         const withCoProcessor = () => machineWithRealChips(TEST_6502, { tube: true });
-        const withoutSound = () => machineWithRealChips(TEST_6502, { soundChip: new FakeSoundChip() });
 
         it.each([
             ["a different model", { restoreModel: { name: "Completely Different Machine" } }, /Model mismatch/],
@@ -110,7 +109,11 @@ describe("Snapshot coordinator", () => {
         });
 
         it("restores a save from a machine without a sound chip into one with, silent", () => {
-            const saved = snapshotFromJSON(snapshotToJSON(createSnapshot(withoutSound(), model)));
+            const saved = snapshotFromJSON(
+                snapshotToJSON(
+                    createSnapshot(machineWithRealChips(TEST_6502, { soundChip: new FakeSoundChip() }), model),
+                ),
+            );
             restoreSnapshot(cpu, model, saved);
             expect(cpu.soundChip.inspect().attenuation).toEqual([15, 15, 15, 15]);
         });
