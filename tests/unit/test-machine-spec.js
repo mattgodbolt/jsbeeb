@@ -100,6 +100,7 @@ describe("machineSpec", () => {
         const spec = machineSpec();
         expect(Object.isFrozen(spec)).toBe(true);
         expect(Object.isFrozen(spec.extraRoms)).toBe(true);
+        expect(Object.isFrozen(spec.keymap)).toBe(true);
     });
 });
 
