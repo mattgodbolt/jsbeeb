@@ -194,7 +194,6 @@ describe("MediaSlots", () => {
             const loading = slots.load(slots.drive(0), elite);
             act();
             expect(slots.drive(0).busy).toBeNull();
-            pending.resolve(ssd("elite.ssd"));
             expect(await loading).toBe("overtaken");
             expect(fdc.drives[0].disc).toBe(left);
         });
@@ -220,7 +219,6 @@ describe("MediaSlots", () => {
             const loading = slots.load(slots.drive(0), elite);
             slots.rewrite(slots.drive(0), () => {});
             expect(slots.drive(0).busy).toBeNull();
-            pending.resolve(ssd("elite.ssd"));
             expect(await loading).toBe("overtaken");
             expect(fdc.drives[0].disc).toBe(disc);
         });

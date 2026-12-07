@@ -514,12 +514,24 @@ describe("Beeb", () => {
                 expect([await program, runs]).toEqual([expected, run]);
             });
 
-            it("rejects BASIC the machine is destroyed while putting in with an AbortError", async () => {
-                vi.spyOn(parts.beeb.autoBoot, "insertBasic").mockReturnValue(new Promise(() => {}));
-                const loading = parts.beeb.media.loadBasic({ text: "PRINT 1" });
-                parts.beeb.destroy();
-                await expect(loading).rejects.toMatchObject({ name: "AbortError" });
-            });
+            const NeverAnsweredXhr = class {
+                open() {}
+                overrideMimeType() {}
+                send() {}
+            };
+            it.each([
+                ["fetched", { ref: ReadMeText }, () => vi.stubGlobal("XMLHttpRequest", NeverAnsweredXhr)],
+                ["put in", { text: "PRINT 1" }, () => {}],
+            ])(
+                "rejects BASIC the machine is destroyed while it is %s with an AbortError",
+                async (_when, source, hang) => {
+                    hang();
+                    vi.spyOn(parts.beeb.autoBoot, "insertBasic").mockReturnValue(new Promise(() => {}));
+                    const loading = parts.beeb.media.loadBasic(source);
+                    parts.beeb.destroy();
+                    await expect(loading).rejects.toMatchObject({ name: "AbortError" });
+                },
+            );
         });
 
         it.each([

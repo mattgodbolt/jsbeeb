@@ -114,13 +114,6 @@ class Slot {
     }
 }
 
-/**
- * The three slots media goes in: drive 0, drive 1 and the cassette deck. Each slot is the one
- * owner of what it holds, how it is known, the load in flight and the last failure, so every
- * route that changes one (the list, a dropped file, the URL at startup, the desktop menu, a
- * restored state) comes through here and the rest of the page only listens. A load asked for
- * later always wins over one still in flight, whichever finishes first.
- */
 /** `promise`, or a rejection with `signal`'s reason as soon as it aborts. */
 export function unlessAborted(promise, signal) {
     return new Promise((resolve, reject) => {
@@ -135,6 +128,13 @@ export function unlessAborted(promise, signal) {
     });
 }
 
+/**
+ * The three slots media goes in: drive 0, drive 1 and the cassette deck. Each slot is the one
+ * owner of what it holds, how it is known, the load in flight and the last failure, so every
+ * route that changes one (the list, a dropped file, the URL at startup, the desktop menu, a
+ * restored state) comes through here and the rest of the page only listens. A load asked for
+ * later always wins over one still in flight, whichever finishes first.
+ */
 export class MediaSlots extends EventTarget {
     /**
      * @param {object} deps
