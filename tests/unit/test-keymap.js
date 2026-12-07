@@ -43,6 +43,15 @@ describe("A machine's keymap", function () {
         expect(bothShifts(keysOf(name, keymap), code)).toEqual([key, key]);
     });
 
+    it.each([
+        ["B-DFS1.2", [{ host: "ENTER", key: "LOCK" }], 'Keymap: "LOCK" is not a key on the emulated machine'],
+        ["Atom", [{ host: "ENTER", key: "F0" }], 'Keymap: "F0" is not a key on the emulated machine'],
+        ["B-DFS1.2", [{ host: "RETURN", key: "COPY" }], 'Keymap: "RETURN" is not a host key'],
+        ["B-DFS1.2", [{ native: "ENTER", key: "COPY" }], 'Keymap: "undefined" is not a host key'],
+    ])("refuses on a %s %o", function (name, keymap, error) {
+        expect(() => keysOf(name, keymap)).toThrow(error);
+    });
+
     it("is each machine's own, through a change of layout", function () {
         const copying = keysOf("B-DFS1.2", [{ host: "ENTER", key: "COPY" }]);
         const spacing = keysOf("B-DFS1.2", [{ host: "ENTER", key: "SPACE" }]);

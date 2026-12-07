@@ -475,10 +475,14 @@ export function keyMapBuilder(machineKeys, keymap = []) {
     }
 
     function finish() {
-        for (const mapping of keymap) {
-            for (const code of hostKeyCodes(mapping.host)) {
-                keys[true][code] = machineKeys[mapping.key];
-                keys[false][code] = machineKeys[mapping.key];
+        for (const { host, key } of keymap) {
+            const machineKey = machineKeys[key];
+            const codes = hostKeyCodes(host);
+            if (!machineKey) throw new Error(`Keymap: "${key}" is not a key on the emulated machine`);
+            if (codes.length === 0) throw new Error(`Keymap: "${host}" is not a host key`);
+            for (const code of codes) {
+                keys[true][code] = machineKey;
+                keys[false][code] = machineKey;
             }
         }
         return keys;
