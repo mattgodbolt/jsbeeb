@@ -905,8 +905,8 @@ export class Video {
      * Where the 6845's displayed area (character 0 of row 0 onwards) landed in the 1024x625 framebuffer in its last
      * frame, which is a field unless a program splits the screen, as the beam drew it: for an embedder drawing over the
      * picture. Teletext's delay is included. It is current when the field is painted.
-     * @returns {DisplayedArea | null} null until a whole frame has been drawn: from power on, so for a Model B's first
-     * paint after boot too, and after a restore until a frame is drawn from its start. Null as well when the last
+     * @returns {DisplayedArea | null} null until a whole frame has been drawn: from power on, including a Model B's
+     * first paint after boot, and after a restore until a frame is drawn from its start. Null as well when the last
      * frame's displayed area did not end inside it or a vsync came part way through it, as in a CRTC program with R6
      * past R4; and always on a machine without a 6845
      */
