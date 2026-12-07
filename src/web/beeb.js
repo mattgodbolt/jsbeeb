@@ -4,7 +4,7 @@ import { LoadSD } from "../mmc.js";
 import { loadData } from "../loader.js";
 import { Boot } from "./autoboot.js";
 import { describeRef } from "./media-catalogue.js";
-import { LoadResult } from "./media-slots.js";
+import { LoadResult, unlessAborted } from "./media-slots.js";
 import { reloadSnapshotMedia } from "./snapshot-media.js";
 import { LoopErrorEvent, TickEvent } from "./emulation-loop.js";
 import { clearFocusForKeys, keysOnPage } from "./keyboard-setup.js";
@@ -151,10 +151,11 @@ class BeebMedia {
         const { signal } = this._lifetime;
         signal.throwIfAborted();
         const ref = typeof source === "string" ? source : source.ref;
-        const text = ref === undefined ? source.text : String.fromCharCode.apply(null, await loadData(ref));
-        signal.throwIfAborted();
-        await this._autoBoot.insertBasic(Promise.resolve(text), run);
-        signal.throwIfAborted();
+        const text =
+            ref === undefined
+                ? source.text
+                : String.fromCharCode.apply(null, await unlessAborted(loadData(ref), signal));
+        await unlessAborted(this._autoBoot.insertBasic(Promise.resolve(text), run), signal);
     }
 
     async _load(slot, kind, source) {
@@ -286,17 +287,7 @@ export class Beeb extends EventTarget {
 
     /** Settles as `promise` does, or rejects with an AbortError if the machine is destroyed first. */
     _unlessDestroyed(promise) {
-        const { signal } = this._lifetime;
-        return new Promise((resolve, reject) => {
-            signal.throwIfAborted();
-            const onAbort = () => reject(signal.reason);
-            signal.addEventListener("abort", onAbort, { once: true });
-            const settle = (then) => (value) => {
-                signal.removeEventListener("abort", onAbort);
-                then(value);
-            };
-            promise.then(settle(resolve), settle(reject));
-        });
+        return unlessAborted(promise, this._lifetime.signal);
     }
 
     /**

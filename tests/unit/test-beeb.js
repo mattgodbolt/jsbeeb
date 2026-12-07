@@ -474,6 +474,17 @@ describe("Beeb", () => {
             });
 
             it.each([
+                ["an eject", ({ media }) => media.ejectDisc(0)],
+                ["a later load", ({ media }) => media.loadDisc(Bytes)],
+                ["destroy", (beeb) => beeb.destroy()],
+            ])("rejects a load whose fetch never ends as soon as %s overtakes it", async (_what, overtake) => {
+                vi.spyOn(parts.media, "loadDiscImage").mockReturnValue(new Promise(() => {}));
+                const loading = parts.beeb.media.loadDisc(Reference);
+                overtake(parts.beeb);
+                await expect(loading).rejects.toMatchObject({ name: "AbortError" });
+            });
+
+            it.each([
                 ["a third drive", undefined, 2],
                 ["a drive on a model without them", "Acorn Atom (Tape)", 0],
             ])("rejects %s, and ejecting from it", async (_what, model, drive) => {
@@ -504,10 +515,10 @@ describe("Beeb", () => {
             });
 
             it("rejects BASIC the machine is destroyed while putting in with an AbortError", async () => {
-                vi.spyOn(parts.beeb.autoBoot, "insertBasic").mockImplementation(async () => parts.beeb.destroy());
-                await expect(parts.beeb.media.loadBasic({ text: "PRINT 1" })).rejects.toMatchObject({
-                    name: "AbortError",
-                });
+                vi.spyOn(parts.beeb.autoBoot, "insertBasic").mockReturnValue(new Promise(() => {}));
+                const loading = parts.beeb.media.loadBasic({ text: "PRINT 1" });
+                parts.beeb.destroy();
+                await expect(loading).rejects.toMatchObject({ name: "AbortError" });
             });
         });
 

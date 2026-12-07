@@ -121,6 +121,20 @@ class Slot {
  * restored state) comes through here and the rest of the page only listens. A load asked for
  * later always wins over one still in flight, whichever finishes first.
  */
+/** `promise`, or a rejection with `signal`'s reason as soon as it aborts. */
+export function unlessAborted(promise, signal) {
+    return new Promise((resolve, reject) => {
+        signal.throwIfAborted();
+        const onAbort = () => reject(signal.reason);
+        signal.addEventListener("abort", onAbort, { once: true });
+        const settle = (then) => (value) => {
+            signal.removeEventListener("abort", onAbort);
+            then(value);
+        };
+        promise.then(settle(resolve), settle(reject));
+    });
+}
+
 export class MediaSlots extends EventTarget {
     /**
      * @param {object} deps
@@ -142,6 +156,13 @@ export class MediaSlots extends EventTarget {
     /** Loads in flight, and any asked for after, put nothing in the machine. */
     dispose() {
         this.disposed = true;
+        for (const slot of this.all) slot.claim?.abort();
+    }
+
+    /** Makes `slot` the next load's, or media put straight in's, overtaking a load in flight however long it takes. */
+    _claim(slot) {
+        slot.claim?.abort();
+        return (slot.claim = new AbortController());
     }
 
     get all() {
@@ -184,13 +205,14 @@ export class MediaSlots extends EventTarget {
      */
     async attempt(slot, descriptor, { fetch, inUrl, recent = true, awaited = false } = {}) {
         if (this.disposed) return { result: LoadResult.overtaken };
-        const claim = (slot.claim = {});
+        const claim = this._claim(slot);
         const overtaken = () => slot.claim !== claim || this.disposed;
         slot.busy = descriptor;
         slot.failed = null;
         this.changed(slot);
         try {
-            const { media, ref = descriptor.ref } = await (fetch ?? (() => this.fetchDefault(slot, descriptor)))();
+            const fetching = (fetch ?? (() => this.fetchDefault(slot, descriptor)))();
+            const { media, ref = descriptor.ref } = await unlessAborted(fetching, claim.signal);
             if (overtaken()) return { result: LoadResult.overtaken, ref };
             if (!media) {
                 slot.busy = null;
@@ -225,7 +247,7 @@ export class MediaSlots extends EventTarget {
      */
     put(slot, media, ref, { inUrl = true, recent = true, entry } = {}) {
         if (this.disposed) return;
-        slot.claim = {};
+        this._claim(slot);
         this.install(slot, media, ref, inUrl, recent);
         this.reportLoad({ slot, entry, ref, result: LoadResult.loaded });
     }
@@ -235,7 +257,7 @@ export class MediaSlots extends EventTarget {
      * overtakes a load in flight as `put` does, so that the change is not lost under the disc that load brings.
      */
     rewrite(slot, change) {
-        slot.claim = {};
+        this._claim(slot);
         slot.busy = null;
         this.processor.inputLog?.refuse(`a disc change in drive ${slot.index}`);
         change();
@@ -243,7 +265,7 @@ export class MediaSlots extends EventTarget {
     }
 
     eject(slot) {
-        slot.claim = {};
+        this._claim(slot);
         this.install(slot, undefined, undefined, true);
     }
 
