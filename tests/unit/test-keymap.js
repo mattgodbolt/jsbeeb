@@ -48,6 +48,8 @@ describe("A machine's keymap", function () {
         ["Atom", [{ host: "ENTER", key: "F0" }], 'Keymap: "F0" is not a key on the emulated machine'],
         ["B-DFS1.2", [{ host: "RETURN", key: "COPY" }], 'Keymap: "RETURN" is not a host key'],
         ["B-DFS1.2", [{ native: "ENTER", key: "COPY" }], 'Keymap: "undefined" is not a host key'],
+        ["B-DFS1.2", [{ host: "ENTER", key: "toString" }], 'Keymap: "toString" is not a key on the emulated machine'],
+        ["B-DFS1.2", [{ host: "constructor", key: "COPY" }], 'Keymap: "constructor" is not a host key'],
     ])("refuses on a %s %o", function (name, keymap, error) {
         expect(() => keysOf(name, keymap)).toThrow(error);
     });

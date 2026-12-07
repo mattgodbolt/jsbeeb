@@ -413,8 +413,8 @@ const keyCodeAliases = {
  * @returns {string[]} `KeyboardEvent.code` names
  */
 export function hostKeyCodes(name) {
-    if (keyCodes[name]) return [keyCodes[name]];
-    return keyCodeAliases[name] ?? [];
+    if (Object.hasOwn(keyCodes, name)) return [keyCodes[name]];
+    return Object.hasOwn(keyCodeAliases, name) ? keyCodeAliases[name] : [];
 }
 
 export function detectKeyboardLayout() {
@@ -476,7 +476,7 @@ export function keyMapBuilder(machineKeys, keymap = []) {
 
     function finish() {
         for (const { host, key } of keymap) {
-            const machineKey = machineKeys[key];
+            const machineKey = Object.hasOwn(machineKeys, key) ? machineKeys[key] : undefined;
             const codes = hostKeyCodes(host);
             if (!machineKey) throw new Error(`Keymap: "${key}" is not a key on the emulated machine`);
             if (codes.length === 0) throw new Error(`Keymap: "${host}" is not a host key`);
