@@ -16,7 +16,7 @@ import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { mode7Text } from "../helpers/mode7-text.js";
 import { RepoRoot } from "../helpers/repo-files.js";
 import { stubWebAudio } from "../helpers/stub-audio-context.js";
-import { teardownDom } from "./helpers.js";
+import { ssdImage, teardownDom } from "./helpers.js";
 
 const PromptTimeoutMs = 20_000;
 const PublicFolder = pathToFileURL(path.join(RepoRoot, "public/")).href;
@@ -65,12 +65,31 @@ describe("createBeeb", () => {
         await atThePrompt(beeb);
     });
 
-    it("tells a listener added once it resolves of a disc that failed to load", async () => {
-        const beeb = await kept(created({ media: { disc1: "discs/not-there.ssd" }, start: false }));
-        const heard = [];
-        beeb.addEventListener(LoadFailureEvent.type, ({ description }) => heard.push(description));
-        await aTask();
-        expect(heard).toEqual(["disc discs/not-there.ssd"]);
+    it.each([
+        [{ disc1: "discs/not-there.ssd" }, ["disc discs/not-there.ssd"], false],
+        [{ disc1: { name: "blank.ssd", bytes: ssdImage() } }, [], true],
+        [{ disc1: "elite.ssd", disc2: "discs/not-there.ssd" }, ["disc discs/not-there.ssd"], true],
+        [{ tape: "tapes/not-there.uef" }, ["tape tapes/not-there.uef"], false],
+        [{ basic: { ref: "not-there.bas" } }, ["BASIC program not-there.bas"], false],
+    ])(
+        "starts with media %o, telling a listener added once it resolves of %j failing",
+        async (media, failed, inDrive) => {
+            const beeb = await kept(created({ media }));
+            const heard = [];
+            beeb.addEventListener(LoadFailureEvent.type, ({ description }) => heard.push(description));
+            await aTask();
+            expect([heard, beeb.loop.isRunning(), !!beeb.loader.slots.drive(0).media]).toEqual([failed, true, inDrive]);
+        },
+    );
+
+    it.each([
+        [{ colour: "green" }, "Unknown createBeeb options: colour", 0],
+        [{ media: { disc3: "elite.ssd" } }, "Unknown media: disc3", 0],
+        [{ model: "Spectrum" }, 'There is no model called "Spectrum"', 0],
+        [{ fittings: { extraRoms: ["roms/not-there.rom"] } }, "roms/not-there.rom", 1],
+    ])("rejects %o, naming what is wrong and closing the audio of what it built", async (options, error, contexts) => {
+        await expect(created(options)).rejects.toThrow(error);
+        expect(audio.contexts.map((context) => context.close.mock.calls.length)).toEqual(Array(contexts).fill(1));
     });
 
     it.each([
@@ -80,10 +99,6 @@ describe("createBeeb", () => {
     ])("builds %s with fittings %o as a %s, with a co-processor: %s", async (model, fittings, name, tube) => {
         const beeb = await kept(created({ model, fittings, start: false }));
         expect([beeb.model, beeb.processor.hasTube]).toEqual([findModel(name), tube]);
-    });
-
-    it("rejects a model there is not", async () => {
-        await expect(created({ model: "Spectrum" })).rejects.toThrow('There is no model called "Spectrum"');
     });
 
     it(
@@ -101,14 +116,10 @@ describe("createBeeb", () => {
         PromptTimeoutMs,
     );
 
-    it.each([
-        ["closes the audio it made itself", () => undefined, 1],
-        ["leaves an audio it was given open", () => createAudio(), 0],
-    ])("on destroy, %s", async (_, given, closes) => {
-        const beeb = await created({ audio: given(), start: false });
-        const contexts = [...audio.contexts];
+    it("leaves an audio it was given open on destroy", async () => {
+        const beeb = await created({ audio: createAudio(), start: false });
         beeb.destroy();
-        expect(contexts.map((context) => context.close.mock.calls.length)).toEqual([closes]);
+        expect(audio.contexts.map((context) => context.close.mock.calls.length)).toEqual([0]);
     });
 
     describe("on a page of its own", () => {

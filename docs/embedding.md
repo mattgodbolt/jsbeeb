@@ -72,7 +72,7 @@ await beeb.keyboard.type("RUN\n");
   - `screenshot({ displayed })` resolves with a PNG `Blob` of the last whole frame, 1024 by 625, or with `displayed`
     the part of the 6845's displayed area of it inside the frame (the whole frame where there is none, as on an Atom).
     It is the picture before the display mode's filter, opaque, with black where nothing was drawn.
-  - `focus()` gives it the keys and resumes its sound; `destroy()` settles a start in flight and falls silent. A
+  - `focus()` gives it the keys and resumes its sound; `destroy()` settles a load, `type` or `loadSnapshot` in flight and falls silent. A
     second call does nothing.
   - `model`, `lights` (a Set of `Light`), and `processor`, an escape hatch with no promise; Owlet stops needing it
     once the facets cover what it reads.

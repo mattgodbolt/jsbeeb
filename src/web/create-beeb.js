@@ -1,5 +1,4 @@
 import { Boot } from "./autoboot.js";
-import { destroyedError } from "./beeb.js";
 import { buildMachine, TopLevelOptions } from "./build-machine.js";
 import { setAssetBase } from "../loader.js";
 import { DefaultModel, findModel, legacyModel } from "../models.js";
@@ -41,7 +40,7 @@ export const LinkOptions = Object.freeze({
     attribution: [],
 });
 
-// The base the page's machines load their built-in files from, once one has been built.
+// The base the page's machines load their built-in files from, once one has been asked for.
 let pageAssets = null;
 
 function useAssets(assets) {
@@ -67,12 +66,7 @@ const nameOf = (source) => (typeof source === "string" ? source : source.name);
 function loadMedia(beeb, { disc1, disc2, tape, basic }) {
     const loads = [];
     const load = (description, loading) =>
-        loads.push(
-            loading().catch((error) => {
-                if (beeb.destroyed) throw error;
-                beeb.onLoadFailure(description, error);
-            }),
-        );
+        loads.push(loading().catch((error) => beeb.onLoadFailure(description, error)));
     if (disc1) load(`disc ${nameOf(disc1)}`, () => beeb.media.loadDisc(disc1, { drive: 0 }));
     if (disc2) load(`disc ${nameOf(disc2)}`, () => beeb.media.loadDisc(disc2, { drive: 1 }));
     if (tape) load(`tape ${nameOf(tape)}`, () => beeb.media.loadTape(tape));
@@ -87,7 +81,7 @@ function loadMedia(beeb, { disc1, disc2, tape, basic }) {
  * Builds a BBC Micro on `canvas`, loads its ROMs and `media`, boots it as `boot` says and, unless `start` is false,
  * starts it running. docs/embedding.md describes each option. What the machine says before this resolves is
  * dispatched on it in a task after, so a listener added once it resolves hears it. It rejects, having destroyed what
- * it built, when a ROM will not load or the machine is destroyed while it starts.
+ * it built, when a ROM will not load.
  *
  * @returns {Promise<import("./beeb.js").Beeb>}
  */
@@ -115,14 +109,13 @@ export async function createBeeb({
             ...options,
             model: machine.model,
             fittings: { ...machine.fittings, ...fittings },
-            sound: { ...sound, audio },
+            sound: audio ? { ...sound, audio } : sound,
         },
         { holdReports: true },
     );
     try {
         await beeb.initialise({ mmcImage: media.mmc });
         await loadMedia(beeb, media);
-        if (beeb.destroyed) throw destroyedError();
         beeb.boot(boot, { text });
         if (start) beeb.start();
     } catch (error) {

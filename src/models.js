@@ -401,7 +401,8 @@ const LegacyModels = {
  * `buildMachine`'s terms; undefined for any other name.
  * @returns {{ model: string, fittings: object } | undefined}
  */
-export const legacyModel = (name) => LegacyModels[name.toLowerCase()];
+export const legacyModel = (name) =>
+    Object.hasOwn(LegacyModels, name.toLowerCase()) ? LegacyModels[name.toLowerCase()] : undefined;
 
 export const TEST_6502 = testModel(CpuModel.MOS6502, beebSwram);
 export const TEST_65C02 = testModel(CpuModel.CMOS65C02, masterSwram);

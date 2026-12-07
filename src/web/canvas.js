@@ -81,8 +81,6 @@ export class Canvas {
     constructor(canvas, lowLatency = true) {
         this.ctx = canvas.getContext("2d", { alpha: false, desynchronized: lowLatency });
         if (this.ctx === null) throw new Error("Unable to get a 2D context");
-        this.ctx.fillStyle = "black";
-        this.ctx.fillRect(0, 0, 1024, 625);
         this.backBuffer = window.document.createElement("canvas");
         this.backBuffer.width = 1024;
         this.backBuffer.height = 625;
@@ -186,6 +184,8 @@ export class GlCanvas {
         if (!gl) {
             throw new Error("Unable to create a GL context");
         }
+        // Binding ours below disturbs whichever canvas it names, even if this one then fails to build.
+        drawingOn.delete(gl);
         const checkedGl = webglDebug.makeDebugContext(gl, function (err, funcName) {
             throw new Error("Problem creating GL context: " + webglDebug.glEnumToString(err) + " in " + funcName);
         });
