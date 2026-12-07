@@ -132,12 +132,14 @@ function section(key, data, compressed = false) {
 
 /**
  * Build a BEMSNAP3 carrying only the model and tube sections, which is all the tube import
- * needs. `ula` and `parasite` are sparse overrides applied to otherwise-zeroed state.
+ * needs. `ula` and `parasite` are sparse overrides applied to otherwise-zeroed state, and
+ * `tubeBytes` the bytes between the model flags and the co-processor's name.
  */
 async function makeBemV3WithTube({
     modelName = "BBC B",
     modelFlags = new Array(6).fill(0),
     tubeName = "6502 External",
+    tubeBytes = [tubeName ? 1 : 0],
     tubeState = true,
     ula = {},
     parasite = {},
@@ -149,7 +151,8 @@ async function makeBemV3WithTube({
         ...encodeVar(3),
         ...[modelName, "os12", "", "std", "none"].flatMap(encodeString),
         ...modelFlags,
-        ...(tubeName ? [1, ...encodeString(tubeName)] : [0]),
+        ...tubeBytes,
+        ...(tubeName ? encodeString(tubeName) : []),
     ];
 
     const ulaSection = new Uint8Array(ulaBytes);
@@ -233,8 +236,27 @@ describe("b-em tube import", () => {
         expect(snapshot.state.tube.ula.parasiteToHostFifoByteCount1).toBe(3);
     });
 
-    it("reports no co-processor when none was fitted", async () => {
-        const snapshot = await parseBemSnapshot(await makeBemV3WithTube({ tubeName: null, tubeState: false }));
+    it.each([
+        ["1, as b-em wrote it before its keyboard DIPs", [1]],
+        ["&81 and a DIP byte of &00", [0x81, 0x00]],
+        ["&81 and a DIP byte of &7F", [0x81, 0x7f]],
+        ["&81 and a DIP byte of &80", [0x81, 0x80]],
+        ["&81 and a DIP byte of &C5", [0x81, 0xc5]],
+        ["&81 and a DIP byte of &FF", [0x81, 0xff]],
+        ["&82, for a co-processor chosen for the model, and a DIP byte of &C5", [0x82, 0xc5]],
+    ])("reads the co-processor's name after a tube byte of %s", async (_, tubeBytes) => {
+        const snapshot = await parseBemSnapshot(await makeBemV3WithTube({ tubeBytes }));
+
+        expect(snapshot.coProcessor).toBe(true);
+    });
+
+    it.each([
+        ["0, as b-em wrote it before its keyboard DIPs", [0]],
+        ["&80 and a DIP byte of &FF", [0x80, 0xff]],
+    ])("reports no co-processor after a tube byte of %s", async (_, tubeBytes) => {
+        const snapshot = await parseBemSnapshot(
+            await makeBemV3WithTube({ tubeName: null, tubeBytes, tubeState: false }),
+        );
 
         expect(snapshot.coProcessor).toBe(false);
         expect(snapshot.state.tube).toBeUndefined();

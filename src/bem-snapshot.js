@@ -365,6 +365,10 @@ function parseBemTube(sections, tubeName) {
 // 65C02 (bit 7 the Integra-B), B+, Master, A, OS 0.1 and Compact.
 const BemModelFlagBytes = 6;
 const BemCompactFlag = 5;
+// The tube byte names a co-processor when it is 1 (the model's own) or 2 (one chosen for it). b-em from
+// April 2025 sets its bit 7 and writes the keyboard DIP byte next, which jsbeeb has no links to apply to.
+const BemNamingTubeBytes = [1, 2];
+const BemKbDipsFollow = 0x80;
 
 /**
  * The model's name and Compact flag, and its co-processor's name if one was fitted, from b-em's model section.
@@ -377,8 +381,10 @@ function readBemModel(data) {
     for (let i = 0; i < 4; i++) readString(data, pos); // os, cmos, rom setup, fdc names
     const isCompact = !!data[pos.offset + BemCompactFlag];
     pos.offset += BemModelFlagBytes;
-    const fitted = data[pos.offset++];
-    return { name, isCompact, tubeName: fitted ? readString(data, pos) : null };
+    const tube = data[pos.offset++];
+    if (tube & BemKbDipsFollow) pos.offset++;
+    const named = BemNamingTubeBytes.includes(tube & ~BemKbDipsFollow);
+    return { name, isCompact, tubeName: named ? readString(data, pos) : null };
 }
 
 /** The jsbeeb synonym (from models.js) for a b-em model. */
