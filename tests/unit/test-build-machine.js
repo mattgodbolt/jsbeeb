@@ -12,6 +12,7 @@ import { NoticeEvent } from "../../src/notice.js";
 import { DefaultStationId } from "../../src/econet.js";
 import { buildMachine } from "../../src/web/build-machine.js";
 import { findModel } from "../../src/models.js";
+import { BBC, keyCodes } from "../../src/keymap.js";
 import { built, runningMachine, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { importGraph } from "../helpers/import-graph.js";
@@ -143,6 +144,12 @@ describe("buildMachine", () => {
             expect([fitted(fitting.processor), fitted(plain.processor)]).toEqual([true, false]);
             fitting.dispose();
             plain.dispose();
+        });
+
+        it("binds the keys its keymap names", () => {
+            const machine = built({ input: { keymap: [{ host: "ENTER", key: "COPY" }] } });
+            expect(machine.processor.sysvia.keyMapping(keyCodes.ENTER, false)).toEqual(BBC.COPY);
+            machine.dispose();
         });
 
         it("starts the CMOS with the bytes it is given", () => {

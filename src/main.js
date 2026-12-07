@@ -63,7 +63,7 @@ import { MachineSwitch } from "./web/machine-switch.js";
 import { PageActions } from "./web/page-actions.js";
 import { processDriveTrackParams } from "./url-params.js";
 import { processInputParams, takenFromHostValues } from "./web/parameters.js";
-import { hostKeyCodes, userKeymap } from "./keymap.js";
+import { hostKeyCodes } from "./keymap.js";
 import { hostSession, joinLink, sessionRefusal, startSessionFromUrl } from "./web/shared-session.js";
 import { gzipCodec } from "./archive.js";
 import { SessionDialog } from "./web/session-dialog.js";
@@ -133,11 +133,12 @@ const config = new Config(settings, midiOutput);
 
 // Must come after we know the model, to validate names against those of the hardware.
 const bankRoms = [];
+const keymap = [];
 const labelFileUrls = [];
 const familyWarnings = processInputParams(parsedQuery, {
     machineKeys: model.keys,
     hostKeyCodes,
-    userKeymap,
+    keymap,
     gamepad,
     bankRoms,
     labelFiles: labelFileUrls,
@@ -201,6 +202,7 @@ const {
         vdfs: model.takesServiceRoms ? (desktopVdfsStore(parsedQuery) ?? browserVdfsStore(parsedQuery)) : null,
         statsNode: parsedQuery.audioDebug ? audioStatsEl : null,
         storage: () => window.localStorage,
+        keymap,
         page: {
             target: document,
             monitor: document.getElementById("cub-monitor"),

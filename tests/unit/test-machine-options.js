@@ -31,6 +31,7 @@ const fromThePage = {
     driveTracks: ["eighty", "auto"],
     vdfs: { name: "the VDFS folder" },
     statsNode: { name: "the audio chart" },
+    keymap: [{ host: "ENTER", key: "COPY" }],
 };
 
 const optionsFrom = ({ settings = {}, parsedQuery = {}, storage = () => window.localStorage } = {}) =>
@@ -70,6 +71,7 @@ describe("machineOptions", () => {
         [{}, "input.monitor", page.monitor],
         [{}, "fittings.bankRoms", fromThePage.bankRoms],
         [{}, "fittings.vdfs", fromThePage.vdfs],
+        [{}, "input.keymap", fromThePage.keymap],
         [{}, "drives.tracks", fromThePage.driveTracks],
         [{}, "archives", false],
         [{}, "tuning.statsNode", fromThePage.statsNode],

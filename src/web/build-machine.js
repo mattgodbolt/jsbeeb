@@ -44,6 +44,7 @@ const OptionGroups = {
         monitor: undefined,
         imeResetField: null,
         keyLayout: KeyLayout.physical,
+        keymap: Object.freeze([]),
         shortcuts: Object.freeze([]),
         gamepad: undefined,
         mouseJoystick: false,
@@ -144,8 +145,9 @@ function resolveOptions(options) {
  * @param {object} [options.input] `target`, where keys and pastes are listened for (the screen, given a tabindex if it
  *   has none), and focused by a press on the monitor unless it is the document or the body; `monitor`, whose mouse
  *   events reach the machine (the screen); `imeResetField` (see KeyboardSetup); `keyLayout`, a KeyLayout (physical);
- *   `shortcuts`, `{ key, run(shift) }` run on Alt and a `keyCodes` key (none); `gamepad`, a GamePad (one of its own);
- *   `mouseJoystick` (off); `microphoneChannel`, 0 to 3 (none)
+ *   `keymap`, `{ host, key }` binding a host key (as `hostKeyCodes` names it) to a key of the machine's (`BBC` or
+ *   `ATOM` names it) over the layout (none); `shortcuts`, `{ key, run(shift) }` run on Alt and a `keyCodes` key
+ *   (none); `gamepad`, a GamePad (one of its own); `mouseJoystick` (off); `microphoneChannel`, 0 to 3 (none)
  * @param {object} [options.display] `mode`, a DisplayMode (rgb); `replaceCanvas`, whether a 2D fallback may draw on a
  *   copy put in the canvas's place (no)
  * @param {object} [options.sound] `output`, an AudioOutputs (the speaker); `speakerAmount` (1); `muted`, making no
@@ -258,6 +260,7 @@ function assemble({
         model,
         fittings,
         keyLayout,
+        keymap: input.keymap,
         cpuMultiplier,
         tubeCpuMultiplier: tuning.tubeCpuMultiplier,
         videoCyclesBatch: tuning.videoCyclesBatch,

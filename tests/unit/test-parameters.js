@@ -161,7 +161,7 @@ describe("processInputParams", () => {
     const context = (overrides) => ({
         machineKeys: { CTRL: "CTRL", SHIFT: "SHIFT" },
         hostKeyCodes: (name) => (["A", "B"].includes(name) ? [`Key${name}`] : []),
-        userKeymap: [],
+        keymap: [],
         gamepad: { remap: vi.fn() },
         ...overrides,
     });
@@ -174,9 +174,9 @@ describe("processInputParams", () => {
         );
 
         expect(warnings).toEqual([]);
-        expect(page.userKeymap).toEqual([
-            { native: "A", key: "CTRL" },
-            { native: "B", key: "SHIFT" },
+        expect(page.keymap).toEqual([
+            { host: "A", key: "CTRL" },
+            { host: "B", key: "SHIFT" },
         ]);
         expect(page.gamepad.remap.mock.calls).toEqual([
             ["FIRE2", "RETURN"],
@@ -189,7 +189,7 @@ describe("processInputParams", () => {
         const page = context();
         processInputParams({ "KEY.A": "", "GP.FIRE2": null, up: "Q" }, page);
 
-        expect(page.userKeymap).toEqual([]);
+        expect(page.keymap).toEqual([]);
         expect(page.gamepad.remap).not.toHaveBeenCalled();
     });
 
@@ -204,7 +204,7 @@ describe("processInputParams", () => {
             'KEY.NOTAKEY=CTRL: "NOTAKEY" is not a key on your keyboard.',
             'GP.WIBBLE=CTRL: unknown gamepad control "WIBBLE".',
         ]);
-        expect(page.userKeymap).toEqual([]);
+        expect(page.keymap).toEqual([]);
     });
 });
 

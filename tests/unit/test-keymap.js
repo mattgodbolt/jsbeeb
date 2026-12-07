@@ -11,8 +11,8 @@ import {
     KeyLayout,
     ShiftOverride,
     stringToBBCKeys,
-    userKeymap,
 } from "../../src/keymap.js";
+import { fake6502 } from "../../src/fake6502.js";
 import { findModel } from "../../src/models.js";
 import { processInputParams } from "../../src/web/parameters.js";
 
@@ -26,63 +26,67 @@ describe("Keyboard mapping", function () {
     });
 });
 
-describe("User key mapping from KEY. URL parameters", function () {
-    afterEach(function () {
-        userKeymap.length = 0;
+describe("A machine's keymap", function () {
+    const keysOf = (name, keymap) => fake6502(findModel(name), { keymap }).keyboardInterface;
+    const bothShifts = (keys, code) => [keys.keyMapping(code, false), keys.keyMapping(code, true)];
+
+    it.each([
+        ["B-DFS1.2", [], keyCodes.ENTER, BBC.RETURN],
+        ["B-DFS1.2", [{ host: "ENTER", key: "COPY" }], keyCodes.ENTER, BBC.COPY],
+        ["Atom", [{ host: "ENTER", key: "LOCK" }], keyCodes.ENTER, ATOM.LOCK],
+        ["B-DFS1.2", [{ host: "SHIFT", key: "COPY" }], keyCodes.SHIFT_LEFT, BBC.COPY],
+        ["B-DFS1.2", [{ host: "SHIFT", key: "COPY" }], keyCodes.SHIFT_RIGHT, BBC.COPY],
+        ["B-DFS1.2", [{ host: "HASH", key: "COPY" }], keyCodes.BACKSLASH, BBC.COPY],
+        ["B-DFS1.2", [{ host: "CLEAR", key: "COPY" }], keyCodes.NUMLOCK, BBC.COPY],
+        ["B-DFS1.2", [{ host: "WINDOWS_RIGHT", key: "SHIFTLOCK" }], keyCodes.WINDOWS_RIGHT, BBC.SHIFTLOCK],
+    ])("on a %s with %o, makes the host's %s the machine's %o", function (name, keymap, code, key) {
+        expect(bothShifts(keysOf(name, keymap), code)).toEqual([key, key]);
     });
 
-    const applyParams = (params, machineKeys) =>
-        processInputParams(params, { machineKeys, hostKeyCodes, userKeymap, gamepad: { remap: () => null } });
-
-    it("overrides the default binding for the host key", function () {
-        expect(getKeyMap("physical")[false][keyCodes.ENTER]).toEqual(BBC.RETURN);
-
-        applyParams({ "KEY.ENTER": "COPY" }, BBC);
-
-        const keyMap = getKeyMap("physical");
-        expect(keyMap[false][keyCodes.ENTER]).toEqual(BBC.COPY);
-        expect(keyMap[true][keyCodes.ENTER]).toEqual(BBC.COPY);
+    it.each([
+        ["B-DFS1.2", [{ host: "ENTER", key: "LOCK" }], 'Keymap: "LOCK" is not a key on the emulated machine'],
+        ["Atom", [{ host: "ENTER", key: "F0" }], 'Keymap: "F0" is not a key on the emulated machine'],
+        ["B-DFS1.2", [{ host: "RETURN", key: "COPY" }], 'Keymap: "RETURN" is not a host key'],
+        ["B-DFS1.2", [{ native: "ENTER", key: "COPY" }], 'Keymap: "undefined" is not a host key'],
+        ["B-DFS1.2", [{ host: "ENTER", key: "toString" }], 'Keymap: "toString" is not a key on the emulated machine'],
+        ["B-DFS1.2", [{ host: "constructor", key: "COPY" }], 'Keymap: "constructor" is not a host key'],
+    ])("refuses on a %s %o", function (name, keymap, error) {
+        expect(() => keysOf(name, keymap)).toThrow(error);
     });
 
-    it("applies to the Atom, whose key names differ from the BBC's", function () {
-        applyParams({ "KEY.ENTER": "LOCK" }, ATOM);
-
-        expect(getKeyMapAtom("physical")[false][keyCodes.ENTER]).toEqual(ATOM.LOCK);
+    it("is each machine's own, through a change of layout", function () {
+        const copying = keysOf("B-DFS1.2", [{ host: "ENTER", key: "COPY" }]);
+        const spacing = keysOf("B-DFS1.2", [{ host: "ENTER", key: "SPACE" }]);
+        copying.setKeyLayout(KeyLayout.natural);
+        expect([copying.keyMapping(keyCodes.ENTER, false), spacing.keyMapping(keyCodes.ENTER, false)]).toEqual([
+            BBC.COPY,
+            BBC.SPACE,
+        ]);
     });
 
-    it("maps both sides at once for a host key name that names a pair", function () {
-        applyParams({ "KEY.SHIFT": "COPY" }, BBC);
+    describe("from the URL's KEY. parameters", function () {
+        const keymapFrom = (params, machineKeys) => {
+            const keymap = [];
+            const warnings = processInputParams(params, {
+                machineKeys,
+                hostKeyCodes,
+                keymap,
+                gamepad: { remap: () => null },
+            });
+            return { keymap, warnings };
+        };
 
-        const keyMap = getKeyMap("physical");
-        expect(keyMap[false][keyCodes.SHIFT_LEFT]).toEqual(BBC.COPY);
-        expect(keyMap[false][keyCodes.SHIFT_RIGHT]).toEqual(BBC.COPY);
-    });
+        it("binds the host key the parameter names", function () {
+            const { keymap } = keymapFrom({ "KEY.ENTER": "COPY" }, BBC);
+            expect(bothShifts(keysOf("B-DFS1.2", keymap), keyCodes.ENTER)).toEqual([BBC.COPY, BBC.COPY]);
+        });
 
-    it("still knows HASH as a name for the key a US keyboard prints as backslash", function () {
-        applyParams({ "KEY.HASH": "COPY" }, BBC);
-
-        expect(getKeyMap("physical")[false][keyCodes.BACKSLASH]).toEqual(BBC.COPY);
-    });
-
-    it("still knows CLEAR, which an Apple keyboard prints where a PC says num lock", function () {
-        applyParams({ "KEY.CLEAR": "COPY" }, BBC);
-
-        expect(getKeyMap("physical")[false][keyCodes.NUMLOCK]).toEqual(BBC.COPY);
-    });
-
-    it("binds a host key no layout uses by default", function () {
-        applyParams({ "KEY.WINDOWS_RIGHT": "SHIFTLOCK" }, BBC);
-
-        expect(getKeyMap("physical")[false][keyCodes.WINDOWS_RIGHT]).toEqual(BBC.SHIFTLOCK);
-    });
-
-    it("ignores unknown host and machine key names", function () {
-        // RETURN is the BBC's name for the key the host calls ENTER: not a host key name.
-        const warnings = applyParams({ "KEY.RETURN": "COPY", "KEY.ENTER": "NOTAKEY" }, BBC);
-
-        expect(warnings).toHaveLength(2);
-        expect(userKeymap).toEqual([]);
-        expect(getKeyMap("physical")[false][keyCodes.ENTER]).toEqual(BBC.RETURN);
+        it("ignores unknown host and machine key names", function () {
+            // RETURN is the BBC's name for the key the host calls ENTER: not a host key name.
+            const { keymap, warnings } = keymapFrom({ "KEY.RETURN": "COPY", "KEY.ENTER": "NOTAKEY" }, BBC);
+            expect(warnings).toHaveLength(2);
+            expect(keymap).toEqual([]);
+        });
     });
 });
 

@@ -904,6 +904,8 @@ export class Cpu6502 extends Base6502 {
             hasEeprom: this.model.hasEeprom,
             keyForCharacter: this.model.keyForCharacter,
             initialLayout: this.keyLayout,
+            // An Atom's keys are its PPIA's, which takes the keymap in its own names.
+            keymap: this.model.isAtom ? [] : this.config.keymap,
         });
         this.amxMouse =
             this.config.hasAmxMouse && !this.model.isAtom
@@ -2162,7 +2164,7 @@ export class AtomCpu6502 extends Cpu6502 {
         super(model, options);
 
         // Atom peripherals
-        this.atomppia = new AtomPPIA(this, this.keyLayout, this.scheduler);
+        this.atomppia = new AtomPPIA(this, this.keyLayout, this.scheduler, this.config.keymap);
         this.atommc = new AtomMMC2(this);
         this.keyboardInterface = this.atomppia;
         this.tapeInterface = this.atomppia;

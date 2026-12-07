@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Keyboard } from "../../src/web/keyboard.js";
 import { NoticeEvent } from "../../src/notice.js";
 import { ATOM, stringToATOMKeys } from "../../src/keymap-atom.js";
-import { BBC, keyCodes, userKeymap } from "../../src/keymap.js";
+import { BBC, keyCodes } from "../../src/keymap.js";
 import { fakeKeyboardProcessor } from "../helpers/fake-keyboard-processor.js";
 
 const keyEvent = (code, key = "", extra = {}) => ({
@@ -196,15 +196,11 @@ describe("Keyboard", () => {
             expect(mockSysvia.keyUp).toHaveBeenCalledWith("^");
         });
 
-        test("gives a KEY. parameter its key by position, over the character", () => {
-            userKeymap.push({ native: "K1", key: "COPY" });
-            try {
-                keyboard.keyDown(keyEvent("Digit1", "1"));
+        test("gives a key its machine's keymap binds its key by position, over the character", () => {
+            mockProcessor.config.keymap = [{ host: "K1", key: "COPY" }];
+            keyboard.keyDown(keyEvent("Digit1", "1"));
 
-                expect(mockSysvia.keyDown).toHaveBeenCalledWith("Digit1", false);
-            } finally {
-                userKeymap.length = 0;
-            }
+            expect(mockSysvia.keyDown).toHaveBeenCalledWith("Digit1", false);
         });
 
         test("releases a held key by its old name when the layout changes under it", () => {
@@ -312,15 +308,11 @@ describe("Keyboard", () => {
             expect(mockSysvia.keyDown).toHaveBeenCalledWith(code, false);
         });
 
-        test("gives a KEY. parameter for the keypad key its key, over Num Lock", () => {
-            userKeymap.push({ native: "NUMPAD1", key: "COPY" });
-            try {
-                keyboard.keyDown(keyEvent("Numpad1", keyCodes.END));
+        test("gives a keypad key its machine's keymap binds its key, over Num Lock", () => {
+            mockProcessor.config.keymap = [{ host: "NUMPAD1", key: "COPY" }];
+            keyboard.keyDown(keyEvent("Numpad1", keyCodes.END));
 
-                expect(mockSysvia.keyDown).toHaveBeenCalledWith("Numpad1", false);
-            } finally {
-                userKeymap.length = 0;
-            }
+            expect(mockSysvia.keyDown).toHaveBeenCalledWith("Numpad1", false);
         });
     });
 
