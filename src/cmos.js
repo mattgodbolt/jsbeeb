@@ -55,8 +55,8 @@ export { defaultCmos };
 export const FirstCmosByteRegister = 0x0e;
 
 /**
- * `store` with `initial` over it, `initial` mapping a CMOS byte as the MOS numbers it from 0 to its value; throws
- * for a byte the chip does not have, before anything is written.
+ * A copy of `store` with `initial` over it, `initial` mapping a CMOS byte as the MOS numbers it from 0 to its value;
+ * throws for a byte the chip lacks or a value that is not a byte.
  * @param {number[]} store the chip's bytes, at their own addresses
  * @param {Record<number, number> | null} initial
  * @param {number} firstByteAddress the chip address of CMOS byte 0

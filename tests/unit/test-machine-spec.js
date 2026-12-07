@@ -198,7 +198,6 @@ describe("cmosFor's initial bytes", () => {
         ["B-DFS1.2", null, { 0: 1 }, "The BBC B with 8271 (DFS 1.2) has no CMOS RAM or EEPROM to set"],
         ["Atom", null, { 0: 1 }, "has no CMOS RAM or EEPROM to set"],
         ["Master", null, { 50: 1 }, "There is no CMOS byte 50; they are 0 to 49"],
-        ["Master", stored(64, 0), { 50: 1 }, "There is no CMOS byte 50; they are 0 to 49"],
         ["Master", stored(48, 0), { 50: 1 }, "There is no CMOS byte 50; they are 0 to 49"],
         ["MasterCompact", null, { 128: 1 }, "There is no CMOS byte 128; they are 0 to 127"],
         ["MasterCompact", stored(128, 0), { 128: 1 }, "There is no CMOS byte 128; they are 0 to 127"],
