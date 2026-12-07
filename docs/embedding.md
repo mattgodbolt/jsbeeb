@@ -34,32 +34,86 @@ Parameters go in the query or the fragment of a `bbc.xania.org` URL. A flag may 
 - A corner link back to the full site; `attribution=off` hides it.
 - `?embed` on the full site redirects here client-side, keeping the query and fragment.
 - `postMessage`, protocol version 1. Methods: `loadDisc`, `ejectDisc`, `loadTape`, `loadBasic`, `type`, `reset`,
-  `start`, `pause`, `focus`, `snapshot`, `restore`. Events: `ready`, `notice`, `mediaerror`, `audiostate`.
+  `start`, `pause`, `focus`, `saveSnapshot`, `loadSnapshot`. Events: `ready`, `notice`, `error` (the machine threw
+  while running), `mediaerror`, `audiostate`.
   `connectPlayer(iframe)` from `jsbeeb/player-client` wraps them.
 
 ### Library: `jsbeeb/web`
 
 ```js
-const beeb = await createBeeb({ canvas, model: "Master", media: { disc1: url }, boot: "disc" });
+const beeb = await createBeeb({ canvas, model: "Master", media: { disc1: url }, boot: Boot.disc });
 await beeb.keyboard.type("RUN\r");
 ```
 
-- `beeb`: `start`, `pause`, `reset`, `snapshot`, `restore`, `screenshot`, `focus`, `destroy`. Events: `notice`,
-  `mediaerror` (media that could not be loaded), `audiostate`, `lights`.
-- Facets: `keyboard`, `media`. Owlet has asked (#1958) for `registers`, `memory`, `cycles`, `debug`, video state, a
-  frame hook and a host-driven clock (`run(cycles)` in place of real time); they are designed with tier 1 and built as
-  Owlet needs them. `MachineSession` drives the same facets, and snapshots are one format in Node and the browser.
-- Audio: an `audio` option takes an object the page owns, which several machines may share; without one the machine
-  makes its own.
+- `createBeeb(options)` builds the machine, loads its ROMs and the media named, boots it and starts it running, then
+  resolves with the `Beeb`. Only `canvas` is needed:
+  - `model`: a name `findModel` knows, or one of the site's older names (`MasterTurbo`, `BMusic5000`, `BTeletext`),
+    which bring their fittings with them (`B-DFS1.2`);
+  - `media`: `disc1`, `disc2` and `tape`, each a reference or `{ name, bytes }`, and `basic`, `{ text }` or `{ ref }`
+    with `run`;
+  - `boot`, a `Boot` (`none`), with `text` for `Boot.type`; `start: false` leaves it built but not running;
+  - `fittings`, `input`, `display`, `sound`, `drives` and `cmos` (`{ store, initial }`), grouped as now; among them
+    `fittings.tube` (`true` for the co-processor sold for the model, or a `CoProcessor`), `input.keymap`,
+    `input.gamepads` (where gamepads are read, `navigator.getGamepads` by default) and `input.keepKeys` and
+    `input.keepShortcuts` (selectors for focused elements that keep keys, and Alt shortcuts, from the machine; the
+    page's typing fields by default);
+  - `audio`, a `BeebAudio` from `createAudio()`; `assets`, the base URL of the built-in ROMs, discs and sounds;
+    `archives` (`true`), whether `sth:`, `hfe:` and `bitshifters:` load from the public archives.
+  - It rejects, having destroyed what it built, when a ROM will not load or `destroy()` is called while it starts (an
+    `AbortError`). A disc or tape that fails does not stop it; that is a `mediaerror`.
+  - Until it resolves, a machine already drawing on the same canvas carries on undisturbed, so a page can build the
+    next machine before destroying the last; one that rejects leaves the old one running.
+- `beeb`:
+  - `start()` runs it and resumes its sound, so call it from a click or key; `pause()`; `reset({ hard })`.
+  - `saveSnapshot()` gives the versioned `jsbeeb-snapshot` object, the format `MachineSession` writes and reads under
+    the same names; `loadSnapshot(snapshot)` rejects, changing nothing, for one that does not fit, which `fits()`
+    says beforehand.
+  - `screenshot({ displayed })`: a PNG `Blob` of the last whole frame, 1024 by 625, or the part the monitor shows.
+  - `focus()` gives it the keys and resumes its sound; `destroy()` settles a start in flight, falls silent, and
+    leaves an `audio` it was given open. A second call does nothing.
+  - `model`, `lights` (a Set of `Light`), and `processor`, an escape hatch with no promise; Owlet stops needing it
+    once the facets cover what it reads.
+- Facets:
+  - `keyboard`: `type(text)` resolves when the last key is up, and rejects with an `AbortError` when cancelled,
+    overtaken by another `type`, cut off by a reset, load or `loadSnapshot`, or by `destroy()`. `keyDown(code, shift)`,
+    `keyUp(code)`, `releaseAll()`, `typing`, `cancelTyping()`, and `layout`, a `KeyLayout`.
+  - `media`: `loadDisc(source, { drive })` resolves `{ name, ref }`; `loadTape(source)`, `ejectDisc(drive)`,
+    `ejectTape()`, `loadBasic(source, { run })`. A source is any reference a link takes, or `{ name, bytes }`. A load
+    that is awaited rejects, and fires no `mediaerror`.
+- Events, each an exported class with a static `type`: `notice` (`NoticeEvent`), `error` (`MachineErrorEvent`, the
+  machine threw while running and has stopped; thrown on to the page as well only when nothing listens), `mediaerror`
+  (`LoadFailureEvent`, for media `createBeeb` was given or a load nobody awaited), `audiostate`, `lights` and `reset`.
+  What happens before `createBeeb` resolves is dispatched in a task after, so a listener added then hears it.
+- Audio: `createAudio()` makes a `BeebAudio`, an EventTarget that owns the audio contexts and worklets, with
+  `resume()`, `state`, `audiostate` and `close()`. Machines given the same one share its contexts, each with its own
+  sound chip and nodes, so a page that swaps machines keeps its sound running and its permission to play. Without
+  one, a machine makes its own and closes it on `destroy()`.
 - Needs only the canvas: no stylesheet, markup or element ids. It sets the drawing size; the page may set the displayed
   size. The monitor picture, toasts and lights bar belong to the full site; the library reports through
   its events.
 - Touches no storage, URL, service worker or analytics. Listens only on the element it is given, and on the window
   and document for focus and visibility.
 - Several machines per page; `destroy()` leaves nothing behind but an `audio` object the page passed in.
-- Assets resolve via `import.meta.url`; `assets` overrides.
+- Assets resolve via `import.meta.url`; `assets` overrides, once per page: a machine asking for another base throws.
+- `buildMachine` is internal: the site and the tests use it, and it is not exported.
 - Ships types and a prebuilt bundle (no bundler needed). The on-screen keyboard is a separate reusable part.
-- `beeb.processor` is an escape hatch with no promise; Owlet stops needing it once the facets cover what it reads.
+
+#### Designed with tier 1, built as Owlet needs them
+
+- Frame hook, built in tier 1: `beeb.video.onFrame(callback)` returns `{ remove }`. The callback is given `pixels`
+  (the 1024 by 625 picture, valid only during the call), `width`, `height`, the painted extent `minx`, `miny`,
+  `maxx` and `maxy`, `fieldCount`, and `displayed`, the part the monitor shows. It is called once for each frame
+  painted, before the frame is presented; a skipped frame calls nothing, nor does the debugger's paint of part of a
+  frame while single-stepping. `display: null`, for a host that draws the picture itself, comes later.
+- Host clock: `createBeeb({ clock: Clock.host })` leaves the machine to the host, which calls `beeb.run(cycles)` from
+  its own animation frame, as often as it likes, for `{ cyclesRun, stopped }`, where `stopped` is a `StopReason`
+  (a breakpoint, say) or null. Cycles are the model's own. It paints as the real-time loop does, and the host paces
+  the sound. The loop is split for it: a stepper (gamepads, execution, the sound chip's events, frame and rewind
+  counts, errors as `error`) under a real-time clock (timers, animation frames, visibility, holds, turbo).
+- Facets on a `MachineCore` that `Beeb` and `MachineSession` share: `registers` (`get()` gives plain values,
+  `set(partial)`); `memory` (`read`, `write` and `peek`, with `{ bank, shadow }`, and `paging()`); `cycles`,
+  read-only; `debug` (`onInstruction`, `onRead`, `onWrite`, `onInterrupt`, each returning `{ remove }`); `hardware`
+  (`inspect(Device.x)`); and `sound.capture()`.
 
 ### Guarantees
 
