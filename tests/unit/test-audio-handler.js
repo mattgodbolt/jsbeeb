@@ -85,6 +85,15 @@ describe("AudioHandler", () => {
             expect(states).toEqual([[AudioState.suspended], [AudioState.running]]);
         });
 
+        it("survives a state change when built without onAudioState or onNotice", () => {
+            new AudioHandler({ noSeek: true, cpuSpeed: 2000000 });
+
+            for (const context of contexts) {
+                context.state = "suspended";
+                expect(() => context.onstatechange()).not.toThrow();
+            }
+        });
+
         it("ships the chip's writes with the emulator's position on flush", async () => {
             const handler = makeHandler();
             const posted = await chipPosts();
