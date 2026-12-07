@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { IrqSource } from "../../src/6502.js";
+import { FirstCmosByteRegister } from "../../src/cmos.js";
 import { cmosFor, machineSpec, nullIo, romsForFittings } from "../../src/machine-spec.js";
 import { findModel, TEST_6502 } from "../../src/models.js";
 
@@ -151,7 +152,8 @@ describe("romsForFittings", () => {
 
 describe("cmosFor's initial bytes", () => {
     const LanguageAndFilingSystem = 5;
-    const MasterRegister = (byte) => 0x0e + byte;
+    const FloppyDriveSettings = 11;
+    const MasterRegister = (byte) => FirstCmosByteRegister + byte;
     const LastEepromByte = 127;
     const stored = (length, value) => ({ load: () => Array(length).fill(value), save() {} });
     const station = { stationId: 0x42 };
@@ -163,7 +165,7 @@ describe("cmosFor's initial bytes", () => {
     it.each([
         ["Master", null, null, { [LanguageAndFilingSystem]: 0x49 }, MasterRegister(LanguageAndFilingSystem), 0x49],
         ["MasterADFS", null, null, { [LanguageAndFilingSystem]: 0x49 }, MasterRegister(LanguageAndFilingSystem), 0x49],
-        ["MasterADFS", null, null, { 11: 0xc9 }, MasterRegister(LanguageAndFilingSystem), 0xcd],
+        ["MasterADFS", null, null, { [FloppyDriveSettings]: 0xc9 }, MasterRegister(LanguageAndFilingSystem), 0xcd],
         ["MasterCompact", null, null, { [LastEepromByte]: 0xb2 }, LastEepromByte, 0xb2],
         ["Master", null, station, { 0: 7 }, MasterRegister(0), 0x42],
         ["MasterCompact", null, station, { 0: 7 }, 0, 0x42],
@@ -183,6 +185,15 @@ describe("cmosFor's initial bytes", () => {
         },
     );
 
+    it("saves its first settings, which a later machine on the store keeps over its own, its override still made", () => {
+        let saved = null;
+        const store = { load: () => saved && [...saved], save: (bytes) => (saved = [...bytes]) };
+        const model = findModel("MasterADFS");
+        cmosFor(model, store, null, { [LanguageAndFilingSystem]: 0x49 });
+        const later = cmosFor(model, store, null, { [LanguageAndFilingSystem]: 0x29 });
+        expect(chipByte(later, MasterRegister(LanguageAndFilingSystem))).toBe(0x4d);
+    });
+
     it.each([
         ["B-DFS1.2", null, { 0: 1 }, "The BBC B with 8271 (DFS 1.2) has no CMOS RAM or EEPROM to set"],
         ["Atom", null, { 0: 1 }, "has no CMOS RAM or EEPROM to set"],
@@ -192,6 +203,7 @@ describe("cmosFor's initial bytes", () => {
         ["MasterCompact", null, { 128: 1 }, "There is no CMOS byte 128; they are 0 to 127"],
         ["MasterCompact", stored(128, 0), { 128: 1 }, "There is no CMOS byte 128; they are 0 to 127"],
         ["MasterCompact", null, { [-1]: 1 }, "There is no CMOS byte -1"],
+        ["MasterCompact", null, { "0x10": 1 }, "There is no CMOS byte 0x10"],
         ["Master", null, { 5: 0x100 }, "CMOS byte 5 cannot hold 256, which is not 0 to 255"],
     ])("refuses, on a %s stored in %o, %o", (name, store, initial, error) => {
         expect(() => cmosFor(findModel(name), store, null, initial)).toThrow(error);

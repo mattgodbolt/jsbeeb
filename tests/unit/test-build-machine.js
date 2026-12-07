@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createZipBlob } from "../../src/archive.js";
+import { FirstCmosByteRegister } from "../../src/cmos.js";
 import { FakeMusic5000 } from "../../src/music5000.js";
 import { describeRef } from "../../src/web/media-catalogue.js";
 import { MicrophoneEvent, MicrophoneState, ScreenClickEvent } from "../../src/web/analogue-inputs.js";
@@ -146,7 +147,6 @@ describe("buildMachine", () => {
 
         it("starts the CMOS with the bytes it is given", () => {
             const LanguageAndFilingSystem = 5;
-            const FirstCmosByteRegister = 0x0e;
             const machine = built({
                 model: findModel("Master"),
                 cmos: { initial: { [LanguageAndFilingSystem]: 0x49 } },

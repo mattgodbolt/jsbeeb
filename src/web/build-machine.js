@@ -119,7 +119,7 @@ function resolveOptions(options) {
 /**
  * Builds the running machine on a canvas: the picture, the sound, the processor with everything bolted to it, the
  * loop that runs it in real time, its keyboard and analogue inputs, and its drives and media. It touches no page
- * element but those it is given, and no storage but what `cmos` gives; what it has to say is dispatched on
+ * element but those it is given, and no storage but what `cmos.store` gives; what it has to say is dispatched on
  * `operations`, what it said while being built in a microtask after it returns, so a listener added straight away hears
  * it. `operations.start()` starts it, `operations.boot()` boots it, and the loop's `go()` runs it.
  *

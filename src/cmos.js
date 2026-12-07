@@ -52,7 +52,7 @@ function isBcdBelow(value, limit) {
 export { defaultCmos };
 
 // The MOS numbers its CMOS bytes (`CMOSBytes`) from the first register after the RTC's clock and control registers.
-const FirstCmosByteRegister = 0x0e;
+export const FirstCmosByteRegister = 0x0e;
 
 /**
  * `store` with `initial` over it, `initial` mapping a CMOS byte as the MOS numbers it from 0 to its value; throws
@@ -64,15 +64,15 @@ const FirstCmosByteRegister = 0x0e;
  */
 export function withInitialBytes(store, initial, firstByteAddress, chipBytes) {
     const count = chipBytes - firstByteAddress;
-    const bytes = Object.entries(initial ?? {}).map(([byte, value]) => [Number(byte), value]);
-    for (const [byte, value] of bytes) {
-        if (!Number.isInteger(byte) || byte < 0 || byte >= count)
-            throw new Error(`There is no CMOS byte ${byte}; they are 0 to ${count - 1}`);
+    const bytes = Object.entries(initial ?? {}).map(([key, value]) => [key, Number(key), value]);
+    for (const [key, byte, value] of bytes) {
+        if (String(byte) !== key || byte < 0 || byte >= count)
+            throw new Error(`There is no CMOS byte ${key}; they are 0 to ${count - 1}`);
         if (!Number.isInteger(value) || value < 0 || value > 0xff)
             throw new Error(`CMOS byte ${byte} cannot hold ${value}, which is not 0 to 255`);
     }
     const result = [...store];
-    for (const [byte, value] of bytes) result[firstByteAddress + byte] = value;
+    for (const [, byte, value] of bytes) result[firstByteAddress + byte] = value;
     return result;
 }
 
@@ -136,7 +136,8 @@ export function localStoragePersistence(getStorage, onSaveFailure, { key = "cmos
 export class Cmos {
     /**
      * @param {{load(): number[] | null, save(data: number[]): void} | null} persistence
-     * @param {((store: number[]) => number[]) | null} [cmosOverride] the model's changes to the defaults
+     * @param {((store: number[]) => number[]) | null} [cmosOverride] the model's changes to the settings, made to
+     *   stored ones as well
      * @param {{stationId: number} | null} [econet]
      * @param {Record<number, number> | null} [initial] bytes over the defaults and the override when `persistence`
      *   holds nothing, as `cmosFor` numbers them
