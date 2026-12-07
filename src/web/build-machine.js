@@ -138,10 +138,10 @@ function resolveOptions(options) {
  *   MidiInterrupt and a MidiOutput, whose bytes are timed from the start of each tick) and `vdfs` (the folder VDFS
  *   serves), each null when not fitted; `extraRoms` (ROM names) and `bankRoms` (`{ bank, rom }` for named banks); one
  *   the model cannot take (a co-processor, or what goes on a 1MHz bus) is left off
- * @param {object} [options.input] `target`, where keys and pastes are listened for, and focused by a press on the
- *   monitor unless it is the document or the body (the screen, given a tabindex if it has none); `monitor`, whose mouse events reach the
- *   machine (the screen); `imeResetField` (see KeyboardSetup); `keyLayout`, a KeyLayout (physical); `shortcuts`,
- *   `{ key, run(shift) }` run on Alt and a `keyCodes` key (none); `gamepad`, a GamePad (one of its own);
+ * @param {object} [options.input] `target`, where keys and pastes are listened for (the screen, given a tabindex if it
+ *   has none), and focused by a press on the monitor unless it is the document or the body; `monitor`, whose mouse
+ *   events reach the machine (the screen); `imeResetField` (see KeyboardSetup); `keyLayout`, a KeyLayout (physical);
+ *   `shortcuts`, `{ key, run(shift) }` run on Alt and a `keyCodes` key (none); `gamepad`, a GamePad (one of its own);
  *   `mouseJoystick` (off); `microphoneChannel`, 0 to 3 (none)
  * @param {object} [options.display] `mode`, a DisplayMode (rgb); `replaceCanvas`, whether a 2D fallback may draw on a
  *   copy put in the canvas's place (no)
