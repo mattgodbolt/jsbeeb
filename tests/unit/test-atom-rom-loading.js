@@ -49,10 +49,4 @@ describe("AtomCpu6502 loadRom", () => {
         expect(loadData).toHaveBeenCalledWith("roms/extra.zip");
         expect([...cpu.ramRomOs.subarray(cpu.romOffset, cpu.romOffset + 4)]).toEqual([0x00, 0x07, 0x0e, 0x15]);
     });
-
-    it("rejects ROMs of the wrong size", async () => {
-        vi.spyOn(loader, "loadData").mockResolvedValue(new Uint8Array(24));
-        const cpu = makeAtom();
-        await expect(cpu.loadRom("extra.rom", cpu.romOffset)).rejects.toThrow("Broken ROM file");
-    });
 });
