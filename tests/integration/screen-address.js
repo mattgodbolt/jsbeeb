@@ -133,11 +133,13 @@ const TeletextNewBackground = 0x9d;
 const CyclesPerScanline = 128;
 const CrtcAddress = 0xfe00;
 const CrtcData = 0xfe01;
+const UlaControl = 0xfe20;
+const Mode0UlaControl = 0x9c;
 
 describe("where the displayed area lands in the framebuffer", () => {
-    const standard = { x: 200, y: 64, width: 640, height: 512 };
+    const standard = { x: 200, y: 64, width: 640, height: 512, teletext: false };
     const spaced = { ...standard, height: 500 };
-    const teletext = { x: 216, y: 64, width: 640, height: 500 };
+    const teletext = { x: 216, y: 64, width: 640, height: 500, teletext: true };
     it.each([
         ["B-DFS1.2", "MODE 0", 0, standard],
         ["B-DFS1.2", "MODE 1", 1, standard],
@@ -166,7 +168,8 @@ describe("where the displayed area lands in the framebuffer", () => {
         expect(painted.slice(-2)).toEqual([expected, expected]);
         if (!expected) return;
         const unlitFootRows = UnlitFootRows[mode] ?? 0;
-        expect(litArea(video.frame.fb32)).toEqual({ ...expected, height: expected.height - unlitFootRows });
+        const { x, y, width, height } = expected;
+        expect(litArea(video.frame.fb32)).toEqual({ x, y, width, height: height - unlitFootRows });
     });
 
     it.each([
@@ -187,10 +190,11 @@ describe("where the displayed area lands in the framebuffer", () => {
         expect(painted).toEqual([null, null]);
     });
 
-    it("is unknown until a frame is drawn from its start", async () => {
+    it("is unknown until a frame is drawn from its start, and says the mode it was drawn in", async () => {
         expect(new FrameCapturingVideo({ isMaster: false, isAtom: false }).displayedArea()).toBeNull();
 
         const { machine, video, painted } = await machineNotingAreas("B-DFS1.2");
+        expect(painted[0]).toBeNull();
         await machine.runFor(PictureCycles);
         const teletext = video.displayedArea();
         expect(teletext).not.toBeNull();
@@ -204,6 +208,9 @@ describe("where the displayed area lands in the framebuffer", () => {
         painted.length = 0;
         await machine.runFor(PictureCycles);
         expect(painted[0]).toBeNull();
+        expect(video.displayedArea()).toEqual(teletext);
+
+        machine.writebyte(UlaControl, Mode0UlaControl);
         expect(video.displayedArea()).toEqual(teletext);
     });
 
