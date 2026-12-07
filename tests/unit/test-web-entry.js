@@ -3,7 +3,6 @@ import { build, createLogger } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import * as web from "../../src/web/index.js";
-import { firShaderPlugin } from "../../tools/vite-plugin-fir-shader.js";
 import { stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { browserBreaches, importGraph } from "../helpers/import-graph.js";
@@ -46,7 +45,6 @@ async function nodeStubs(entry) {
         configFile: false,
         logLevel: "warn",
         customLogger,
-        plugins: [firShaderPlugin()],
         build: { write: false, minify: false, lib: { entry, formats: ["es"] } },
     });
     const code = output.filter(({ type }) => type === "chunk").map(({ fileName, code }) => `${fileName}: ${code}`);
@@ -68,7 +66,6 @@ describe("jsbeeb/web", () => {
     });
 
     it("bundles for the browser with no Node module stubbed out", async () => {
-        vi.spyOn(console, "log").mockImplementation(() => {});
         expect(await nodeStubs(Entry)).toEqual([]);
         expect(await nodeStubs("src/test-machine.js")).not.toEqual([]);
     });
