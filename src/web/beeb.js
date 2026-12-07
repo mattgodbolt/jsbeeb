@@ -45,6 +45,9 @@ export class MachineErrorEvent extends Event {
 // loop rethrows its exception and the browser reports an uncaught error.
 const handledErrors = new WeakSet();
 
+/** What a destroyed machine's lifetime was aborted with, and what anything it settles rejects with. */
+export const destroyedError = () => new DOMException("The machine was destroyed", "AbortError");
+
 /** The machine's keyboard, as docs/embedding.md describes the `keyboard` facet. */
 class BeebKeyboard {
     constructor({ keyboard, autoBoot, lifetime }) {
@@ -498,7 +501,7 @@ export class Beeb extends EventTarget {
      */
     destroy() {
         if (this.destroyed) return;
-        this._lifetime.abort(new DOMException("The machine was destroyed", "AbortError"));
+        this._lifetime.abort(destroyedError());
         this._release();
     }
 

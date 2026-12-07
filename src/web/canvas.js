@@ -151,6 +151,9 @@ export class Canvas {
 
 const width = 1024;
 const height = 1024;
+// An element hands out one WebGL context however many canvases draw on it, so the one whose state is bound there.
+const drawingOn = new WeakMap();
+
 export class GlCanvas {
     get renderer() {
         return "webgl";
@@ -290,7 +293,7 @@ export class GlCanvas {
         if (error !== gl.NO_ERROR) {
             filter.dispose();
             // The refused filter may have made its own program current as it was built.
-            if (this.filter) this.useFilterProgram();
+            if (this.filter) this.takeContext();
             throw new Error(
                 `${filterClass.getDisplayConfig().name} failed to set up: ${webglDebug.glEnumToString(error)}`,
             );
@@ -306,6 +309,18 @@ export class GlCanvas {
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, sampling);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, sampling);
         this.useFilterProgram();
+        drawingOn.set(gl, this);
+    }
+
+    /** Binds what this canvas draws with, which another on the same element may have changed since it last drew. */
+    takeContext() {
+        const gl = this.gl;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.texture);
+        this.useFilterProgram();
+        this.viewportWidth = this.viewportHeight = 0;
+        drawingOn.set(gl, this);
     }
 
     /** Makes the filter's program current with its attributes pointed at our buffers. */
@@ -406,6 +421,7 @@ export class GlCanvas {
      */
     dispose() {
         const gl = this.checkedGl;
+        if (drawingOn.get(this.gl) === this) drawingOn.delete(this.gl);
         this.filter?.dispose();
         this.filter = null;
         gl.deleteProgram(this.decayProgram);
@@ -423,6 +439,7 @@ export class GlCanvas {
     paint(minx, miny, maxx, maxy, frame) {
         const gl = this.gl;
         const fields = frame.fields ?? 1;
+        if (drawingOn.get(gl) !== this) this.takeContext();
         // The drawing buffer can be resized under us — modes that scale to the
         // display do it on every window resize — and the viewport does not
         // follow it.

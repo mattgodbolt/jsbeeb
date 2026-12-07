@@ -10,6 +10,9 @@ const Exports = [
     "AudioOutputs",
     "AudioState",
     "AudioStateEvent",
+    "BeebAudio",
+    "Boot",
+    "CoProcessor",
     "DisplayMode",
     "DriveTracks",
     "KeyLayout",
@@ -24,7 +27,8 @@ const Exports = [
     "NoticeKind",
     "ResetEvent",
     "allModels",
-    "buildMachine",
+    "createAudio",
+    "createBeeb",
     "findModel",
 ];
 

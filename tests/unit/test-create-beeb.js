@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { findModel } from "../../src/models.js";
+import { createAudio } from "../../src/web/audio-handler.js";
+import { LoadFailureEvent } from "../../src/web/beeb.js";
+import { OptionGroups } from "../../src/web/build-machine.js";
+import { createBeeb, CreateBeebOptions, LinkOptions, MediaOptions } from "../../src/web/create-beeb.js";
+import { stubCanvasContexts } from "../helpers/built-machine.js";
+import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
+import { mode7Text } from "../helpers/mode7-text.js";
+import { RepoRoot } from "../helpers/repo-files.js";
+import { stubWebAudio } from "../helpers/stub-audio-context.js";
+import { teardownDom } from "./helpers.js";
+
+const PromptTimeoutMs = 20_000;
+const PublicFolder = pathToFileURL(path.join(RepoRoot, "public/")).href;
+
+const screenText = ({ processor }) => mode7Text({ readbyte: (address) => processor.readmem(address) });
+const atThePrompt = (beeb) =>
+    vi.waitFor(() => expect(screenText(beeb)).toMatch(/BASIC\s+>/), { timeout: PromptTimeoutMs });
+const cyclesRun = ({ processor }) => processor.cycleSeconds * processor.model.cyclesPerSecond + processor.currentCycles;
+const runsOn = async (beeb) => {
+    const before = cyclesRun(beeb);
+    await vi.waitFor(() => expect(cyclesRun(beeb)).toBeGreaterThan(before));
+};
+const aTask = () => new Promise((resolve) => setTimeout(resolve));
+
+/** `createBeeb` on a canvas of its own in the page, without WebGL or disc noise; `options` go over those. */
+const created = ({ tuning, sound, ...options } = {}, create = createBeeb) =>
+    create({
+        canvas: document.body.appendChild(document.createElement("canvas")),
+        tuning: { gl: false, ...tuning },
+        sound: { discNoise: false, ...sound },
+        ...options,
+    });
+
+describe("createBeeb", () => {
+    let audio;
+    const machines = [];
+    const kept = async (beeb) => {
+        machines.push(await beeb);
+        return machines.at(-1);
+    };
+
+    beforeEach(() => {
+        vi.stubGlobal("XMLHttpRequest", FileBackedXhr);
+        stubCanvasContexts();
+        audio = stubWebAudio();
+    });
+
+    afterEach(async () => {
+        for (const beeb of machines.splice(0)) beeb.destroy();
+        await teardownDom();
+    });
+
+    it("boots to the prompt given only a canvas", { timeout: PromptTimeoutMs }, async () => {
+        const beeb = await kept(created());
+        expect(beeb.model).toBe(findModel("B-DFS1.2"));
+        await atThePrompt(beeb);
+    });
+
+    it("tells a listener added once it resolves of a disc that failed to load", async () => {
+        const beeb = await kept(created({ media: { disc1: "discs/not-there.ssd" }, start: false }));
+        const heard = [];
+        beeb.addEventListener(LoadFailureEvent.type, ({ description }) => heard.push(description));
+        await aTask();
+        expect(heard).toEqual(["disc discs/not-there.ssd"]);
+    });
+
+    it.each([
+        ["MasterTurbo", undefined, "Master", true],
+        ["MasterTurbo", { tube: false }, "Master", false],
+        ["Master", undefined, "Master", false],
+    ])("builds %s with fittings %o as a %s, with a co-processor: %s", async (model, fittings, name, tube) => {
+        const beeb = await kept(created({ model, fittings, start: false }));
+        expect([beeb.model, beeb.processor.hasTube]).toEqual([findModel(name), tube]);
+    });
+
+    it("rejects a model there is not", async () => {
+        await expect(created({ model: "Spectrum" })).rejects.toThrow('There is no model called "Spectrum"');
+    });
+
+    it(
+        "runs two machines on one page, and one destroyed leaves the other running",
+        async () => {
+            const [first, second] = await Promise.all([kept(created()), kept(created())]);
+            await Promise.all([atThePrompt(first), atThePrompt(second)]);
+
+            first.destroy();
+            const stoppedAt = cyclesRun(first);
+            await runsOn(second);
+
+            expect(cyclesRun(first)).toBe(stoppedAt);
+        },
+        PromptTimeoutMs,
+    );
+
+    it.each([
+        ["closes the audio it made itself", () => undefined, 1],
+        ["leaves an audio it was given open", () => createAudio(), 0],
+    ])("on destroy, %s", async (_, given, closes) => {
+        const beeb = await created({ audio: given(), start: false });
+        const contexts = [...audio.contexts];
+        beeb.destroy();
+        expect(contexts.map((context) => context.close.mock.calls.length)).toEqual([closes]);
+    });
+
+    describe("on a page of its own", () => {
+        let empty;
+
+        beforeEach(() => {
+            vi.resetModules();
+            empty = mkdtempSync(path.join(tmpdir(), "no-public-"));
+        });
+
+        afterEach(() => rmSync(empty, { recursive: true }));
+
+        it("takes its assets from the first base asked for, refusing another and naming the file it lacks", async () => {
+            const { createBeeb: onThisPage } = await import("../../src/web/create-beeb.js");
+            const missing = pathToFileURL(`${empty}/`).href;
+
+            await expect(created({ assets: missing }, onThisPage)).rejects.toThrow(`${missing}roms/os.rom`);
+            await expect(created({ assets: PublicFolder }, onThisPage)).rejects.toThrow(
+                `This page's machines load their assets from ${missing}, so cannot load them from ${PublicFolder}`,
+            );
+            await expect(created({}, onThisPage)).rejects.toThrow("roms/os.rom");
+        });
+    });
+
+    describe("Link parameters", () => {
+        const stableParameters = () => {
+            const doc = readFileSync(path.join(RepoRoot, "docs/embedding.md"), "utf8");
+            const [, list] = doc.match(/- Stable parameters: ([^]*?)\. Each is marked/);
+            return [...list.matchAll(/`([^`]+)`/g)].map(([, name]) => name);
+        };
+        const takes = (option) => {
+            const [group, key] = option.split(".");
+            if (group === "media") return MediaOptions.includes(key);
+            if (key === undefined) return CreateBeebOptions.includes(group);
+            return Object.hasOwn(OptionGroups[group] ?? {}, key);
+        };
+
+        it("maps each stable parameter the doc lists, and no other", () => {
+            expect(Object.keys(LinkOptions).sort()).toEqual(stableParameters().sort());
+        });
+
+        it("maps each to options createBeeb takes", () => {
+            const options = Object.values(LinkOptions).flat();
+            expect(options.filter((option) => !takes(option))).toEqual([]);
+        });
+    });
+});

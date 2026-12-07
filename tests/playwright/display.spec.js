@@ -123,3 +123,45 @@ test("a screenshot is a PNG of the last whole frame, and of its displayed area",
         ["image/png", 640, 512, [0, 0, 255, 255]],
     ]);
 });
+
+test("a createBeeb that rejects leaves the machine already on the canvas drawing", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.route(`${origin}blank`, (route) =>
+        route.fulfill({ contentType: "text/html", body: "<!doctype html><body></body>" }),
+    );
+    await page.goto(`${origin}blank`);
+
+    const result = await page.evaluate(async () => {
+        const { createBeeb } = await import("/src/web/create-beeb.js");
+        const canvas = document.body.appendChild(document.createElement("canvas"));
+        const until = async (condition) => {
+            while (!condition()) await new Promise((resolve) => setTimeout(resolve, 50));
+        };
+        const screenText = ({ processor }) =>
+            String.fromCharCode(...Array.from({ length: 0x400 }, (_, i) => processor.readmem(0x7c00 + i)));
+        const redPixels = () => {
+            const copy = new OffscreenCanvas(canvas.width, canvas.height).getContext("2d");
+            copy.drawImage(canvas, 0, 0);
+            const { data } = copy.getImageData(0, 0, canvas.width, canvas.height);
+            let red = 0;
+            for (let i = 0; i < data.length; i += 4) if (data[i] > 160 && data[i + 1] < 60 && data[i + 2] < 60) red++;
+            return red;
+        };
+
+        const first = await createBeeb({ canvas });
+        await until(() => screenText(first).includes(">"));
+        const refused = await createBeeb({ canvas, fittings: { extraRoms: ["roms/not-there.rom"] } }).then(
+            () => "it resolved",
+            (error) => error.message,
+        );
+        await first.keyboard.type("MODE 2\nCOLOUR 129\nCLS\n");
+        const mostlyRed = () => redPixels() > (canvas.width * canvas.height) / 2;
+        const giveUpAt = performance.now() + 10_000;
+        await until(() => mostlyRed() || performance.now() > giveUpAt);
+        const red = mostlyRed();
+        first.destroy();
+        return { refused, red };
+    });
+
+    expect(result).toEqual({ refused: expect.stringContaining("roms/not-there.rom"), red: true });
+});
