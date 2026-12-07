@@ -167,20 +167,17 @@ class BeebMedia {
             : describeRef(source, kind);
         let name = descriptor.title;
         // A copy, so that a caller who reuses its buffer leaves this disc, and the file kept for it, as they were.
-        const bytes =
-            fromBytes && new Uint8Array(source.bytes instanceof ArrayBuffer ? source.bytes.slice(0) : source.bytes);
-        const fetch =
-            fromBytes &&
-            (async () => {
-                const made = await loader.mediaFromFile(source.name, bytes, slot.index, kind);
-                name = made.name;
-                return made;
-            });
-        const {
-            result,
-            ref = descriptor.ref,
-            error,
-        } = await slots.attempt(slot, descriptor, { fetch: fetch || undefined, awaited: true });
+        const bytes = fromBytes
+            ? new Uint8Array(source.bytes instanceof ArrayBuffer ? source.bytes.slice(0) : source.bytes)
+            : null;
+        const fetch = !fromBytes
+            ? undefined
+            : async () => {
+                  const made = await loader.mediaFromFile(source.name, bytes, slot.index, kind);
+                  name = made.name;
+                  return made;
+              };
+        const { result, ref = descriptor.ref, error } = await slots.attempt(slot, descriptor, { fetch, awaited: true });
         slots.reportLoad({ slot, entry: ApiEntry, ref, source: descriptor.source, result, error });
         signal.throwIfAborted();
         if (result === LoadResult.failed) throw error;

@@ -27,7 +27,7 @@ const ShiftLockLatch = 7;
 const TypingDelayMs = 1000;
 const ShiftHoldMs = 1000;
 const Text = { text: "PRINT 1\n" };
-const ZippedTape = "tapes/atom/TangledUEFhq.zip";
+const ZippedImage = "tapes/atom/TangledUEFhq.zip";
 // Long enough after a reset for the MOS to have read the ADC.
 const ReadsTheAdcCycles = 4_000_000;
 
@@ -380,7 +380,7 @@ describe("Beeb", () => {
                 [
                     "tape",
                     "a zip's bytes",
-                    { name: "Tangled.zip", bytes: readFileSync(`public/${ZippedTape}`) },
+                    { name: "Tangled.zip", bytes: readFileSync(`public/${ZippedImage}`) },
                     { name: "TangledUEFhq.uef", ref: session },
                 ],
             ])(
@@ -425,12 +425,15 @@ describe("Beeb", () => {
                 },
             );
 
-            it("keeps its own copy of the bytes it is given", async () => {
+            it.each([
+                ["a Uint8Array", (bytes) => bytes],
+                ["an ArrayBuffer", (bytes) => bytes.buffer],
+            ])("keeps its own copy of the bytes it is given as %s", async (_type, given) => {
                 const bytes = ssdImage();
-                const given = bytes.slice();
-                await parts.beeb.media.loadDisc({ name: "blank.ssd", bytes });
+                const original = bytes.slice();
+                await parts.beeb.media.loadDisc({ name: "blank.ssd", bytes: given(bytes) });
                 bytes.fill(0xff);
-                expect(parts.media.slots.drive(0).media.originalImageData).toEqual(given);
+                expect(parts.media.slots.drive(0).media.originalImageData).toEqual(original);
             });
 
             const Reference = "elite.ssd";
@@ -450,6 +453,16 @@ describe("Beeb", () => {
                     expect([kept.ref, parts.media.slots.drive(0).ref]).toEqual([ref, kept.ref]);
                 },
             );
+
+            it.each([
+                ["a reference", Reference],
+                ["bytes", Bytes],
+            ])("rejects a load from %s that an eject overtakes, leaving the drive empty", async (_shape, source) => {
+                const loading = parts.beeb.media.loadDisc(source);
+                parts.beeb.media.ejectDisc(0);
+                await expect(loading).rejects.toMatchObject({ name: "AbortError" });
+                expect(parts.media.slots.drive(0).media).toBeFalsy();
+            });
 
             it.each([
                 ["a reference", Reference],
@@ -754,11 +767,11 @@ describe("Beeb", () => {
                     }
                 },
             );
-            const initialising = beeb.initialise({ mmcImage: ZippedTape });
+            const initialising = beeb.initialise({ mmcImage: ZippedImage });
             if (destroyed) await expect(initialising).rejects.toMatchObject({ name: "AbortError" });
             else await initialising;
             // This load starts after the machine's own, so once it finishes the machine's has finished too.
-            await LoadSD(ZippedTape);
+            await LoadSD(ZippedImage);
             expect(deps.processor.atommc.SetMMCData).toHaveBeenCalledTimes(times);
         });
 
