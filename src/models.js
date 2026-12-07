@@ -5,6 +5,7 @@ import { AtomCpu6502, Cpu6502, NumRomBanks } from "./6502.js";
 import { BBC, BbcGamepadKeys, bbcKeyForCharacter, compactKeyForCharacter, stringToBBCKeys } from "./keymap.js";
 import { ATOM, AtomGamepadKeys, atomKeyForCharacter, stringToATOMKeys } from "./keymap-atom.js";
 import { DefaultAudioBoard } from "./audio-output.js";
+import { hexUpper } from "./hex.js";
 
 const CpuModel = Object.freeze({
     MOS6502: 0,
@@ -359,6 +360,34 @@ export function findModel(name) {
 }
 
 export const DefaultModel = findModel("B-DFS1.2");
+
+// OSRDCH's wait for a key in every Master-series MOS: BCC, then BIT &E6 and BPL, the idle address being the BIT.
+// A null matches any byte.
+const IdleLoop = [0x90, null, 0x24, 0xe6, 0x10];
+const IdleLoopBitOffset = 2;
+const OsBase = 0xc000;
+
+/**
+ * Where a Master-series OS waits for a key, from its 16K image: the only place its idle loop is. Throws where it has
+ * none (the BBC B's MOSes wait otherwise) or more than one.
+ * @param {Uint8Array} os
+ * @returns {number}
+ */
+export function findIdleAddress(os) {
+    const found = [];
+    for (let offset = 0; offset + IdleLoop.length <= os.length; ++offset) {
+        if (IdleLoop.every((byte, index) => byte === null || os[offset + index] === byte))
+            found.push(OsBase + offset + IdleLoopBitOffset);
+    }
+    if (found.length === 1) return found[0];
+    const where = found.length
+        ? `${found.length}, at ${found.map((address) => `&${hexUpper(address, 4)}`).join(", ")}`
+        : "none";
+    throw new Error(
+        `Can't find where the OS waits for a key: it needs one BCC, BIT &E6, BPL as a Master's MOS has, and has ${where}. ` +
+            "Give its idle address",
+    );
+}
 
 export const TEST_6502 = testModel(CpuModel.MOS6502, beebSwram);
 export const TEST_65C02 = testModel(CpuModel.CMOS65C02, masterSwram);

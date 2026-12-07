@@ -85,6 +85,12 @@ export class MachineSession {
      * @param {{bank: number, rom: string}[]} [opts.bankRoms] - sideways ROMs for the banks they name, as the page's
      *   `rom.N=`, skipping one with an empty name; initialise() throws for a bank the model has no socket for, one
      *   the model or its fittings fill, or one named twice. One with the file name of a fitting's ROM replaces it
+     * @param {string} [opts.os] - an OS image in place of the model's, named as a ROM is: 16K, or followed by ROMs for
+     *   the top sideways banks, as jsbeeb's own OS files are (a Master 128's fills banks 9 to 15, a Compact's 13 to
+     *   15). The model's other ROMs still load. Not on the Atom
+     * @param {number} [opts.idleAddress] - where the OS waits for a key, which boot() and runUntilPrompt() run to:
+     *   by default the model's, or with `os` given, found in it as findIdleAddress finds it, those two throwing if it
+     *   cannot be
      */
     constructor(modelName = "B-DFS1.2", opts = {}) {
         this.modelName = modelName;
@@ -138,6 +144,8 @@ export class MachineSession {
             stationId: opts.stationId,
             extraRoms: opts.extraRoms?.filter((rom) => rom),
             bankRoms: opts.bankRoms?.filter(({ rom }) => rom),
+            os: opts.os,
+            idleAddress: opts.idleAddress,
         });
 
         this._startCapture();
@@ -165,6 +173,11 @@ export class MachineSession {
             this.loadDisc(this._opts.discImage);
         }
         this._machine.onVduChar((c) => this._capture.onChar(c));
+    }
+
+    /** Where the OS waits for a key (see the constructor's `idleAddress`). Throws if it is not given and cannot be found. */
+    get idleAddress() {
+        return this._machine.idleAddress;
     }
 
     /** Resolves once everything the BBC has written to the VDFS folder is in it. */
@@ -375,7 +388,8 @@ export class MachineSession {
      * @param {Object} [opts]
      * @param {boolean} [opts.includeRoms=true] - carry the ROM contents too.
      *   Only safe to omit when restoring into a session built from the same
-     *   model, which is then left with whatever ROMs it already had.
+     *   model, which is then left with whatever ROMs it already had. The OS
+     *   is never carried: restore into a session with the same one.
      */
     snapshot({ includeRoms = true } = {}) {
         return {

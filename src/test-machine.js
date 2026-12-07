@@ -2,7 +2,7 @@ import { RomBankBytes } from "./6502.js";
 import { installBasic } from "./basic-loader.js";
 import * as fdc from "./fdc.js";
 import { fake6502 } from "./fake6502.js";
-import { findModel } from "./models.js";
+import { findIdleAddress, findModel } from "./models.js";
 import assert from "assert";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,8 @@ import { keyCodes } from "./keymap.js";
 import { cycleCount } from "./lockstep.js";
 
 export const MaxCyclesPerIter = 100 * 1000;
+// How long runUntilInput runs on once the OS is at its idle address.
+export const PromptSettleCycles = 10 * 1000;
 const VblankSearchCycles = 10 * 1000 * 1000;
 export const RepoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HostKeyCodes = new Set(Object.values(keyCodes));
@@ -37,11 +39,23 @@ function requireKnownKeyCode(method, code) {
 }
 
 export class TestMachine {
+    /**
+     * @param {string} [model]
+     * @param {Object} [opts] - fake6502's, and:
+     * @param {number} [opts.idleAddress] - where the OS waits for a key, for runUntilInput: by default the model's,
+     *   or with an `os` given, found in it (see findIdleAddress)
+     */
     constructor(model, opts) {
         model = model || "B-DFS1.2";
         this.model = findModel(model);
         if (!this.model) throw new Error(`Unknown model "${model}"`);
-        this.processor = fake6502(this.model, opts || {});
+        opts = opts || {};
+        const { idleAddress } = opts;
+        if (idleAddress !== undefined && !(Number.isInteger(idleAddress) && idleAddress >= 0 && idleAddress <= 0xffff))
+            throw new Error(`Idle address ${idleAddress} is not an address, 0 to &FFFF`);
+        this._idleAddress = idleAddress ?? (opts.os ? undefined : this.model.idleAddress);
+        this._vsyncAddress = opts.os ? null : this.model.vsyncAddress;
+        this.processor = fake6502(this.model, opts);
         this.typist = new Typist(this.processor);
         this._capturedChars = [];
         this._captureHookInstalled = false;
@@ -159,15 +173,24 @@ export class TestMachine {
     }
 
     async runUntilVblank() {
-        const { vsyncAddress } = this.model;
-        if (vsyncAddress === null) throw new Error(`runUntilVblank does not know the ${this.model.name} OS`);
-        await this._runUntilAddress(vsyncAddress, VblankSearchCycles);
+        if (this._vsyncAddress === null) throw new Error(`runUntilVblank does not know this ${this.model.name}'s OS`);
+        await this._runUntilAddress(this._vsyncAddress, VblankSearchCycles);
+    }
+
+    /** Where the OS waits for a key. Throws, for an OS given with no idle address, if it has none to find. */
+    get idleAddress() {
+        const { processor } = this;
+        this._idleAddress ??= findIdleAddress(
+            processor.ramRomOs.subarray(processor.osOffset, processor.osOffset + RomBankBytes),
+        );
+        return this._idleAddress;
     }
 
     async runUntilInput(secs) {
+        const { idleAddress } = this;
         console.log("Running until keyboard input requested");
-        await this.runUntilAddress(this.model.idleAddress, secs);
-        return this.runFor(10 * 1000);
+        await this.runUntilAddress(idleAddress, secs);
+        return this.runFor(PromptSettleCycles);
     }
 
     /** The sideways bank paged in at &8000 to &BFFF. */

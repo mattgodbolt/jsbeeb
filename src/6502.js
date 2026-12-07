@@ -1613,12 +1613,12 @@ export class Cpu6502 extends Base6502 {
      * highest banks left.
      */
     async loadOs(os, ...modelRoms) {
-        os = assetUrl(`roms/${os}`);
-        console.log(`Loading OS from ${os}`);
+        const source = romSource(os);
+        console.log(`Loading OS from ${source}`);
         const ramRomOs = this.ramRomOs;
-        const data = await loadData(os);
+        const data = await romImage(os);
         const len = data.length;
-        if (len < RomBankBytes || len % RomBankBytes) throw brokenRomError("OS ROM", os, data);
+        if (len < RomBankBytes || len % RomBankBytes) throw brokenRomError("OS ROM", source, data);
         ramRomOs.set(data.subarray(0, RomBankBytes), this.osOffset);
         const numExtraBanks = (len - RomBankBytes) / RomBankBytes;
         let romIndex = NumRomBanks - numExtraBanks;
@@ -1627,7 +1627,7 @@ export class Cpu6502 extends Base6502 {
             const srcBase = RomBankBytes * (extraBank + 1);
             const destBase = this.romOffset + (romIndex + extraBank) * RomBankBytes;
             ramRomOs.set(data.subarray(srcBase, srcBase + RomBankBytes), destBase);
-            filledBy.set(romIndex + extraBank, `a ROM from ${os}`);
+            filledBy.set(romIndex + extraBank, `a ROM from ${source}`);
         }
         const placed = [];
         const place = (bank, rom) => placed.push({ bank, rom });
@@ -2114,7 +2114,8 @@ export class Cpu6502 extends Base6502 {
 
     async initialise() {
         if (this.model.os.length) {
-            await this.loadOs.apply(this, this.model.os);
+            const [os, ...modelRoms] = this.model.os;
+            await this.loadOs(this.config.os ?? os, ...modelRoms);
         }
         if (this.hasTube) {
             await this.tube.loadOs();
@@ -2326,6 +2327,7 @@ export class AtomCpu6502 extends Cpu6502 {
     // mapped at 0xC000, 0xD000, 0xE000 etc.
     async loadOs(os, ...modelRoms) {
         if (this.config.bankRoms.length) throw new Error("The Atom has no sideways ROM banks to load a ROM into");
+        if (this.config.os) throw new Error("The Atom's OS cannot be replaced");
         const extraRoms = [...modelRoms, ...this.config.extraRoms];
         const bankRoms = this.model.banks || [];
         os = assetUrl(`roms/${os}`);
