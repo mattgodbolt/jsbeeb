@@ -151,8 +151,6 @@ describe("where the displayed area lands in the framebuffer", () => {
         ["B-DFS1.2", "*TV 254\nMODE 1", 1, { ...standard, y: 96 }],
         ["B-DFS1.2", "MODE 1:VDU 23,0,2,96;0;0;0;", 1, { ...standard, x: 216 }],
         ["B-DFS1.2", "MODE 1:VDU 23,0,7,33;0;0;0;", 1, { ...standard, y: 80 }],
-        ["B-DFS1.2", "MODE 1:VDU 23,0,6,40;0;0;0;", 1, null],
-        ["B-DFS1.2", "MODE 1:VDU 23,0,7,20;0;0;0;", 1, null],
         ["Master", "MODE 0", 0, standard],
         ["Master", "MODE 7", 7, teletext],
         ["Master", "*TV 3\nMODE 1", 1, { ...standard, y: 16 }],
@@ -174,7 +172,7 @@ describe("where the displayed area lands in the framebuffer", () => {
     it.each([
         [6, 40],
         [7, 20],
-    ])("is unknown from the first paint after R%i becomes %i", async (register, value) => {
+    ])("is unknown from the first paint on after R%i becomes %i", async (register, value) => {
         const { machine, painted } = await machineNotingAreas("B-DFS1.2");
         await machine.type("MODE 1");
         await machine.runUntilInput();
@@ -185,7 +183,8 @@ describe("where the displayed area lands in the framebuffer", () => {
         machine.writebyte(CrtcData, value);
         painted.length = 0;
         await machine.runUntilVblank();
-        expect(painted).toEqual([null]);
+        await machine.runUntilVblank();
+        expect(painted).toEqual([null, null]);
     });
 
     it("is unknown until a frame is drawn from its start", async () => {

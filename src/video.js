@@ -832,7 +832,7 @@ export class Video {
         this.fieldCount++;
         this.dramRefresh?.endOfField();
         this.renderPending();
-        // The frame's displayed area never ended: R6 > R4, or the vsync came first.
+        // The frame's displayed area has not ended: the vsync came first, or R6 is never reached.
         if (this.dispEnabled & VDISPENABLE) this.lastDisplayedX = NaN;
         const painting = this.bitmapY >= MinPaintedFrameRows && this.dispEnabled & FRAMESKIPENABLE;
         if (painting) this.paint();
