@@ -31,6 +31,7 @@ const fromThePage = {
     driveTracks: ["eighty", "auto"],
     vdfs: { name: "the VDFS folder" },
     statsNode: { name: "the audio chart" },
+    audio: { name: "the page's BeebAudio" },
     keymap: [{ host: "ENTER", key: "COPY" }],
 };
 
@@ -83,6 +84,7 @@ describe("machineOptions", () => {
         [{ settings: { speakerAmount: 0.5 } }, "sound.speakerAmount", 0.5],
         [{ parsedQuery: { mute: true } }, "sound.muted", true],
         [{ parsedQuery: { noseek: true } }, "sound.discNoise", false],
+        [{}, "sound.audio", fromThePage.audio],
         [{ parsedQuery: { cpuMultiplier: 2 } }, "tuning.cpuMultiplier", 2],
         [{ settings: { tubeCpuMultiplier: 4 } }, "tuning.tubeCpuMultiplier", 4],
         [{ parsedQuery: { videoCyclesBatch: 64 } }, "tuning.videoCyclesBatch", 64],

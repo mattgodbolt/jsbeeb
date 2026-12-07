@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Scheduler } from "../../src/scheduler.js";
-import { AudioHandler, AudioState } from "../../src/web/audio-handler.js";
+import { AudioHandler, AudioState, AudioStateEvent, createAudio } from "../../src/web/audio-handler.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { stubWebAudio } from "../helpers/stub-audio-context.js";
 import { deferred, teardownDom } from "./helpers.js";
@@ -67,6 +67,11 @@ describe("AudioHandler", () => {
             handler.checkStatus();
 
             expect(states).toEqual([[AudioState.noWorklet]]);
+        });
+
+        it("closes the context it cannot use", () => {
+            makeHandler();
+            expect(contexts.map(({ state }) => state)).toEqual(["closed"]);
         });
     });
 
@@ -243,11 +248,10 @@ describe("AudioHandler", () => {
             const handler = makeHandler({ hasMusic5000: true });
 
             handler.dispose();
+            for (const context of contexts) context.dispatchEvent(new Event("statechange"));
 
-            expect(contexts.map((context) => [context.close.mock.calls.length, context.onstatechange])).toEqual([
-                [1, null],
-                [1, null],
-            ]);
+            expect(contexts.map((context) => context.close.mock.calls.length)).toEqual([1, 1]);
+            expect(states).toEqual([]);
         });
 
         it("stops its stats chart when disposed", async () => {
@@ -398,7 +402,7 @@ describe("AudioHandler", () => {
             await vi.waitFor(() =>
                 expect(console.error).toHaveBeenCalledWith("Unable to initialise Music 5000 audio", expect.anything()),
             );
-            expect(() => contexts[0].onstatechange()).not.toThrow();
+            expect(() => contexts[0].dispatchEvent(new Event("statechange"))).not.toThrow();
         });
     });
 
@@ -485,6 +489,74 @@ describe("AudioHandler", () => {
 
             await expect(handler.ready).resolves.toBe("unavailable");
             expect(handler.failure).toBe(failure);
+        });
+    });
+
+    describe("on a shared BeebAudio", () => {
+        beforeEach(() => stubAudio());
+
+        const nodesOn = async (handler) => {
+            await handler.ready;
+            return [handler._jsAudioNode, handler.masterGain];
+        };
+
+        it.each([
+            ["one machine with its own", 1, [true]],
+            ["one machine on a shared one", 0, [true]],
+            ["two machines on a shared one", 0, [true, true]],
+        ])(
+            "%s: destroying the first closes the contexts %i times, and leaves the others playing",
+            async (_how, closes, machines) => {
+                const shared = closes ? undefined : createAudio();
+                const handlers = machines.map(() => makeHandler({ audio: shared, hasMusic5000: true }));
+                const nodes = await Promise.all(handlers.map(nodesOn));
+                const disconnects = nodes.flat().map((node) => vi.spyOn(node, "disconnect"));
+
+                handlers[0].dispose();
+
+                expect(contexts.map((context) => context.close.mock.calls.length)).toEqual([closes, closes]);
+                expect(disconnects.map((spy) => spy.mock.calls.length > 0)).toEqual(
+                    nodes.flatMap((pair, index) => pair.map(() => index === 0)),
+                );
+            },
+        );
+
+        it("makes each context once, registers each module once, and puts every machine's nodes on them", async () => {
+            const addModule = vi.fn(async () => {});
+            stubAudio({ addModule });
+            const shared = createAudio();
+            const handlers = [
+                makeHandler({ audio: shared, hasMusic5000: true }),
+                makeHandler({ audio: shared, hasMusic5000: true }),
+            ];
+            await Promise.all(handlers.map((handler) => handler.ready));
+            await worklet("music5000");
+
+            expect(contexts).toHaveLength(2);
+            expect(addModule).toHaveBeenCalledTimes(2);
+            expect(handlers.map(({ audioContext, audioContextM5000 }) => [audioContext, audioContextM5000])).toEqual([
+                [contexts[0], contexts[1]],
+                [contexts[0], contexts[1]],
+            ]);
+            expect(worklets.map(({ name }) => name).sort()).toEqual([
+                "music5000",
+                "music5000",
+                "sound-chip-processor",
+                "sound-chip-processor",
+            ]);
+        });
+
+        it("says its contexts' state as an AudioStateEvent, and is failed once the page closes it", () => {
+            const shared = createAudio();
+            const said = [];
+            shared.addEventListener(AudioStateEvent.type, ({ state }) => said.push(state));
+            makeHandler({ audio: shared }).dispose();
+            contexts[0].state = "suspended";
+            contexts[0].dispatchEvent(new Event("statechange"));
+
+            shared.close();
+
+            expect([said, shared.state, contexts[0].close.mock.calls.length]).toEqual([["suspended"], "failed", 1]);
         });
     });
 

@@ -31,7 +31,7 @@ import { buildMachine } from "./web/build-machine.js";
 import { machineOptions } from "./web/machine-options.js";
 import { InitialisedEvent, LoadFailureEvent } from "./web/beeb.js";
 import { MicrophoneEvent, ScreenClickEvent } from "./web/analogue-inputs.js";
-import { AudioStateEvent } from "./web/audio-handler.js";
+import { AudioStateEvent, createAudio } from "./web/audio-handler.js";
 import { NoticeEvent } from "./notice.js";
 import { SlotInstalledEvent } from "./web/media-slots.js";
 import { Boot } from "./web/autoboot.js";
@@ -200,6 +200,7 @@ const {
         driveTracks,
         midiOutput,
         vdfs: model.takesServiceRoms ? (desktopVdfsStore(parsedQuery) ?? browserVdfsStore(parsedQuery)) : null,
+        audio: createAudio(),
         statsNode: parsedQuery.audioDebug ? audioStatsEl : null,
         storage: () => window.localStorage,
         keymap,

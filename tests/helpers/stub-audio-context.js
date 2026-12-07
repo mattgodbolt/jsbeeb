@@ -38,8 +38,12 @@ export function stubWebAudio({ hasWorklet = true, addModule = async () => {} } =
         "AudioContext",
         class {
             constructor(options) {
+                const events = new EventTarget();
                 const context = {
                     ...stubAudioContext(),
+                    addEventListener: (...args) => events.addEventListener(...args),
+                    removeEventListener: (...args) => events.removeEventListener(...args),
+                    dispatchEvent: (event) => events.dispatchEvent(event),
                     options,
                     destination: {},
                     audioWorklet: hasWorklet ? { addModule } : undefined,
@@ -51,6 +55,7 @@ export function stubWebAudio({ hasWorklet = true, addModule = async () => {} } =
                     resume: async () => {},
                     close: vi.fn(async () => {
                         context.state = "closed";
+                        events.dispatchEvent(new Event("statechange"));
                     }),
                 };
                 contexts.push(context);
@@ -74,6 +79,7 @@ export function stubWebAudio({ hasWorklet = true, addModule = async () => {} } =
                 };
             }
             connect() {}
+            disconnect() {}
         },
     );
     return { contexts, worklets };

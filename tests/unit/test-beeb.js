@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Beeb, InitialisedEvent, LoadFailureEvent, MachineErrorEvent, ResetEvent } from "../../src/web/beeb.js";
 import { describeRef } from "../../src/web/media-catalogue.js";
+import { createAudio } from "../../src/web/audio-handler.js";
 import { findModel } from "../../src/models.js";
 import { Boot } from "../../src/web/autoboot.js";
 import { ReplacingStateEvent, RunMode, TickEvent } from "../../src/web/emulation-loop.js";
@@ -564,6 +565,16 @@ describe("Beeb", () => {
         });
 
         describe("once destroyed", () => {
+            it.each([
+                ["its own audio", 1, false],
+                ["a shared BeebAudio", 0, true],
+            ])("with %s, has closed it %i times", (_whose, closes, shared) => {
+                const { contexts } = stubWebAudio();
+                const audio = shared ? createAudio() : undefined;
+                built({ sound: { audio } }).beeb.destroy();
+                expect(contexts.map((context) => context.close.mock.calls.length)).toEqual([closes]);
+            });
+
             it("has stopped its speech", () => {
                 const dispose = vi.spyOn(parts.speechOutput, "dispose");
                 parts.beeb.destroy();
