@@ -166,20 +166,26 @@ describe("Cpu6502 broken ROM files", () => {
     const htmlPage = new TextEncoder().encode("\n<!doctype html><html><body>Not found</body></html>");
     const atom = () => fake6502(findModel("Atom"));
 
-    it.each([
-        ["tube ROM", "roms/tube/6502Tube.rom", () => fake6502(TEST_6502, { tube: true }).tube.loadOs()],
-        ["OS ROM", "roms/os.rom", () => fake6502(TEST_6502).loadOs("os.rom")],
-        ["Atom ROM", "roms/atom/Atom.rom", () => atom().loadOs("atom/Atom.rom")],
-        ["ROM", "roms/extra.rom", () => atom().loadRom("extra.rom", 0)],
-    ])("names the %s and where it came from, and says when it looks like a web page", async (kind, source, load) => {
-        const loadData = vi.spyOn(loader, "loadData");
+    const wrongSizeRejected = [
+        ["tube", "tube ROM", "roms/tube/6502Tube.rom", () => fake6502(TEST_6502, { tube: true }).tube.loadOs()],
+        ["BBC OS", "OS ROM", "roms/os.rom", () => fake6502(TEST_6502).loadOs("os.rom")],
+        ["Atom OS", "Atom ROM", "roms/atom/Atom.rom", () => atom().loadOs("atom/Atom.rom")],
+        ["Atom extra", "ROM", "roms/extra.rom", () => atom().loadRom("extra.rom", 0)],
+    ];
+    const sidewaysRom = ["BBC sideways", "ROM", "roms/extra.rom", () => fake6502(TEST_6502).loadRom("extra.rom", 0)];
 
-        loadData.mockResolvedValue(new Uint8Array(24));
+    it.each(wrongSizeRejected)("names a wrong-size %s ROM and where it came from", async (_, kind, source, load) => {
+        vi.spyOn(loader, "loadData").mockResolvedValue(new Uint8Array(24));
         await expect(load()).rejects.toThrow(new Error(`Broken ${kind} file ${source} (length=24)`));
-
-        loadData.mockResolvedValue(htmlPage);
-        await expect(load()).rejects.toThrow(
-            `Broken ${kind} file ${source} (length=${htmlPage.length}), which looks like an HTML page rather than a ROM`,
-        );
     });
+
+    it.each([...wrongSizeRejected, sidewaysRom])(
+        "names a %s ROM that looks like a web page and where it came from",
+        async (_, kind, source, load) => {
+            vi.spyOn(loader, "loadData").mockResolvedValue(htmlPage);
+            await expect(load()).rejects.toThrow(
+                `Broken ${kind} file ${source} (length=${htmlPage.length}), which looks like an HTML page rather than a ROM`,
+            );
+        },
+    );
 });
