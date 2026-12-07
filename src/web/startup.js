@@ -46,7 +46,7 @@ export function startupPlan(parsedQuery, model) {
 }
 
 /**
- * Takes the started machine where the URL asked, unless its boot disc needs another machine first.
+ * Takes the initialised machine where the URL asked, unless its boot disc needs another machine first.
  * @param {ReturnType<typeof startupPlan>} plan
  * @param {object} deps
  * @param {Promise<object|null>|null} deps.bootDisc the description of the boot disc, when `plan.mayNeedAnotherModel`
