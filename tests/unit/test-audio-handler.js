@@ -31,7 +31,7 @@ describe("AudioHandler", () => {
 
     function makeHandler(options = {}) {
         return new AudioHandler({
-            onAudioState: (...state) => states.push(state),
+            onAudioState: (state, reason) => states.push(reason === undefined ? [state] : [state, reason]),
             onNotice: ({ message }) => notices.push(message),
             noSeek: true,
             cpuSpeed: 2000000,
@@ -495,23 +495,35 @@ describe("AudioHandler", () => {
     describe("on a shared BeebAudio", () => {
         beforeEach(() => stubAudio());
 
-        it("stops the destroyed machine's worklets and takes its nodes off, leaving the other's and the contexts", async () => {
+        it("stops the destroyed machine's worklets and drive motor and takes them off, leaving the other's and the contexts", async () => {
             const shared = createAudio();
             const handlers = [0, 1].map(() => makeHandler({ audio: shared, hasMusic5000: true }));
             await vi.waitFor(() => expect(worklets).toHaveLength(4));
             const nodes = handlers.map((handler) => [handler._jsAudioNode, handler._music5000workletnode]);
             const disconnects = nodes.flat().map((node) => vi.spyOn(node, "disconnect"));
+            const gains = handlers.map(({ masterGain }) => vi.spyOn(masterGain, "disconnect"));
+            const motors = handlers.map(({ ddNoise }) => vi.spyOn(ddNoise, "spinDown"));
 
             handlers[0].dispose();
 
             expect(contexts.map((context) => context.close.mock.calls.length)).toEqual([0, 0]);
             expect(
-                nodes.flat().map((node, index) => [node.port.posted, disconnects[index].mock.calls.length > 0]),
+                nodes
+                    .flat()
+                    .map((node, index) => [
+                        node.port.posted,
+                        !!node.port.onmessage,
+                        disconnects[index].mock.calls.length,
+                    ]),
             ).toEqual([
-                [[{ command: "stop" }], true],
-                [[{ command: "stop" }], true],
-                [[], false],
-                [[], false],
+                [[{ command: "stop" }], false, 1],
+                [[{ command: "stop" }], false, 1],
+                [[], true, 0],
+                [[], false, 0],
+            ]);
+            expect([gains, motors].map((spies) => spies.map((spy) => spy.mock.calls.length))).toEqual([
+                [1, 0],
+                [1, 0],
             ]);
         });
 
@@ -541,23 +553,26 @@ describe("AudioHandler", () => {
             expect([first, second]).toEqual(["unavailable", "ok"]);
         });
 
-        it("says each change of its state, a Music 5000's context coming and the page closing it, as machines on it do", () => {
+        it("says each change of its state as machines on it do, a context they do not use and the page's close included", () => {
+            stubAudio({ state: "suspended" });
             const shared = createAudio();
             const said = [];
-            shared.addEventListener(AudioStateEvent.type, ({ state }) => said.push(state));
-            makeHandler({ audio: shared });
-            contexts[0].state = "suspended";
-            contexts[0].dispatchEvent(new Event("statechange"));
-            makeHandler({ audio: shared, hasMusic5000: true });
-            states.length = 0;
+            shared.addEventListener(AudioStateEvent.type, ({ state, reason }) => said.push([state, reason]));
+            const withoutBoard = [];
+            makeHandler({ audio: shared, onAudioState: (...state) => withoutBoard.push(state) });
+            const resume = (context) => {
+                context.state = "running";
+                context.dispatchEvent(new Event("statechange"));
+            };
 
+            resume(contexts[0]);
+            makeHandler({ audio: shared, hasMusic5000: true });
+            resume(contexts[1]);
             shared.close();
 
-            expect([said, states, shared.state]).toEqual([
-                ["suspended", "suspended", "failed", "failed"],
-                [["failed"], ["failed"], ["failed"]],
-                "failed",
-            ]);
+            const closed = ["failed", "the page closed its audio"];
+            const expected = [["running", undefined], ["suspended", undefined], ["running", undefined], closed, closed];
+            expect([said, withoutBoard]).toEqual([expected, expected]);
         });
     });
 

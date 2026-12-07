@@ -55,24 +55,33 @@ export class BeebAudio extends EventTarget {
         this._music5000Context = null;
         /** Each context's worklet modules, by URL. */
         this._modules = new Map();
-        this._onStateChange = () => this.dispatchEvent(new AudioStateEvent({ state: this.state }));
+        this._closed = false;
+        this._onStateChange = () => this.dispatchEvent(new AudioStateEvent({ state: this.state, reason: this.reason }));
         this.context?.addEventListener("statechange", this._onStateChange);
     }
 
     /** An AudioState: `failed` with no Web Audio, or once closed. */
     get state() {
         if (this.noWorklet) return AudioState.noWorklet;
+        if (this._closed) return AudioState.failed;
         const contexts = [this.context, this._music5000Context].filter(Boolean);
         if (contexts.length === 0 || contexts.some(({ state }) => state === "closed")) return AudioState.failed;
         return contexts.some(({ state }) => state === "suspended") ? AudioState.suspended : AudioState.running;
     }
 
+    /** Why the state is `failed`. */
+    get reason() {
+        if (this._closed) return "the page closed its audio";
+        return this.state === AudioState.failed ? "its audio context was closed" : undefined;
+    }
+
     /** The Music 5000's context, at the board's own sample rate, made when a machine first fits one. */
     music5000Context() {
-        if (!this._music5000Context && this.context) {
+        if (!this._music5000Context && this.context && !this._closed) {
+            const before = this.state;
             this._music5000Context = createAudioContext({ sampleRate: Music5000SampleRate });
             this._music5000Context.addEventListener("statechange", this._onStateChange);
-            this._onStateChange();
+            if (this.state !== before) this._onStateChange();
         }
         return this._music5000Context;
     }
@@ -102,6 +111,7 @@ export class BeebAudio extends EventTarget {
     }
 
     close() {
+        this._closed = true;
         for (const context of [this.context, this._music5000Context])
             context?.close().catch((error) => console.error("Error closing audio context:", error));
     }
@@ -118,7 +128,7 @@ export class AudioHandler {
      * is reported only by `failure`
      * @param {(notice: { message: string, title: string, quietKey: string }) => void} [options.onNotice]
      * @param {boolean} [options.muted] make no sound: no audio context is made, or used
-     * @param {BeebAudio} [options.audio] the contexts to make sound on, shared as BeebAudio says; one of its own without
+     * @param {BeebAudio} [options.audio] the contexts to make sound on, shared as BeebAudio says; else its own
      */
     constructor({
         onAudioState = () => {},
@@ -175,7 +185,7 @@ export class AudioHandler {
                 ? new AtomSoundChip(null, { cpuSpeed: this.cpuSpeed, onEvent })
                 : new SoundChip(null, { onEvent });
         if (this.audioContext) {
-            this.audioContext.addEventListener("statechange", this._checkStatus);
+            this.audio.addEventListener(AudioStateEvent.type, this._checkStatus);
             this.soundChip = realChip();
             // Master gain node for all sample-based audio (disc, relay, etc.).
             this.masterGain = this.audioContext.createGain();
@@ -220,7 +230,6 @@ export class AudioHandler {
         if (!this.audioContext) return new FakeMusic5000();
         const context = this.audio.music5000Context();
         this.audioContextM5000 = context;
-        context.addEventListener("statechange", this._checkStatus);
         this.audio
             .addModule(context, music5000WorkletUrl)
             .then(() => {
@@ -383,8 +392,6 @@ export class AudioHandler {
         this._chipEvents = [];
     }
 
-    // Recent browsers, particularly Safari and Chrome, require a user interaction in order to enable sound playback.
-    // Errors are swallowed — resume() can fail due to autoplay policy and callers can't do anything about it.
     async tryResume() {
         await this.audio?.resume();
     }
@@ -397,7 +404,7 @@ export class AudioHandler {
 
     checkStatus() {
         if (this.noAudio || !this.audioContext) return;
-        this.onAudioState(this.audio.state);
+        this.onAudioState(this.audio.state, this.audio.reason);
     }
 
     async initialise() {
@@ -424,8 +431,7 @@ export class AudioHandler {
     dispose() {
         this.disposed = true;
         this.chart?.stop();
-        for (const context of [this.audioContext, this.audioContextM5000])
-            context?.removeEventListener("statechange", this._checkStatus);
+        this.audio?.removeEventListener(AudioStateEvent.type, this._checkStatus);
         this.ddNoise?.spinDown();
         for (const node of [this._jsAudioNode, this._music5000workletnode]) {
             if (!node) continue;
