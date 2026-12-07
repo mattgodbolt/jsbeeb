@@ -5,10 +5,12 @@ import {
     snapshotToJSON,
     snapshotFromJSON,
     isSameModel,
+    machineMismatch,
     snapshotMedia,
 } from "../../src/snapshot.js";
 import { DiscLayout } from "../../src/disc.js";
-import { CoProcessor, TEST_6502, TEST_65C12 } from "../../src/models.js";
+import { CoProcessor, findModel, TEST_6502, TEST_65C12 } from "../../src/models.js";
+import { fake6502 } from "../../src/fake6502.js";
 import { ssdDisc } from "../helpers/disc-builders.js";
 import { RomBankBytes } from "../../src/6502.js";
 import { machineWithRealChips } from "./helpers.js";
@@ -43,7 +45,6 @@ describe("Snapshot coordinator", () => {
     describe("restoreSnapshot", () => {
         const host = () => cpu;
         const withCoProcessor = () => machineWithRealChips(TEST_6502, { tube: true });
-        const withTurbo = () => machineWithRealChips(TEST_6502, { tube: CoProcessor.turbo65c102 });
 
         it.each([
             ["a different model", { restoreModel: { name: "Completely Different Machine" } }, /Model mismatch/],
@@ -55,16 +56,6 @@ describe("Snapshot coordinator", () => {
                 /Co-processor mismatch/,
             ],
             ["a co-processor snapshot into a machine without one", { from: withCoProcessor }, /Co-processor mismatch/],
-            [
-                "a snapshot with one co-processor into a machine with another",
-                { from: withTurbo, into: withCoProcessor },
-                /snapshot was taken with a Tube65C102 but this machine has a Tube65C02/,
-            ],
-            [
-                "a snapshot naming no co-processor into a machine with other than the model's own",
-                { from: withCoProcessor, mutate: (s) => delete s.coProcessorModel, into: withTurbo },
-                /snapshot was taken with a Tube65C02 but this machine has a Tube65C102/,
-            ],
         ])("refuses %s", (_, { from = host, mutate = () => {}, into = host, restoreModel = model }, error) => {
             const snapshot = createSnapshot(from(), model);
             mutate(snapshot);
@@ -116,30 +107,40 @@ describe("Snapshot coordinator", () => {
             expect(() => restoreSnapshot(restored, model, snapshot)).not.toThrow();
         });
 
-        it.each([
-            ["the co-processor it was taken with", withTurbo, () => {}, withTurbo],
-            [
-                "no co-processor named, into the model's own",
-                withCoProcessor,
-                (s) => delete s.coProcessorModel,
-                withCoProcessor,
-            ],
-        ])("restores a snapshot naming %s", async (_, from, mutate, into) => {
-            const source = from();
-            await source.initialise();
-            const snapshot = createSnapshot(source, model);
-            mutate(snapshot);
-            const restored = into();
-            await restored.initialise();
-            expect(() => restoreSnapshot(restored, model, snapshot)).not.toThrow();
-        });
-
         it("drops an AMX mouse's move under way on restoring a snapshot from a machine without one", async () => {
             const fitted = machineWithRealChips(TEST_6502, { hasAmxMouse: true });
             await fitted.initialise();
             fitted.amxMouse.move(40, -40);
             restoreSnapshot(fitted, model, createSnapshot(cpu, model));
             expect(fitted.amxMouse.snapshotState()).toMatchObject({ x: { pending: 0 }, y: { pending: 0 } });
+        });
+    });
+
+    describe("machineMismatch", () => {
+        const Turbo = { coProcessor: true, coProcessorModel: CoProcessor.turbo65c102 };
+        it.each([
+            ["B-DFS1.2", false, {}, null],
+            ["B-DFS1.2", false, { model: "Master" }, /Model mismatch/],
+            ["B-DFS1.2", true, {}, /taken without a second processor but this machine is with a second processor/],
+            ["B-DFS1.2", true, { coProcessor: true }, null],
+            ["Master", true, { coProcessor: true }, null],
+            [
+                "Master",
+                CoProcessor.tube6502,
+                { coProcessor: true },
+                /taken with a Tube65C102 but this machine has a Tube65C02/,
+            ],
+            ["B-DFS1.2", true, Turbo, /taken with a Tube65C102 but this machine has a Tube65C02/],
+            ["B-DFS1.2", CoProcessor.turbo65c102, Turbo, null],
+        ])("on a %s with co-processor %o, a snapshot with %o: %s", (name, tube, fields, mismatch) => {
+            const machineModel = findModel(name);
+            const found = machineMismatch(fake6502(machineModel, { tube }), machineModel, {
+                model: machineModel.name,
+                coProcessor: false,
+                ...fields,
+            });
+            if (mismatch) expect(found).toMatch(mismatch);
+            else expect(found).toBeNull();
         });
     });
 

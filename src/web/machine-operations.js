@@ -1,5 +1,5 @@
 import { resetFromHost } from "../replay.js";
-import { createSnapshot, hasCoProcessor, isSameModel, restoreSnapshot, snapshotMedia } from "../snapshot.js";
+import { createSnapshot, machineMismatch, restoreSnapshot, snapshotMedia } from "../snapshot.js";
 import { LoadSD } from "../mmc.js";
 import { loadData } from "../loader.js";
 import { Boot } from "./autoboot.js";
@@ -174,7 +174,7 @@ export class MachineOperations extends EventTarget {
 
     /** Whether `snapshot` was taken of a machine like this one; one that is not needs the page built for it. */
     fits(snapshot) {
-        return isSameModel(snapshot.model, this.model.name) && hasCoProcessor(snapshot) === this.processor.hasTube;
+        return machineMismatch(this.processor, this.model, snapshot) === null;
     }
 
     /**

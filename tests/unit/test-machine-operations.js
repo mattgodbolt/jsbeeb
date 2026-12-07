@@ -79,6 +79,19 @@ describe("MachineOperations", () => {
         });
 
         describe("snapshot and restore", () => {
+            it.each([
+                [false, {}, true],
+                [false, { model: "Master" }, false],
+                [false, { coProcessor: true }, false],
+                [true, { coProcessor: true }, true],
+                [true, { coProcessor: true, coProcessorModel: "Tube65C02" }, true],
+                [true, { coProcessor: true, coProcessorModel: "Tube65C102" }, false],
+            ])("with a co-processor %s, fits a snapshot with %o: %s", (tube, fields, fits) => {
+                const machine = tube ? built({ fittings: { tube } }) : parts;
+                expect(machine.operations.fits({ ...parts.operations.snapshot(), ...fields })).toBe(fits);
+                if (machine !== parts) machine.dispose();
+            });
+
             const withDisc = () => {
                 const image = ssdImage();
                 const disc = discFor("mine.ssd", image);

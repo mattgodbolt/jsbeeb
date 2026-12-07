@@ -84,6 +84,8 @@ If the models or co-processor settings differ, the snapshot is stashed in `sessi
 
 Loading a pre-v3 snapshot while a co-processor is fitted therefore restarts the machine without one, since such a snapshot describes a host-only machine.
 
+The page asks only for a co-processor or none, which gives the one sold for the model, so a snapshot naming the other (from `MachineSession`, say) is refused with the mismatch error after that reload.
+
 ## TypedArray encoding
 
 Any TypedArray in the state tree is serialized as:

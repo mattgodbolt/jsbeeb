@@ -99,8 +99,34 @@ export function createSnapshot(cpu, model, media) {
 }
 
 /**
- * Throws unless the snapshot is one restoreSnapshot can put into this machine: a known format and version,
- * the same model and the same co-processor, the one sold for the model when the snapshot does not name it.
+ * Why the snapshot was taken of another kind of machine than this one, or null if it was not: another model, or
+ * another co-processor, the one sold for the model when the snapshot does not name it.
+ * @param {import('./6502.js').Cpu6502} cpu
+ * @param {object} model - the current model definition
+ * @param {object} snapshot
+ * @returns {string | null}
+ */
+export function machineMismatch(cpu, model, snapshot) {
+    if (!isSameModel(snapshot.model, model.name)) {
+        return `Model mismatch: snapshot is for "${snapshot.model}" but current model is "${model.name}"`;
+    }
+    if (hasCoProcessor(snapshot) !== cpu.hasTube) {
+        const fitted = (yes) => (yes ? "with a second processor" : "without a second processor");
+        return (
+            `Co-processor mismatch: snapshot was taken ${fitted(hasCoProcessor(snapshot))} ` +
+            `but this machine is ${fitted(cpu.hasTube)}`
+        );
+    }
+    const savedTube = snapshot.coProcessorModel ?? tubeModelFor(model).name;
+    if (cpu.hasTube && savedTube !== cpu.config.tube.name) {
+        return `Co-processor mismatch: snapshot was taken with a ${savedTube} but this machine has a ${cpu.config.tube.name}`;
+    }
+    return null;
+}
+
+/**
+ * Throws unless the snapshot is one restoreSnapshot can put into this machine: a known format and version, taken of
+ * a machine like this one (see machineMismatch).
  * @param {import('./6502.js').Cpu6502} cpu
  * @param {object} model - the current model definition
  * @param {object} snapshot
@@ -112,22 +138,8 @@ export function assertSnapshotFits(cpu, model, snapshot) {
     if (snapshot.version > SnapshotVersion) {
         throw new Error(`Snapshot version ${snapshot.version} is newer than supported version ${SnapshotVersion}`);
     }
-    if (!isSameModel(snapshot.model, model.name)) {
-        throw new Error(`Model mismatch: snapshot is for "${snapshot.model}" but current model is "${model.name}"`);
-    }
-    if (hasCoProcessor(snapshot) !== cpu.hasTube) {
-        const fitted = (yes) => (yes ? "with a second processor" : "without a second processor");
-        throw new Error(
-            `Co-processor mismatch: snapshot was taken ${fitted(hasCoProcessor(snapshot))} ` +
-                `but this machine is ${fitted(cpu.hasTube)}`,
-        );
-    }
-    const savedTube = snapshot.coProcessorModel ?? tubeModelFor(model).name;
-    if (cpu.hasTube && savedTube !== cpu.config.tube.name) {
-        throw new Error(
-            `Co-processor mismatch: snapshot was taken with a ${savedTube} but this machine has a ${cpu.config.tube.name}`,
-        );
-    }
+    const mismatch = machineMismatch(cpu, model, snapshot);
+    if (mismatch) throw new Error(mismatch);
 }
 
 /**

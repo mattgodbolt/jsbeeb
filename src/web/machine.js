@@ -4,8 +4,8 @@ import { coProcessorModelFor } from "../models.js";
 import { NoticeEvent } from "../notice.js";
 
 /** The `fittings` asked for that `model` can take, as the CPU wants them handed over. */
-export function fittingsFor(model, { tube = false, music5000, teletextAdaptor, midi }) {
-    const tubeModel = coProcessorModelFor(model, tube);
+export function fittingsFor(model, { tube, music5000, teletextAdaptor, midi }) {
+    const tubeModel = coProcessorModelFor(model, tube ?? false);
     return {
         tube: model.takesCoProcessor ? tubeModel : null,
         hasMusic5000: music5000 && model.has1MHzBus,
