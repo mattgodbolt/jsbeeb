@@ -71,6 +71,7 @@ describe("machineOptions", () => {
         [{}, "fittings.bankRoms", fromThePage.bankRoms],
         [{}, "fittings.vdfs", fromThePage.vdfs],
         [{}, "drives.tracks", fromThePage.driveTracks],
+        [{}, "archives", false],
         [{}, "tuning.statsNode", fromThePage.statsNode],
         [{ settings: { displayMode: "pal" } }, "display.mode", "pal"],
         [{}, "display.replaceCanvas", true],

@@ -12,6 +12,7 @@ import { MediaLoader } from "./media-loader.js";
 import { SpeechOutput } from "./speech-output.js";
 import { DisplayMode } from "./canvas.js";
 import { GamePad } from "./gamepads.js";
+import { addArchiveFetchers } from "../archive-fetchers.js";
 import { DefaultAudioOutput } from "../audio-output.js";
 import { DefaultStationId } from "../econet.js";
 import { KeyLayout } from "../keymap.js";
@@ -68,7 +69,7 @@ const OptionGroups = {
 };
 const EconetDefaults = { stationId: DefaultStationId };
 const MidiDefaults = { address: undefined, interrupt: undefined, output: undefined };
-const TopLevelOptions = ["canvas", "model", ...Object.keys(OptionGroups)];
+const TopLevelOptions = ["canvas", "model", "archives", ...Object.keys(OptionGroups)];
 
 /** `given` over `defaults`, an undefined or null value taking the default; a key `defaults` lacks is an error. */
 function withDefaults(name, given, defaults) {
@@ -90,7 +91,7 @@ function resolveOptions(options) {
     const { econet, midi } = groups.fittings;
     groups.fittings.econet = econet && withDefaults("fittings.econet", econet, EconetDefaults);
     groups.fittings.midi = midi && withDefaults("fittings.midi", midi, MidiDefaults);
-    return { canvas: options.canvas, model: options.model, ...groups };
+    return { canvas: options.canvas, model: options.model, archives: options.archives ?? true, ...groups };
 }
 
 /**
@@ -153,6 +154,8 @@ function resolveOptions(options) {
  * @param {object} [options.cmos] `store`, `{ load, save }` keeping the CMOS between pages, `load` giving the store of
  *   the chip the model has (a Compact's EEPROM as `EepromStorageFormat` parses it), in memory when null; `initial`,
  *   CMOS bytes for when the store holds none, as `cmosFor` in machine-spec.js numbers them (none)
+ * @param {boolean} [options.archives] whether `sth:`, `hfe:` and `bitshifters:` references load from the public
+ *   archives (they do)
  * @param {object} [options.tuning] debugging and performance settings, not part of the kept API
  * @returns {BuiltMachine}
  */
@@ -193,6 +196,7 @@ function assemble({
     sound,
     drives: drivesOptions,
     cmos,
+    archives,
     tuning,
     report,
     onDispose,
@@ -336,6 +340,7 @@ function assemble({
         onLoadFailure,
     });
     onDispose(() => media.slots.dispose());
+    if (archives) addArchiveFetchers(media);
     const autoBoot = new Autoboot({
         model,
         processor,

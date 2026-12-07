@@ -14,9 +14,7 @@ import { InstrumentedSoundChip, FakeSoundChip } from "./soundchip.js";
 import * as fdc from "./fdc.js";
 import { loadTapeFromData } from "./tapes.js";
 import { MediaResolver, routeOf, splitImage } from "./media-resolver.js";
-import { StairwayToHell } from "./sth.js";
-import { BitshiftersArchive } from "./bitshifters.js";
-import { BbcDiscArchive } from "./bbcdiscs.js";
+import { addArchiveFetchers } from "./archive-fetchers.js";
 import { Video } from "./video.js";
 import { StartSpinningEvent } from "./disc-drive.js";
 import { findModel } from "./models.js";
@@ -917,10 +915,7 @@ export class MachineSession {
     mediaResolver() {
         if (!this._mediaResolver) {
             this._mediaResolver = new MediaResolver();
-            this._mediaResolver.addSource("sth", (file) => new StairwayToHell().fetch(file));
-            this._mediaResolver.addSource("tapeSth", (file) => new StairwayToHell({ tapes: true }).fetch(file));
-            this._mediaResolver.addSource("hfe", (path) => new BbcDiscArchive().fetch(path));
-            this._mediaResolver.addSource("bitshifters", (path) => new BitshiftersArchive().fetch(path));
+            addArchiveFetchers(this._mediaResolver);
         }
         return this._mediaResolver;
     }
