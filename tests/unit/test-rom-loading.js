@@ -3,6 +3,7 @@ import { readFileSync } from "fs";
 import { findModel, TEST_6502 } from "../../src/models.js";
 import { machineSpec, nullIo } from "../../src/machine-spec.js";
 import { fake6502 } from "../../src/fake6502.js";
+import * as loader from "../../src/loader.js";
 
 const romTitle = (cpu, bank) => String.fromCharCode(...cpu.romBank(bank).subarray(9, 12));
 
@@ -156,5 +157,29 @@ describe("Cpu6502 ROM loading into a named bank", () => {
         const cpu = await load("Master", { bankRoms: [{ bank: 7, rom: "github:mattgodbolt/xmos/original.rom" }] });
         expect(fetch).toHaveBeenCalledWith("https://raw.githubusercontent.com/mattgodbolt/xmos/HEAD/original.rom");
         expect(cpu.romBank(7)).toEqual(image);
+    });
+});
+
+describe("Cpu6502 broken ROM files", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    const htmlPage = new TextEncoder().encode("\n<!doctype html><html><body>Not found</body></html>");
+    const atom = () => fake6502(findModel("Atom"));
+
+    it.each([
+        ["tube ROM", "roms/tube/6502Tube.rom", () => fake6502(TEST_6502, { tube: true }).tube.loadOs()],
+        ["OS ROM", "roms/os.rom", () => fake6502(TEST_6502).loadOs("os.rom")],
+        ["Atom ROM", "roms/atom/Atom.rom", () => atom().loadOs("atom/Atom.rom")],
+        ["ROM", "roms/extra.rom", () => atom().loadRom("extra.rom", 0)],
+    ])("names the %s and where it came from, and says when it looks like a web page", async (kind, source, load) => {
+        const loadData = vi.spyOn(loader, "loadData");
+
+        loadData.mockResolvedValue(new Uint8Array(24));
+        await expect(load()).rejects.toThrow(new Error(`Broken ${kind} file ${source} (length=24)`));
+
+        loadData.mockResolvedValue(htmlPage);
+        await expect(load()).rejects.toThrow(
+            `Broken ${kind} file ${source} (length=${htmlPage.length}), which looks like an HTML page rather than a ROM`,
+        );
     });
 });
