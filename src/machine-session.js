@@ -28,6 +28,7 @@ import { cycleCount } from "./lockstep.js";
 import { FramesPerSecond } from "./emulation-tick.js";
 import { FsStore } from "./vdfs-fs-store.js";
 import { assertSnapshotFits, createSnapshot, reloadSnapshotDiscs, restoreSnapshot, snapshotMedia } from "./snapshot.js";
+import { SessionKeyboard, SessionMedia } from "./session-facets.js";
 
 // BBC framebuffer is 1024×625 pixels
 const FB_WIDTH = 1024;
@@ -166,6 +167,11 @@ export class MachineSession {
         this._history = null;
         this._historySizes = { recent: 0, seconds: 0 };
         this._historyRings = [];
+
+        /** The keyboard as a web `Beeb` has it; the session's own key methods stay, and do the same. */
+        this.keyboard = new SessionKeyboard(this);
+        /** Discs, tapes and BASIC as a web `Beeb` has them; the session's own load methods stay. */
+        this.media = new SessionMedia(this);
     }
 
     /** Load ROMs and hardware; call once before anything else */

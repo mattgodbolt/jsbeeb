@@ -2119,8 +2119,8 @@ export class Cpu6502 extends Base6502 {
 
     /** Changes the host key layout for the keyboard, and for every reset after it. */
     setKeyLayout(layout) {
-        this.keyLayout = layout;
         this.sysvia.setKeyLayout(layout);
+        this.keyLayout = layout;
     }
 
     async initialise() {
@@ -2164,8 +2164,8 @@ export class AtomCpu6502 extends Cpu6502 {
     }
 
     setKeyLayout(layout) {
-        this.keyLayout = layout;
         this.atomppia.setKeyLayout(layout);
+        this.keyLayout = layout;
     }
 
     constructor(model, options) {

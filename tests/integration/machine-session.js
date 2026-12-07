@@ -2,10 +2,10 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } 
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { copyFile, mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { MachineSession, MaxLoggedHits } from "../../src/machine-session.js";
-import { BBC, keyCodes } from "../../src/keymap.js";
+import { BBC, KeyLayout, keyCodes } from "../../src/keymap.js";
 import { ATOM } from "../../src/keymap-atom.js";
 import { PageHistory } from "../../src/replay.js";
 import { RepoRoot } from "./helpers.js";
@@ -1037,6 +1037,144 @@ describe("MachineSession save files", () => {
             await expect(session.loadSnapshot(saved)).rejects.toThrow("does not hold a matching disc");
         },
     );
+});
+
+describe("MachineSession keyboard and media facets", () => {
+    const WelcomeDisc = path.join(RepoRoot, "public/discs/Welcome.ssd");
+    const WelcomeTape = path.join(RepoRoot, "public/tapes/Welcome.uef");
+    const Program = '10PRINT "FROM BASIC";6*7\n';
+    let byMethod;
+    let byFacet;
+    let folder;
+    let programFile;
+
+    beforeAll(async () => {
+        [byMethod, byFacet] = await Promise.all([bootedSession(), bootedSession()]);
+        folder = await mkdtemp(path.join(os.tmpdir(), "facets-"));
+        programFile = path.join(folder, "program.bas");
+        await writeFile(programFile, Program);
+    }, BootTimeout);
+
+    afterAll(async () => {
+        byMethod.destroy();
+        byFacet.destroy();
+        await rm(folder, { recursive: true });
+    });
+
+    const held = (session) => session.heldKeys();
+    const screen = async (session) => (await session.runUntilPrompt(30)).screenText;
+    const saved = (session) => session.saveSnapshot().media;
+    const deck = (session) => {
+        const { tape, playPressed } = session._machine.processor.tapeInterface;
+        return { tape: tape !== undefined, playPressed };
+    };
+    async function typeUntilEcho(session, type) {
+        const id = session.addBreakpoint("execute", 0xffee);
+        await type("X");
+        session.removeBreakpoint(id);
+    }
+
+    it.each([
+        ["keyboard.keyDown", (s) => s.keyboard.keyDown(keyCodes.A, true), (s) => s.keyDown(keyCodes.A, true), held],
+        ["keyboard.keyDownRaw", (s) => s.keyboard.keyDownRaw(BBC.SHIFT), (s) => s.keyDownRaw(BBC.SHIFT), held],
+        ["keyboard.held", (s) => s.keyboard.held(), (s) => s.heldKeys(), held],
+        ["keyboard.keyUp", (s) => s.keyboard.keyUp(keyCodes.A), (s) => s.keyUp(keyCodes.A), held],
+        ["keyboard.keyUpRaw", (s) => s.keyboard.keyUpRaw(BBC.SHIFT), (s) => s.keyUpRaw(BBC.SHIFT), held],
+        [
+            "keyboard.releaseAll",
+            (s) => (s.keyDownRaw(BBC.A), s.keyboard.releaseAll()),
+            (s) => (s.keyDownRaw(BBC.A), s.releaseAllKeys()),
+            held,
+        ],
+        ["keyboard.type", (s) => s.keyboard.type("PRINT 6*7"), (s) => s.type("PRINT 6*7"), screen],
+        [
+            "media.loadDisc by reference",
+            (s) => s.media.loadDisc("elite.ssd", { drive: 1 }),
+            (s) => s.loadDiscImage("elite.ssd", 1),
+            saved,
+        ],
+        [
+            "media.loadDisc from bytes",
+            async (s) => void (await s.media.loadDisc({ name: "Welcome.ssd", bytes: readFileSync(WelcomeDisc) })),
+            (s) => s.loadDisc(WelcomeDisc),
+            saved,
+        ],
+        [
+            "media.loadTape by reference",
+            async (s) => void (await s.media.loadTape("Welcome.uef")),
+            (s) => s.loadTape(WelcomeTape),
+            deck,
+        ],
+        [
+            "media.loadTape from bytes",
+            async (s) => void (await s.media.loadTape({ name: "Welcome.uef", bytes: readFileSync(WelcomeTape) })),
+            (s) => s.loadTape(WelcomeTape),
+            deck,
+        ],
+        [
+            "media.loadBasic from bytes, not run",
+            async (s) => {
+                await s.media.loadBasic(
+                    { name: "program.bas", bytes: new TextEncoder().encode(Program) },
+                    { run: false },
+                );
+                await s.type("LIST");
+            },
+            async (s) => {
+                await s.loadBasic(Program);
+                await s.type("LIST");
+            },
+            screen,
+        ],
+        [
+            "media.loadBasic by reference, run",
+            (s) => s.media.loadBasic(pathToFileURL(programFile).href),
+            async (s) => {
+                await s.loadBasic(Program);
+                await s.type("RUN");
+            },
+            screen,
+        ],
+        [
+            "keyboard.typing",
+            async (s) => (await typeUntilEcho(s, (text) => s.keyboard.type(text)), s.keyboard.typing),
+            async (s) => (await typeUntilEcho(s, (text) => s.type(text)), s.typingPending),
+            (s) => s.typingPending,
+        ],
+        ["keyboard.cancelTyping", (s) => s.keyboard.cancelTyping(), (s) => s.cancelTyping(), (s) => s.typingPending],
+    ])("%s does as the session's own method does", async (_, viaFacet, viaMethod, observe) => {
+        const byFacetReturned = await viaFacet(byFacet);
+        const byMethodReturned = await viaMethod(byMethod);
+        expect({ returned: byFacetReturned, observed: await observe(byFacet) }).toMatchObject({
+            returned: byMethodReturned,
+            observed: await observe(byMethod),
+        });
+    });
+
+    it("names what it loaded, ejects it, and maps keys through the layout it is given", async () => {
+        const session = byFacet;
+        const disc = { name: "Welcome.ssd", bytes: readFileSync(WelcomeDisc) };
+        expect(await session.media.loadDisc(disc, { drive: 1 })).toEqual({
+            name: "Welcome.ssd",
+            ref: null,
+            ignored: [],
+        });
+        expect(await session.media.loadDisc("elite.ssd")).toEqual({ name: "elite.ssd", ref: "elite.ssd", ignored: [] });
+        session.media.ejectDisc(0);
+        session.media.ejectDisc(1);
+        expect(saved(session)).toBeUndefined();
+        await session.media.loadTape("Welcome.uef");
+        session.media.ejectTape();
+        expect(deck(session).tape).toBe(false);
+
+        session.keyboard.layout = KeyLayout.gaming;
+        expect(() => (session.keyboard.layout = "dvorak")).toThrow("Unknown key layout: dvorak");
+        expect(session.keyboard.layout).toBe(KeyLayout.gaming);
+        session.keyboard.keyDown(keyCodes.BACK_QUOTE);
+        expect(session.keyboard.held()).toEqual([BBC.ESCAPE]);
+        session.keyboard.releaseAll();
+        session.keyboard.layout = KeyLayout.physical;
+    });
 });
 
 describe("MachineSession disc images", () => {
