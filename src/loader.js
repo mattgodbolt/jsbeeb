@@ -1,3 +1,4 @@
+import { readLocalFile } from "#local-files";
 import { stringToUint8Array } from "./binary.js";
 
 export const runningInNode = typeof window === "undefined";
@@ -84,22 +85,8 @@ export function setNodeBasePath(basePath) {
 }
 
 async function loadDataNode(url) {
-    if (url.startsWith("file:")) {
-        const fs = await import("fs");
-        const { fileURLToPath } = await import("url");
-        return fs.readFileSync(fileURLToPath(url));
-    }
     if (/^https?:\/\//.test(url)) return fetchBytes(url);
-    const fs = await import("fs");
-    const nodePath = await import("path");
-    if (_nodeBasePath) {
-        const publicPath = nodePath.join(_nodeBasePath, "public", url);
-        if (fs.existsSync(publicPath)) return fs.readFileSync(publicPath);
-        return fs.readFileSync(nodePath.join(_nodeBasePath, url));
-    }
-    if (url[0] === "/") url = "." + url;
-    if (fs.existsSync("public/" + url)) return fs.readFileSync("public/" + url);
-    return fs.readFileSync(url);
+    return readLocalFile(url, _nodeBasePath);
 }
 
 export function loadData(url) {

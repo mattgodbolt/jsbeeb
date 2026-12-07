@@ -5,6 +5,7 @@ import { readWorkload, restoreWorkload } from "../../src/benchmark-workloads.js"
 import { DdNoise } from "../../src/ddnoise.js";
 import { Filestore } from "../../src/filestore.js";
 import * as loader from "../../src/loader.js";
+import { readLocalFile as readLocalFileOffNode } from "../../src/local-files-none.js";
 import { loadData, LoadFailures, setAssetBase } from "../../src/loader.js";
 import { TeletextAdaptor } from "../../src/teletext_adaptor.js";
 import { TestMachine } from "../../src/test-machine.js";
@@ -48,6 +49,14 @@ describe("loadData in node", () => {
     ])("fails %s", async (_, fetchResult, failure) => {
         vi.stubGlobal("fetch", vi.fn(fetchResult));
         await expect(loadData("https://example.com/a.ssd")).rejects.toMatchObject(failure);
+    });
+});
+
+describe("local files outside Node", () => {
+    it("are refused, saying Node is needed", () => {
+        expect(() => readLocalFileOffNode("roms/os.rom")).toThrow(
+            "Cannot read roms/os.rom: reading local files needs Node",
+        );
     });
 });
 

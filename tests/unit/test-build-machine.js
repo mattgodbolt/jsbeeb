@@ -25,8 +25,9 @@ const SiteOnlyModule =
 // Both are gaps for #1956: labelPageShortcuts relabels the site's help, and the keyboard leaves the site's
 // paste box, media window and panel fields their keys.
 const KnownPageLookups = ["src/web/shortcuts.js", "src/web/keyboard-setup.js"];
-// An id selector in any string, written out or interpolated; the disassembler's "#$" is an immediate operand.
-const PageLookup = /getElementById|["'`][^"'`\n]*#(?:[a-zA-Z]|\$\{)/;
+// An id selector in any string, written out or interpolated; the disassembler's "#$" is an immediate operand, and
+// `from "#x"` a module of package.json's imports.
+const PageLookup = /getElementById|(?<!from )["'`][^"'`\n]*#(?:[a-zA-Z]|\$\{)/;
 const StaticImport = /^(?:import|export)\b[^;]*?\bfrom\s+"([^"]+)";|^import\s+"([^"]+)";/gm;
 const DynamicImport = /\bimport\(\s*"([^"]+)"\s*\)/g;
 

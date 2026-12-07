@@ -22,6 +22,12 @@
     "./machine-session": "./src/machine-session.js",
     "./src/*": "./src/*"
   },
+  "imports": {
+    "#local-files": {
+      "node": "./src/local-files-node.js",
+      "default": "./src/local-files-none.js"
+    }
+  },
   "files": [
     "src/",
     "public/roms/",
