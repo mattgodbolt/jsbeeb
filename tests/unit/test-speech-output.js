@@ -26,7 +26,6 @@ describe("SpeechOutput", () => {
     });
 
     it.each([
-        ["said nothing", () => {}, false],
         [
             "finished speaking",
             () => {

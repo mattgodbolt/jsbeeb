@@ -116,8 +116,13 @@ export class Beeb extends EventTarget {
         const { signal } = this.lifetime;
         return new Promise((resolve, reject) => {
             signal.throwIfAborted();
-            signal.addEventListener("abort", () => reject(signal.reason), { once: true });
-            promise.then(resolve, reject);
+            const onAbort = () => reject(signal.reason);
+            signal.addEventListener("abort", onAbort, { once: true });
+            const settle = (then) => (value) => {
+                signal.removeEventListener("abort", onAbort);
+                then(value);
+            };
+            promise.then(settle(resolve), settle(reject));
         });
     }
 
@@ -297,7 +302,8 @@ export class Beeb extends EventTarget {
 
     /**
      * Stops the machine for good and lets go of what it holds on the page, as buildMachine's `dispose` says. An
-     * `initialise` in flight rejects with an AbortError, loading nothing. A second call does nothing.
+     * `initialise` or `loadSnapshot` in flight rejects with an AbortError, loading nothing more and restoring no
+     * state. A second call does nothing.
      */
     destroy() {
         if (this.destroyed) return;

@@ -200,15 +200,16 @@ describe("Beeb", () => {
             afterEach(() => vi.useRealTimers());
 
             it.each([
-                ["a listener", true, false, false],
-                ["no listener", false, false, true],
-                ["a listener since removed", true, true, true],
+                ["a listener", (hear) => hear, true, false, false],
+                ["a listener object", (hear) => ({ handleEvent: hear }), true, false, false],
+                ["no listener", (hear) => hear, false, false, true],
+                ["a listener since removed", (hear) => hear, true, true, true],
             ])(
                 "with %s, says error once it has stopped in the debugger, and throws on: %s",
-                (_name, adds, removes, thrown) => {
+                (_name, as, adds, removes, thrown) => {
                     const { beeb, loop, processor } = parts;
                     const heard = [];
-                    const listener = ({ error }) => heard.push([error.message, loop.mode, loop.isRunning()]);
+                    const listener = as(({ error }) => heard.push([error.message, loop.mode, loop.isRunning()]));
                     if (adds) beeb.addEventListener(MachineErrorEvent.type, listener);
                     if (removes) beeb.removeEventListener(MachineErrorEvent.type, listener);
                     vi.spyOn(processor, "execute").mockImplementation(() => {
@@ -227,7 +228,25 @@ describe("Beeb", () => {
             );
         });
 
+        it.each([
+            ["start", (beeb) => beeb.start(), true, 1],
+            ["pause", (beeb) => beeb.pause(), false, 0],
+        ])("%s leaves the machine running %s and resumes its sound %i times", (_name, call, running, resumes) => {
+            const { beeb, loop, audioHandler } = parts;
+            loop.go();
+            const resume = vi.spyOn(audioHandler, "tryResume");
+            call(beeb);
+            expect(loop.isRunning()).toBe(running);
+            expect(resume).toHaveBeenCalledTimes(resumes);
+        });
+
         describe("once destroyed", () => {
+            it("has stopped its speech", () => {
+                const dispose = vi.spyOn(parts.speechOutput, "dispose");
+                parts.beeb.destroy();
+                expect(dispose).toHaveBeenCalledOnce();
+            });
+
             it.each([
                 ["start", ({ beeb }) => beeb.start()],
                 ["pause", ({ beeb }) => beeb.pause()],
