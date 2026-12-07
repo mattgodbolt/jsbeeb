@@ -42,13 +42,7 @@ export class AmxMouseInput {
         this.listeners = new AbortController();
         const { signal } = this.listeners;
         target.addEventListener("contextmenu", (evt) => evt.preventDefault(), { signal });
-        document.addEventListener(
-            "pointerlockerror",
-            () => {
-                this.lockRefused = true;
-            },
-            { signal },
-        );
+        document.addEventListener("pointerlockerror", () => this._refused(), { signal });
         document.addEventListener(
             "pointerlockchange",
             () => {
@@ -89,9 +83,12 @@ export class AmxMouseInput {
     _lock() {
         this.askedForLock = true;
         // Older browsers return nothing and report a refusal as pointerlockerror; newer ones reject as well.
-        this.target.requestPointerLock?.()?.catch(() => {
-            this.lockRefused = true;
-        });
+        this.target.requestPointerLock?.()?.catch(() => this._refused());
+    }
+
+    _refused() {
+        this.lockRefused = true;
+        this.askedForLock = false;
     }
 
     _move(movementX, movementY) {

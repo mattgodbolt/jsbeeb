@@ -284,6 +284,16 @@ describe("AnalogueInputs", () => {
             ["leaves another machine's lock on the same element alone", () => lockChanges(monitor), []],
             ["leaves another element's pointer lock alone", () => lockChanges(document.body), []],
             [
+                "leaves alone a lock another machine took after the one it asked for was refused",
+                async () => {
+                    monitor.requestPointerLock = vi.fn(() => Promise.reject(new Error("refused")));
+                    send("mousedown", { buttons: 1 });
+                    await Promise.resolve();
+                    lockChanges(monitor);
+                },
+                [],
+            ],
+            [
                 "leaves alone a lock another machine took after the one it asked for went",
                 async () => {
                     send("mousedown", { buttons: 1 });
