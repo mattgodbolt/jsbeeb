@@ -68,6 +68,7 @@ await beeb.keyboard.type("RUN\r");
   documented snapshot version.
 - Not kept: `jsbeeb/src/*`, `beeb.processor`, a notice's `quietKey` (the site's storage key), tuning and debug
   parameters, cycle-exact replay across versions, the full site's look.
+- `jsbeeb/web` is experimental until `createBeeb` tier 1: what it exports may change in a minor version.
 - One npm package. A break takes `!` and a major. Something deprecated warns and lasts until the next major. Changes
   are announced on a pinned issue.
 - Bundling jsbeeb brings the GPL; framing it does not.
@@ -92,7 +93,8 @@ await beeb.keyboard.type("RUN\r");
       lights, and the focus wiring the audio latency depends on (the stack from #1979)
 - [x] `buildMachine` pared down to what an embedder must decide (`canvas`, `model`), with grouped options and defaults
       for the rest; site-only options move to the site, and callbacks become events (the stack from #1999)
-- [ ] A `jsbeeb/web` entry with no Node imports
+- [x] A `jsbeeb/web` entry with no Node imports (the stack from #2022); until the prebuilt bundle it needs Vite, with
+      `jsbeeb` in `optimizeDeps.exclude`
 - [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, shared audio, one snapshot format,
       `MachineSession` on the same facets, the rest of #1956's list for tier 1 (including per-machine keymap and
       gamepads; archive sources by default; `screenshot`; a promise from `keyboard.type()`; which focused elements

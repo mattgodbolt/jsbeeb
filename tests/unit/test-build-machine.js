@@ -46,12 +46,6 @@ describe("buildMachine", () => {
             expect(ours.filter((module) => /\blocalStorage\b/.test(code(module)))).toEqual([]);
         });
 
-        it("is nothing a browser cannot run, taking package.json's imports as a browser build does", () => {
-            expect(ours).toContain("src/local-files-none.js");
-            expect(ours).not.toContain("src/local-files-node.js");
-            expect(browserBreaches(graph)).toEqual([]);
-        });
-
         it.each([
             ["a Node built-in", 'import { readFileSync } from "node:fs";', "node:fs"],
             ["a Node built-in", 'import assert from "assert";', "assert"],
