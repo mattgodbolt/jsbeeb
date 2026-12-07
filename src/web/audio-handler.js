@@ -25,7 +25,7 @@ export const AudioState = Object.freeze({
 
 /** What the sound is doing: a state of AudioState, and for `failed`, why. */
 export class AudioStateEvent extends Event {
-    static type = "audio-state";
+    static type = "audiostate";
 
     constructor({ state, reason }) {
         super(AudioStateEvent.type);
