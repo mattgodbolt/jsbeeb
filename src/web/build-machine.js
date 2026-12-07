@@ -156,8 +156,7 @@ function resolveOptions(options) {
  * @param {object} [options.display] `mode`, a DisplayMode (rgb); `replaceCanvas`, whether a 2D fallback may draw on a
  *   copy put in the canvas's place (no)
  * @param {object} [options.sound] `output`, an AudioOutputs (the speaker); `speakerAmount` (1); `muted`, making no
- *   audio context (no); `discNoise` (on); `audio`, a BeebAudio shared with other machines, which `dispose` leaves
- *   open (one of its own)
+ *   audio context (no); `discNoise` (on); `audio`, a BeebAudio shared with other machines (one of its own)
  * @param {object} [options.drives] `tracks`, each drive's 40/80 switch, a DriveTracks (auto)
  * @param {object} [options.cmos] `store`, `{ load, save }` keeping the CMOS between pages, `load` giving the store of
  *   the chip the model has (a Compact's EEPROM as `EepromStorageFormat` parses it), in memory when null; `initial`,

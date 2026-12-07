@@ -200,7 +200,7 @@ const {
         driveTracks,
         midiOutput,
         vdfs: model.takesServiceRoms ? (desktopVdfsStore(parsedQuery) ?? browserVdfsStore(parsedQuery)) : null,
-        audio: createAudio(),
+        audio: parsedQuery.mute ? undefined : createAudio(),
         statsNode: parsedQuery.audioDebug ? audioStatsEl : null,
         storage: () => window.localStorage,
         keymap,

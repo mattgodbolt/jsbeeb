@@ -125,6 +125,14 @@ function startedWithTone(proc, writes = ToneOn) {
 const BoardOutput = { processorOptions: { audioOutput: "board" } };
 
 describe("SoundChipProcessor rendering", () => {
+    it("asks to be kept running until it is told to stop", () => {
+        const proc = new SoundChipProcessor(BoardOutput);
+        const outputs = () => [[new Float32Array(OutputQuantum)]];
+        const before = proc.process([], outputs());
+        proc.port.onmessage({ data: { command: "stop" } });
+        expect([before, proc.process([], outputs())]).toEqual([true, false]);
+    });
+
     it("should render the chip's tone from its register writes", () => {
         const proc = new SoundChipProcessor(BoardOutput);
         const producer = startedWithTone(proc);

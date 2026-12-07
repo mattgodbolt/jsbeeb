@@ -928,7 +928,7 @@ test("Alt+M opens the media window with the search box focused, and while the wi
     expect(await beeb.screenText()).not.toMatch(/WELCOME|>AB/);
 });
 
-test("the page's sound runs through one BeebAudio: one context each for the chip and the Music 5000, each with the machine's worklet on it, and a click runs both", async ({
+test("the page's sound has one context each for the chip and the Music 5000, each with the machine's worklet on it, and a click runs both", async ({
     beeb,
     page,
 }) => {

@@ -66,7 +66,9 @@ class SoundChipProcessor extends AudioWorkletProcessor {
             setTargetLatency: (m) => this.setTargetLatency(m.targetLatencyMs),
             setAudioOutput: (m) => this.setAudioOutput(m.audioOutput),
             setSpeakerAmount: (m) => this.setSpeakerAmount(m.speakerAmount),
+            stop: () => (this.stopped = true),
         };
+        this.stopped = false;
         this.port.onmessage = (event) => this.onMessage(event.data);
         this.nextStats = 0;
     }
@@ -233,6 +235,7 @@ class SoundChipProcessor extends AudioWorkletProcessor {
     }
 
     process(inputs, outputs) {
+        if (this.stopped) return false;
         const channel = outputs[0][0];
         const dtSeconds = channel.length / sampleRate;
         if (this.stalled) {

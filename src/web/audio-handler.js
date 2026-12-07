@@ -40,8 +40,8 @@ export class AudioStateEvent extends Event {
 
 /**
  * The page's sound: the audio contexts and the worklet modules registered on them, which machines given the same one
- * share, each with its own sound chip and nodes. A machine made without one makes its own and closes it with itself.
- * Says each change of its contexts' state as an AudioStateEvent.
+ * share, each with its own sound chip and nodes. A machine made without one makes its own and closes it with itself;
+ * one given it stops its own nodes and leaves it open. Says each change of its state as an AudioStateEvent.
  */
 export class BeebAudio extends EventTarget {
     constructor() {
@@ -53,6 +53,7 @@ export class BeebAudio extends EventTarget {
         /** @type {AudioContext | null} the machines' sound chips', disc drives' and relays' context */
         this.context = this.noWorklet ? null : context;
         this._music5000Context = null;
+        /** Each context's worklet modules, by URL. */
         this._modules = new Map();
         this._onStateChange = () => this.dispatchEvent(new AudioStateEvent({ state: this.state }));
         this.context?.addEventListener("statechange", this._onStateChange);
@@ -71,15 +72,24 @@ export class BeebAudio extends EventTarget {
         if (!this._music5000Context && this.context) {
             this._music5000Context = createAudioContext({ sampleRate: Music5000SampleRate });
             this._music5000Context.addEventListener("statechange", this._onStateChange);
+            this._onStateChange();
         }
         return this._music5000Context;
     }
 
     /** Registers a worklet module on `context` once, however many machines ask. */
     addModule(context, url) {
-        const key = `${context === this.context ? "main" : "music5000"} ${url}`;
-        if (!this._modules.has(key)) this._modules.set(key, context.audioWorklet.addModule(url));
-        return this._modules.get(key);
+        if (!this._modules.has(context)) this._modules.set(context, new Map());
+        const modules = this._modules.get(context);
+        if (!modules.has(url)) {
+            // A module that failed to load is asked for again by the next machine, rather than failing it too.
+            const adding = context.audioWorklet.addModule(url).catch((error) => {
+                modules.delete(url);
+                throw error;
+            });
+            modules.set(url, adding);
+        }
+        return modules.get(url);
     }
 
     /** Resumes the contexts, which a browser allows only from a click or key; a refusal is left for the next. */
@@ -92,11 +102,8 @@ export class BeebAudio extends EventTarget {
     }
 
     close() {
-        for (const context of [this.context, this._music5000Context]) {
-            if (!context) continue;
-            context.removeEventListener("statechange", this._onStateChange);
-            context.close().catch((error) => console.error("Error closing audio context:", error));
-        }
+        for (const context of [this.context, this._music5000Context])
+            context?.close().catch((error) => console.error("Error closing audio context:", error));
     }
 }
 
@@ -111,8 +118,7 @@ export class AudioHandler {
      * is reported only by `failure`
      * @param {(notice: { message: string, title: string, quietKey: string }) => void} [options.onNotice]
      * @param {boolean} [options.muted] make no sound: no audio context is made, or used
-     * @param {BeebAudio} [options.audio] the contexts to make sound on, which `dispose` leaves open; one of its own,
-     *   closed by `dispose`, without
+     * @param {BeebAudio} [options.audio] the contexts to make sound on, shared as BeebAudio says; one of its own without
      */
     constructor({
         onAudioState = () => {},
@@ -390,12 +396,8 @@ export class AudioHandler {
     }
 
     checkStatus() {
-        if (this.noAudio) return;
-        if (!this.audioContext && !this.audioContextM5000) return;
-        const suspended =
-            (this.audioContext && this.audioContext.state === "suspended") ||
-            (this.audioContextM5000 && this.audioContextM5000.state === "suspended");
-        this.onAudioState(suspended ? AudioState.suspended : AudioState.running);
+        if (this.noAudio || !this.audioContext) return;
+        this.onAudioState(this.audio.state);
     }
 
     async initialise() {
@@ -418,13 +420,20 @@ export class AudioHandler {
         if (this.masterGain) this.masterGain.gain.value = 1;
     }
 
-    /** Takes its nodes off the audio contexts, closes them if they are its own, and stops the stats chart. */
+    /** Stops its worklets and the drive motor and takes them off the contexts, closing those if they are its own. */
     dispose() {
         this.disposed = true;
         this.chart?.stop();
         for (const context of [this.audioContext, this.audioContextM5000])
             context?.removeEventListener("statechange", this._checkStatus);
-        for (const node of [this._jsAudioNode, this._music5000workletnode, this.masterGain]) node?.disconnect();
+        this.ddNoise?.spinDown();
+        for (const node of [this._jsAudioNode, this._music5000workletnode]) {
+            if (!node) continue;
+            node.port.onmessage = null;
+            node.port.postMessage({ command: "stop" });
+            node.disconnect();
+        }
+        this.masterGain?.disconnect();
         if (this._ownsAudio) this.audio.close();
     }
 }

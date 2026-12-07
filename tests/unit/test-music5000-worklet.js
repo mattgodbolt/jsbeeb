@@ -37,8 +37,8 @@ function makeProcessor(processorOptions) {
         framesSent: () => nextFrame,
         process() {
             const outputs = [[new Float32Array(Quantum), new Float32Array(Quantum)]];
-            processor.process([], outputs);
-            return { left: outputs[0][0], right: outputs[0][1] };
+            const alive = processor.process([], outputs);
+            return { left: outputs[0][0], right: outputs[0][1], alive };
         },
     };
 }
@@ -75,6 +75,13 @@ describe("Music 5000 worklet", () => {
         const first = m5000.framesSent() - framesFor(20);
         expect(left[1]).toBe((first + 1) / FullScale);
         expect(right[1]).toBe(-(first + 1) / FullScale);
+    });
+
+    it("asks to be kept running until it is told to stop", () => {
+        const m5000 = makeProcessor(undefined);
+        const before = m5000.process().alive;
+        m5000.send({ command: "stop" });
+        expect([before, m5000.process().alive]).toEqual([true, false]);
     });
 
     it("rejects an unknown command", () => {
