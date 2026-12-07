@@ -2,7 +2,7 @@ import { build, createLogger } from "vite";
 import { describe, expect, it } from "vitest";
 
 import * as web from "../../src/web/index.js";
-import { browserBreaches, importGraph } from "../helpers/import-graph.js";
+import { BrowserRules, browserBreaches, importGraph, moduleOf } from "../helpers/import-graph.js";
 import { RepoRoot } from "../helpers/repo-files.js";
 
 const Entry = "src/web/index.js";
@@ -57,6 +57,37 @@ describe("jsbeeb/web", () => {
         expect([...graph.keys()]).toContain("src/local-files-none.js");
         expect([...graph.keys()]).not.toContain("src/local-files-node.js");
         expect(browserBreaches(graph)).toEqual([]);
+    });
+
+    it.each([
+        ["a Node built-in", 'import { readFileSync } from "node:fs";', "node:fs"],
+        ["a Node built-in", 'import assert from "assert";', "assert"],
+        ["a package not known to bundle for the browser", 'const { default: sharp } = await import("sharp");', "sharp"],
+        ["a Vite query beyond those allowed", 'import shader from "./a.glsl?inline";', "?inline"],
+        ["an import of JSON", 'import discs from "./discs.json";', "./discs.json"],
+        ["an import of JSON", 'import discs from "./discs.json" with { type: "json" };', "./discs.json"],
+        ["an import() of a name not written out", "await import(`./${name}.js`);", "import(`./${name}.js`)"],
+        ["a Node global", "const home = process.env.HOME;", "process."],
+        ["a Node global", "const home = process?.env.HOME;", "process?."],
+        ["a Node global", "Buffer.from(bytes);", "Buffer."],
+        ["a Node global", 'Buffer["from"](bytes);', "Buffer["],
+        ["a Node global", 'const fs = require("fs");', "require("],
+        ["a Node global", "const here = import.meta.dirname;", "import.meta.dirname"],
+        ["a Node global", "const here = import.meta.filename;", "import.meta.filename"],
+        ["a Node global", "const here = __dirname;", "__dirname"],
+        ["a Node global", "const here = __filename;", "__filename"],
+    ])("would find %s in `%s`", (rule, line, found) => {
+        expect(BrowserRules[rule](moduleOf("sample.js", line))).toEqual([found]);
+    });
+
+    it("would find what makes src/machine-session.js Node's", () => {
+        expect(browserBreaches(importGraph("src/machine-session.js"))).toEqual(
+            expect.arrayContaining([
+                "src/machine-session.js: a Node built-in: fs",
+                "src/machine-session.js: a package not known to bundle for the browser: sharp",
+                "src/machine-session.js: a Node global: Buffer.",
+            ]),
+        );
     });
 
     it("bundles for the browser with no Node module stubbed out", async () => {
