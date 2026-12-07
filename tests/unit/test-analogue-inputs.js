@@ -275,12 +275,28 @@ describe("AnalogueInputs", () => {
             expect(deps.audioHandler.tryResume).not.toHaveBeenCalled();
         });
 
+        const lockChanges = (element) => {
+            lockTo(element);
+            document.dispatchEvent(new Event("pointerlockchange"));
+        };
         it.each([
-            ["lets go of a pointer lock it holds", () => monitor, [[]]],
-            ["leaves another element's pointer lock alone", () => document.body, []],
-        ])("%s when disposed", (_, holder, exits) => {
+            ["lets go of the pointer lock it asked for", () => send("mousedown", { buttons: 1 }), [[]]],
+            ["leaves another machine's lock on the same element alone", () => lockChanges(monitor), []],
+            ["leaves another element's pointer lock alone", () => lockChanges(document.body), []],
+            [
+                "leaves alone a lock another machine took after the one it asked for went",
+                async () => {
+                    send("mousedown", { buttons: 1 });
+                    await Promise.resolve();
+                    lockChanges(null);
+                    lockChanges(monitor);
+                },
+                [],
+            ],
+        ])("%s when disposed", async (_, before, exits) => {
             const inputs = make();
-            lockTo(holder());
+            await before();
+            await Promise.resolve();
             inputs.dispose();
             expect(document.exitPointerLock.mock.calls).toEqual(exits);
         });

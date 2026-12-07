@@ -36,6 +36,8 @@ export class AmxMouseInput {
         this.remainderX = 0;
         this.remainderY = 0;
         this.lockRefused = !target.requestPointerLock;
+        // Another machine on the same element sees the same lock, which is not this one's to let go.
+        this.askedForLock = false;
         const document = target.ownerDocument;
         this.listeners = new AbortController();
         const { signal } = this.listeners;
@@ -50,8 +52,12 @@ export class AmxMouseInput {
         document.addEventListener(
             "pointerlockchange",
             () => {
-                if (this.locked) this.lockRefused = false;
-                else this.mouse.setButtons(0);
+                if (this.locked) {
+                    this.lockRefused = false;
+                } else {
+                    this.askedForLock = false;
+                    this.mouse.setButtons(0);
+                }
             },
             { signal },
         );
@@ -59,7 +65,7 @@ export class AmxMouseInput {
 
     dispose() {
         this.listeners.abort();
-        if (this.locked) this.target.ownerDocument.exitPointerLock();
+        if (this.askedForLock && this.locked) this.target.ownerDocument.exitPointerLock();
     }
 
     get locked() {
@@ -81,6 +87,7 @@ export class AmxMouseInput {
     }
 
     _lock() {
+        this.askedForLock = true;
         // Older browsers return nothing and report a refusal as pointerlockerror; newer ones reject as well.
         this.target.requestPointerLock?.()?.catch(() => {
             this.lockRefused = true;
