@@ -74,7 +74,16 @@ const ServiceAutoboot = 3;
 const FlatFittings = ["tube", "hasTeletextAdaptor", "hasVideoNula", "econet", "stationId", "extraRoms", "bankRoms"];
 const GroupedFittings = ["tube", "teletextAdaptor", "videoNula", "econet", "extraRoms", "bankRoms"];
 const EconetFittings = ["stationId"];
-const SessionOptions = ["discImage", "cpuMultiplier", "vdfsFolder", "cmos", "fittings", ...FlatFittings];
+const SessionOptions = [
+    "discImage",
+    "cpuMultiplier",
+    "vdfsFolder",
+    "cmos",
+    "os",
+    "idleAddress",
+    "fittings",
+    ...FlatFittings,
+];
 
 function requireKnown(name, given, known) {
     const unknown = Object.keys(given).filter((key) => !known.includes(key));
