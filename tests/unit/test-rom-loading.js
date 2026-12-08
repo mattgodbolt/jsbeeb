@@ -130,22 +130,27 @@ describe("Cpu6502 ROM loading into a named bank", () => {
     });
 
     it.each([
-        ["Master", "Econet's ANFS", { econet: true }, 8, 3, "Aco"],
-        ["Master", "VDFS", { vdfsStore: new MemoryStore() }, 8, 3, "VDF"],
-        ["B-stock", "the teletext adaptor's ATS", { hasTeletextAdaptor: true }, 15, 14, "ATS"],
-    ])("on the %s, fits %s around named bank %i, in the next free", async (modelName, _, spec, named, next, title) => {
+        ["Master", "Econet's ANFS", 8, 3, { econet: true }, "Aco"],
+        ["Master", "VDFS", 8, 3, { vdfsStore: new MemoryStore() }, "VDF"],
+        ["B-stock", "the teletext adaptor's ATS", 15, 14, { hasTeletextAdaptor: true }, "ATS"],
+    ])("on the %s, fits %s around named bank %i, in bank %i", async (modelName, _, named, next, spec, title) => {
         const cpu = await load(modelName, { ...spec, bankRoms: [{ bank: named, rom: "ample.rom" }] });
         expect([named, next].map((bank) => romTitle(cpu, bank))).toEqual(["AMP", title]);
     });
 
-    it("refuses a fitting's ROM no bank is left for, naming it", async () => {
-        const bankRoms = [
-            { bank: 14, rom: "missing.rom" },
-            { bank: 15, rom: "ample.rom" },
-        ];
-        await expect(load("B-stock", { hasTeletextAdaptor: true, bankRoms })).rejects.toThrow(
-            "No free sideways ROM bank for ats-3.0.rom, a fitting's ROM",
-        );
+    it.each([
+        [
+            "after the named banks",
+            { hasTeletextAdaptor: true, bankRoms: [14, 15].map((bank) => ({ bank, rom: "missing.rom" })) },
+            "ats-3.0.rom",
+        ],
+        [
+            "after the other fittings",
+            { hasMusic5000: true, hasTeletextAdaptor: true, vdfsStore: new MemoryStore() },
+            "vdfs.rom",
+        ],
+    ])("refuses a fitting's ROM no bank is left for %s, naming it", async (_, spec, rom) => {
+        await expect(load("B-stock", spec)).rejects.toThrow(`No free sideways ROM bank for ${rom}, a fitting's ROM`);
     });
 
     it("refuses bank 16, which no ROMSEL value names", async () => {
