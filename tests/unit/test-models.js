@@ -1,5 +1,18 @@
 import { describe, it, expect } from "vitest";
-import { allModels, basicOnly, DefaultModel, findModel, TEST_6502, TEST_65C02, TEST_65C12 } from "../../src/models.js";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import {
+    allModels,
+    basicOnly,
+    DefaultModel,
+    findIdleAddress,
+    findModel,
+    TEST_6502,
+    TEST_65C02,
+    TEST_65C12,
+} from "../../src/models.js";
+import { RomBankBytes } from "../../src/6502.js";
+import { RepoRoot } from "../helpers/repo-files.js";
 import { fake6502 } from "../../src/fake6502.js";
 import { guessModelFromHostname } from "../../src/url-params.js";
 import { AtomCpu6502, Cpu6502 } from "../../src/6502.js";
@@ -170,6 +183,30 @@ describe("findModel", () => {
             "localhost",
         ])
             expect(findModel(guessModelFromHostname(hostname)), hostname).not.toBeNull();
+    });
+});
+
+describe("findIdleAddress", () => {
+    const osOf = (model) => readFileSync(path.join(RepoRoot, "public/roms", model.os[0])).subarray(0, RomBankBytes);
+    const coProcessors = new Set(["Tube65C02", "Tube65C102"].map(findModel));
+
+    it("finds each Master's own idle address in its OS", () => {
+        for (const model of allModels.filter(({ isMaster }) => isMaster))
+            expect(findIdleAddress(osOf(model)), model.name).toBe(model.idleAddress);
+    });
+
+    it("finds none in each other BBC's OS", () => {
+        const others = allModels.filter((model) => !model.isMaster && !model.isAtom && !coProcessors.has(model));
+        for (const model of others)
+            expect(() => findIdleAddress(osOf(model)), model.name).toThrow("and has none. Give its idle address");
+    });
+
+    it("refuses an OS with two", () => {
+        const IdleLoop = [0x90, 0xfb, 0x24, 0xe6, 0x10];
+        const os = new Uint8Array(RomBankBytes);
+        os.set(IdleLoop, 0);
+        os.set(IdleLoop, 0x1000);
+        expect(() => findIdleAddress(os)).toThrow("and has 2, at &C002, &D002. Give its idle address");
     });
 });
 

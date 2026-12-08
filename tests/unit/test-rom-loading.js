@@ -51,6 +51,13 @@ describe("Cpu6502 extra ROM loading", () => {
             expect(pagedTitle(cpu)).toBe("BASIC");
         });
 
+        it("refuses an OS image with more sideways ROMs after it than it has sockets", async () => {
+            const cpu = new stock.Cpu(stock, { ...nullIo(), config: machineSpec() });
+            await expect(cpu.loadOs("master/mos3.20")).rejects.toThrow(
+                `roms/master/mos3.20 holds 7 sideways ROMs after its OS, more than the ${stock.name}'s 4 ROM sockets`,
+            );
+        });
+
         it("throws, starting no load, rather than load a ROM no ROMSEL value reaches", async () => {
             await expect(loadStock(["missing.rom", "ats-3.0.rom", "ample.rom"])).rejects.toThrow("Too many extra ROMs");
         });

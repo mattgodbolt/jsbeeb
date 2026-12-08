@@ -47,6 +47,7 @@ export function fake6502(model, opts = {}) {
             hasMidiInterface: opts.hasMidiInterface,
             hasAmxMouse: opts.hasAmxMouse,
             vdfsStore: opts.vdfsStore,
+            os: opts.os,
             bankRoms: opts.bankRoms,
             extraRoms: opts.extraRoms,
             keymap: opts.keymap,
