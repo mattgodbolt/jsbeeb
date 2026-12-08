@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { MachineSession } from "../../src/machine-session.js";
-import { findModel } from "../../src/models.js";
 import { NumRomBanks, RomBankBytes } from "../../src/6502.js";
 import { PromptSettleCycles } from "../../src/test-machine.js";
 import { BBC } from "../../src/keymap.js";
