@@ -83,8 +83,7 @@ function loadMedia(beeb, { disc1, disc2, tape, basic }) {
  * Builds a BBC Micro on `canvas`, loads its ROMs and `media`, boots it as `boot` says and, unless `start` is false,
  * starts it running. docs/embedding.md describes each option. What the machine says before this resolves is
  * dispatched on it in a task after, so a listener added once it resolves hears it. It rejects, having destroyed what
- * it built, when a ROM will not load. Aborting `signal` before it resolves destroys what it built and rejects with the
- * signal's reason; once it has resolved, the page owns the machine and the signal does nothing.
+ * it built, when a ROM will not load, or with `signal`'s reason when that is aborted before it resolves.
  *
  * @returns {Promise<import("./beeb.js").Beeb>}
  */

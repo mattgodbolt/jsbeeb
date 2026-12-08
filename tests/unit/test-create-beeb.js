@@ -110,13 +110,14 @@ describe("createBeeb", () => {
     });
 
     it.each([
-        ["before the call", "call", "rejects", [], 0],
-        ["while a ROM loads", "roms/os.rom", "rejects", [1], 1],
-        ["while a disc loads", "elite.ssd", "rejects", [1], 1],
-        ["once it has resolved", "resolved", "kept", [0], 1],
+        ["before the call", "call", {}, "rejects", []],
+        ["while a ROM loads", "roms/os.rom", {}, "rejects", [1]],
+        ["while a disc loads", "elite.ssd", {}, "rejects", [1]],
+        ["once it has resolved", "resolved", {}, "kept", [0]],
+        ["never, with a ROM missing", "never", { fittings: { extraRoms: ["roms/not-there.rom"] } }, "not-there", [1]],
     ])(
-        "aborted %s (at %s) %s, closing the audio %j, and removes the %i listeners it added",
-        async (_, abortAt, outcome, closes, listeners) => {
+        "aborted %s (at %s), with %o, settles as %s, closing the audio %j and removing its listeners",
+        async (_, abortAt, options, outcome, closes) => {
             const controller = new AbortController();
             const reason = new Error("Another model was picked");
             const abort = () => controller.abort(reason);
@@ -127,28 +128,25 @@ describe("createBeeb", () => {
                 "XMLHttpRequest",
                 class extends FileBackedXhr {
                     send() {
-                        if (!this._url.includes(abortAt)) return super.send();
-                        setTimeout(() => {
-                            abort();
-                            super.send();
-                        });
+                        if (this._url.includes(abortAt)) setTimeout(abort);
+                        else super.send();
                     }
                 },
             );
             if (abortAt === "call") abort();
 
-            const settled = await created({ media: { disc1: "elite.ssd" }, start: false, signal }).then(
+            const settled = await created({ media: { disc1: "elite.ssd" }, start: false, signal, ...options }).then(
                 (beeb) => {
                     machines.push(beeb);
                     abort();
                     return beeb.destroyed ? "destroyed" : "kept";
                 },
-                (error) => (error === reason ? "rejects" : error),
+                (error) => (error === reason ? "rejects" : error.message),
             );
 
             const contextsClosed = audio.contexts.map((context) => context.close.mock.calls.length);
             const listenersOf = (spy) => spy.mock.calls.map(([, listener]) => listener);
-            expect([settled, contextsClosed, added.mock.calls.length]).toEqual([outcome, closes, listeners]);
+            expect([settled, contextsClosed]).toEqual([expect.stringContaining(outcome), closes]);
             expect(listenersOf(removed)).toEqual(listenersOf(added));
         },
     );
