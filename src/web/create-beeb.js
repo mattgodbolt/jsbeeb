@@ -109,8 +109,8 @@ export async function createBeeb({
     const unknownMedia = Object.keys(media).filter((key) => !MediaOptions.includes(key));
     if (unknown.length) throw new Error(`Unknown createBeeb options: ${unknown.join(", ")}`);
     if (unknownMedia.length) throw new Error(`Unknown media: ${unknownMedia.join(", ")}`);
-    signal?.throwIfAborted();
     const machine = machineFor(model);
+    signal?.throwIfAborted();
     useAssets(assets);
     const { beeb, releaseReports } = buildMachine(
         {

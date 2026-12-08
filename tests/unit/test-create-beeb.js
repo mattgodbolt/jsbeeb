@@ -62,7 +62,10 @@ describe("createBeeb", () => {
 
     it.each([
         ["only a canvas", {}],
-        ["null for each option of its own", { model: null, media: null, boot: null, text: null, start: null }],
+        [
+            "null for each option of its own",
+            { model: null, media: null, boot: null, text: null, start: null, signal: null },
+        ],
     ])("boots a B to the prompt given %s", { timeout: PromptTimeoutMs }, async (_, options) => {
         const beeb = await kept(created(options));
         expect(beeb.model).toBe(findModel("B-DFS1.2"));
