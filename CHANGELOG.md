@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.31.0](https://github.com/mattgodbolt/jsbeeb/compare/v2.30.0...v2.31.0) (2026-12-08)
+
+
+### Features
+
+* buildMachine returns a Beeb, whose start, snapshot and restore are now initialise, saveSnapshot and loadSnapshot ([#2058](https://github.com/mattgodbolt/jsbeeb/issues/2058)) ([9389a9a](https://github.com/mattgodbolt/jsbeeb/commit/9389a9a4f7fd86f82e0ce3cb564fc17579e4e47a))
+* MachineSession boots an OS image of the caller's, waiting at its idle address ([#2084](https://github.com/mattgodbolt/jsbeeb/issues/2084)) ([a47a8b1](https://github.com/mattgodbolt/jsbeeb/commit/a47a8b18d9aa35f13257c1bf7acabe9cd37cad31))
+
+
+### Bug Fixes
+
+* a ROM named for a bank goes in before the fittings' ROMs, which fit around it ([#2085](https://github.com/mattgodbolt/jsbeeb/issues/2085)) ([025d23a](https://github.com/mattgodbolt/jsbeeb/commit/025d23aee67c9781935e92146604eb9001e758ec))
+* a save from a page with no sound chip restores where there is one ([#2073](https://github.com/mattgodbolt/jsbeeb/issues/2073)) ([b294d7d](https://github.com/mattgodbolt/jsbeeb/commit/b294d7d28d524bb72587e7c32661534f6be6164a))
+
 ## [2.30.0](https://github.com/mattgodbolt/jsbeeb/compare/v2.29.0...v2.30.0) (2026-12-07)
 
 
