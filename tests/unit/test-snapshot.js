@@ -11,6 +11,7 @@ import {
 import { DiscLayout } from "../../src/disc.js";
 import { CoProcessor, findModel, TEST_6502, TEST_65C12 } from "../../src/models.js";
 import { fake6502 } from "../../src/fake6502.js";
+import { FakeSoundChip } from "../../src/soundchip.js";
 import { ssdDisc } from "../helpers/disc-builders.js";
 import { RomBankBytes } from "../../src/6502.js";
 import { machineWithRealChips } from "./helpers.js";
@@ -105,6 +106,16 @@ describe("Snapshot coordinator", () => {
             loadDisc(restored);
 
             expect(() => restoreSnapshot(restored, model, snapshot)).not.toThrow();
+        });
+
+        it("restores a save from a machine without a sound chip into one with, silent", () => {
+            const saved = snapshotFromJSON(
+                snapshotToJSON(
+                    createSnapshot(machineWithRealChips(TEST_6502, { soundChip: new FakeSoundChip() }), model),
+                ),
+            );
+            restoreSnapshot(cpu, model, saved);
+            expect(cpu.soundChip.inspect().attenuation).toEqual([15, 15, 15, 15]);
         });
 
         it("drops an AMX mouse's move under way on restoring a snapshot from a machine without one", async () => {
