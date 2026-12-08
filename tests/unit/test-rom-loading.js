@@ -4,6 +4,7 @@ import { findModel, TEST_6502 } from "../../src/models.js";
 import { machineSpec, nullIo } from "../../src/machine-spec.js";
 import { fake6502 } from "../../src/fake6502.js";
 import * as loader from "../../src/loader.js";
+import { MemoryStore } from "../helpers/vdfs.js";
 
 const romTitle = (cpu, bank) => String.fromCharCode(...cpu.romBank(bank).subarray(9, 12));
 
@@ -120,12 +121,30 @@ describe("Cpu6502 ROM loading into a named bank", () => {
     });
 
     it.each([
-        ["B-DFS1.2", 15, {}, "BASIC.ROM"],
-        ["Master", 12, {}, "a ROM from roms/master/mos3.20"],
-        ["Master", 8, { econet: true }, "master/anfs-4.25.rom"],
-    ])("refuses a bank the %s fills already, a fitting's ROM included", async (modelName, bank, spec, holder) => {
-        await expect(load(modelName, { ...spec, bankRoms: [{ bank, rom: "ample.rom" }] })).rejects.toThrow(
+        ["B-DFS1.2", 15, "BASIC.ROM"],
+        ["Master", 12, "a ROM from roms/master/mos3.20"],
+    ])("refuses a bank the %s fills already", async (modelName, bank, holder) => {
+        await expect(load(modelName, { bankRoms: [{ bank, rom: "ample.rom" }] })).rejects.toThrow(
             `Can't load ample.rom into ROM bank ${bank}, which already holds ${holder}`,
+        );
+    });
+
+    it.each([
+        ["Master", "Econet's ANFS", { econet: true }, 8, 3, "Aco"],
+        ["Master", "VDFS", { vdfsStore: new MemoryStore() }, 8, 3, "VDF"],
+        ["B-stock", "the teletext adaptor's ATS", { hasTeletextAdaptor: true }, 15, 14, "ATS"],
+    ])("on the %s, fits %s around named bank %i, in the next free", async (modelName, _, spec, named, next, title) => {
+        const cpu = await load(modelName, { ...spec, bankRoms: [{ bank: named, rom: "ample.rom" }] });
+        expect([named, next].map((bank) => romTitle(cpu, bank))).toEqual(["AMP", title]);
+    });
+
+    it("refuses a fitting's ROM no bank is left for, naming it", async () => {
+        const bankRoms = [
+            { bank: 14, rom: "missing.rom" },
+            { bank: 15, rom: "ample.rom" },
+        ];
+        await expect(load("B-stock", { hasTeletextAdaptor: true, bankRoms })).rejects.toThrow(
+            "No free sideways ROM bank for ats-3.0.rom, a fitting's ROM",
         );
     });
 

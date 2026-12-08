@@ -83,7 +83,8 @@ export class MachineSession {
      *   flushVdfs() before looking at the folder after the BBC has written to it
      * @param {{bank: number, rom: string}[]} [opts.bankRoms] - sideways ROMs for the banks they name, as the page's
      *   `rom.N=`, skipping one with an empty name; initialise() throws for a bank the model has no socket for, one
-     *   the model or its fittings fill, or one named twice. One with the file name of a fitting's ROM replaces it
+     *   the model's own ROMs fill, or one named twice. The fittings' ROMs go in the highest banks left after them, and
+     *   one with the file name of a fitting's ROM replaces it
      * @param {{initial?: Record<number, number>}} [opts.cmos] - on a Master or Compact, `initial` sets CMOS bytes
      *   before the first reset, numbered from 0 as the MOS's `CMOSBytes`: on a Master the RTC register less &0E, on a
      *   Compact the EEPROM address. It goes over the model's defaults, and Econet's station number goes over it;

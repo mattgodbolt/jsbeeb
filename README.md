@@ -525,10 +525,10 @@ sudo rpm -i out/dist/jsbeeb-<version>.x86_64.rpm
   the bank it would have taken.
 - `rom.N=X` - loads ROM `X`, named as for `rom`, into sideways bank `N`, 0 to 15 (10 to 15 may also be written A to
   F), e.g. `model=Master&rom.7=github:mattgodbolt/xmos/original.rom`. If the model has sideways RAM in that bank, the
-  ROM goes into the RAM and can still be written. A bank that already holds a ROM, the model's own (BASIC, a filing
-  system) or one a fitted peripheral needs (Music 5000, teletext, Econet), cannot be named; the boot stops with an
-  error saying what is there. A ROM named with the file name of a fitted peripheral's replaces it, and the other
-  fittings' ROMs take the banks from there. The ROMs `rom` loads go in the banks left over. The stock BBC B
+  ROM goes into the RAM and can still be written. A bank that holds one of the model's own ROMs (BASIC, a filing
+  system) cannot be named; the boot stops with an error saying what is there. The ROMs fitted peripherals need
+  (Music 5000, teletext, Econet), and VDFS's, go in the highest banks left after the named ones, and a ROM named with
+  the file name of a peripheral's replaces it. The ROMs `rom` loads go in the banks left over. The stock BBC B
   (`model=B-stock`) has only four ROM sockets, banks 12 to 15, so it takes only those, and of them only the two AUX
   sockets, 14 and 15, that BASIC and the DFS leave empty.
 - `labels=X` - loads the label file at URL or path `X` (which must allow cross-site requests) so the debugger shows
