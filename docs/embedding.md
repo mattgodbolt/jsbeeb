@@ -61,6 +61,8 @@ await beeb.keyboard.type("RUN\n");
     that stop the Alt shortcuts of `input.shortcuts` from running; the page's typing fields by default);
   - `audio`, a `BeebAudio` from `createAudio()`; `assets`, the base URL of the built-in ROMs, discs and sounds;
     `archives` (`true`), whether `sth:`, `hfe:` and `bitshifters:` load from the public archives.
+  - `signal`, an `AbortSignal`: aborting it while `createBeeb` starts destroys what it built and rejects with the
+    signal's reason, as `fetch` does; once it has resolved the page owns the `Beeb`, and the signal does nothing.
   - It rejects, having destroyed what it built, when a ROM will not load. A disc or tape that fails does not stop it;
     that is a `mediaerror`.
   - With `start: false`, a machine already drawing on the same canvas in the same display mode carries on

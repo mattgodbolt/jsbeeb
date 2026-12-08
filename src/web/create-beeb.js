@@ -6,7 +6,7 @@ import { DefaultModel, findModel, legacyModel } from "../models.js";
 // Through a name, which Vite leaves alone; it would make a literal one an asset URL of its own.
 const PublicFolder = "../../public/";
 const DefaultAssets = new URL(PublicFolder, import.meta.url).href;
-export const CreateBeebOptions = [...TopLevelOptions, "media", "boot", "text", "start", "audio", "assets"];
+export const CreateBeebOptions = [...TopLevelOptions, "media", "boot", "text", "start", "audio", "assets", "signal"];
 export const MediaOptions = ["disc1", "disc2", "tape", "basic", "mmc"];
 
 /**
@@ -83,11 +83,24 @@ function loadMedia(beeb, { disc1, disc2, tape, basic }) {
  * Builds a BBC Micro on `canvas`, loads its ROMs and `media`, boots it as `boot` says and, unless `start` is false,
  * starts it running. docs/embedding.md describes each option. What the machine says before this resolves is
  * dispatched on it in a task after, so a listener added once it resolves hears it. It rejects, having destroyed what
- * it built, when a ROM will not load.
+ * it built, when a ROM will not load. Aborting `signal` before it resolves destroys what it built and rejects with the
+ * signal's reason; once it has resolved, the page owns the machine and the signal does nothing.
  *
  * @returns {Promise<import("./beeb.js").Beeb>}
  */
-export async function createBeeb({ model, media, boot, text, start, audio, assets, fittings, sound, ...options } = {}) {
+export async function createBeeb({
+    model,
+    media,
+    boot,
+    text,
+    start,
+    audio,
+    assets,
+    fittings,
+    sound,
+    signal,
+    ...options
+} = {}) {
     model ??= DefaultModel.name;
     media ??= {};
     boot ??= Boot.none;
@@ -97,6 +110,7 @@ export async function createBeeb({ model, media, boot, text, start, audio, asset
     const unknownMedia = Object.keys(media).filter((key) => !MediaOptions.includes(key));
     if (unknown.length) throw new Error(`Unknown createBeeb options: ${unknown.join(", ")}`);
     if (unknownMedia.length) throw new Error(`Unknown media: ${unknownMedia.join(", ")}`);
+    signal?.throwIfAborted();
     const machine = machineFor(model);
     useAssets(assets);
     const { beeb, releaseReports } = buildMachine(
@@ -108,14 +122,20 @@ export async function createBeeb({ model, media, boot, text, start, audio, asset
         },
         { holdReports: true },
     );
+    const destroy = () => beeb.destroy();
+    signal?.addEventListener("abort", destroy);
     try {
         await beeb.initialise({ mmcImage: media.mmc });
         await loadMedia(beeb, media);
+        signal?.throwIfAborted();
         beeb.boot(boot, { text });
         if (start) beeb.start();
     } catch (error) {
         beeb.destroy();
+        signal?.throwIfAborted();
         throw error;
+    } finally {
+        signal?.removeEventListener("abort", destroy);
     }
     setTimeout(releaseReports);
     return beeb;
