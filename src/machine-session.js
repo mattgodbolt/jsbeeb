@@ -20,7 +20,8 @@ import { StartSpinningEvent } from "./disc-drive.js";
 import { findModel } from "./models.js";
 import { PagedView, requireBank } from "./paging.js";
 import { hexbyte, hexword } from "./hex.js";
-import { copySnapshot } from "./6502.js";
+import { copySnapshot, RomBankBytes } from "./6502.js";
+import { crc32 } from "./archive.js";
 import { LandedEvent, PageHistory, ReplayHistory, finished, resetFromHost, snapshotCycle } from "./replay.js";
 import { recentInstructions } from "./instruction-trace.js";
 import { RewindBuffer } from "./rewind.js";
@@ -477,7 +478,7 @@ export class MachineSession {
      * @param {boolean} [opts.includeRoms=true] - carry the ROM contents too.
      *   Only safe to omit when restoring into a session built from the same
      *   model, which is then left with whatever ROMs it already had. The OS
-     *   is never carried: restore into a session with the same one.
+     *   is never carried, and restore() refuses a state from another one.
      */
     snapshot({ includeRoms = true } = {}) {
         return {
@@ -524,8 +525,9 @@ export class MachineSession {
 
     /**
      * What the session is fitted with, as a state records it: the model and co-processor, the Econet station (null
-     * without Econet), and whether it has a VideoNuLA, a teletext adaptor and VDFS. A state runs at any CPU
-     * multiplier, and a raw one carries its ROMs, so neither is a fitting here.
+     * without Econet), whether it has a VideoNuLA, a teletext adaptor and VDFS, and its OS, as the CRC-32 of the 16K,
+     * since no state carries it. A state runs at any CPU multiplier, and a raw one carries its sideways ROMs, so
+     * neither is a fitting here.
      */
     _fittings() {
         const cpu = this._machine.processor;
@@ -536,6 +538,9 @@ export class MachineSession {
             videoNula: !!cpu.video.ula.hasVideoNula,
             teletextAdaptor: cpu.hasTeletextAdaptor,
             vdfs: !!cpu.vdfs,
+            os: (crc32(cpu.ramRomOs.subarray(cpu.osOffset, cpu.osOffset + RomBankBytes)) >>> 0)
+                .toString(16)
+                .padStart(8, "0"),
         };
     }
 

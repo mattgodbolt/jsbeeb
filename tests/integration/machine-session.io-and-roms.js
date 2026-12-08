@@ -438,7 +438,7 @@ describe("MachineSession fittings", () => {
             {},
             "Master",
             {},
-            differs("model", "BBC B with 8271 \\(DFS 1\\.2\\)", "BBC Master 128 \\(DFS\\)"),
+            /saved with model BBC B with 8271 \(DFS 1\.2\), os \w+ but this session has model BBC Master 128 \(DFS\), os /,
             "Model mismatch",
         ],
         ["Master", { tube: true }, "Master", {}, differs("coProcessor", "Tube65C102", null), "Co-processor mismatch"],
@@ -446,6 +446,7 @@ describe("MachineSession fittings", () => {
         ["B-DFS1.2", { hasVideoNula: true }, "B-DFS1.2", {}, differs("videoNula", true, false)],
         ["B-DFS1.2", { hasTeletextAdaptor: true }, "B-DFS1.2", {}, differs("teletextAdaptor", true, false)],
         ["B-DFS1.2", { vdfsFolder: tmpdir() }, "B-DFS1.2", {}, differs("vdfs", true, false)],
+        ["B-DFS1.2", { os: "os01.rom" }, "B-DFS1.2", {}, differs("os", "[0-9a-f]{8}", "[0-9a-f]{8}")],
     ])(
         "refuses a %s's state given %o in a %s given %o, raw or from a file, changing nothing",
         async (fromModel, from, intoModel, into, why, fileWhy = why) => {
