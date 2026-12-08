@@ -525,9 +525,9 @@ export class MachineSession {
 
     /**
      * What the session is fitted with, as a state records it: the model and co-processor, the Econet station (null
-     * without Econet), whether it has a VideoNuLA, a teletext adaptor and VDFS, and its OS, as the CRC-32 of the 16K,
-     * since no state carries it. A state runs at any CPU multiplier, and a raw one carries its sideways ROMs, so
-     * neither is a fitting here.
+     * without Econet), whether it has a VideoNuLA, a teletext adaptor and VDFS, and the CRC-32 of its 16K OS, which
+     * no state carries. A state runs at any CPU multiplier, so that is not a fitting. Nor are the sideways ROMs: a raw
+     * state carries them, and a file, like the page's, neither carries nor checks them.
      */
     _fittings() {
         const cpu = this._machine.processor;
@@ -538,9 +538,7 @@ export class MachineSession {
             videoNula: !!cpu.video.ula.hasVideoNula,
             teletextAdaptor: cpu.hasTeletextAdaptor,
             vdfs: !!cpu.vdfs,
-            os: (crc32(cpu.ramRomOs.subarray(cpu.osOffset, cpu.osOffset + RomBankBytes)) >>> 0)
-                .toString(16)
-                .padStart(8, "0"),
+            os: crc32(cpu.ramRomOs.subarray(cpu.osOffset, cpu.osOffset + RomBankBytes)),
         };
     }
 
