@@ -1,7 +1,13 @@
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { MachineSession } from "../../src/machine-session.js";
+import { findModel } from "../../src/models.js";
+import { NumRomBanks, RomBankBytes } from "../../src/6502.js";
+import { PromptSettleCycles } from "../../src/test-machine.js";
 import { BBC } from "../../src/keymap.js";
 import { RepoRoot } from "./helpers.js";
 import { BootTimeout, CyclesPerSecond, bootedSession } from "../helpers/machine-session.js";
@@ -139,10 +145,14 @@ describe("MachineSession Econet", () => {
     });
 });
 
-describe("MachineSession sideways ROMs", () => {
-    const RomTitle = 0x8009;
-    const titleIn = (session, bank) => String.fromCharCode(...session.readMemory(RomTitle, 3, { bank }));
+const RomStart = 0x8000;
+const RomTitleOffset = 9;
+const RomHeaderBytes = 64;
+/** A sideways ROM's title, from its header. */
+const titleOf = (rom) => String.fromCharCode(...rom.slice(RomTitleOffset, rom.indexOf(0, RomTitleOffset)));
+const titleIn = (session, bank) => titleOf(session.readMemory(RomStart, RomHeaderBytes, { bank }));
 
+describe("MachineSession sideways ROMs", () => {
     it(
         "loads a bank ROM into its bank and an extra ROM into the highest free one, and *HELP lists both",
         async () => {
@@ -150,7 +160,7 @@ describe("MachineSession sideways ROMs", () => {
                 bankRoms: [{ bank: 7, rom: "ample.rom" }],
                 extraRoms: ["ats-3.0.rom"],
             });
-            expect([titleIn(session, 7), titleIn(session, 13)]).toEqual(["AMP", "ATS"]);
+            expect([titleIn(session, 7), titleIn(session, 13)]).toEqual(["AMPLE", "ATS"]);
             await session.type("*HELP");
             await session.runFor(CyclesPerSecond);
             const { screenText } = session.drainOutput();
@@ -161,9 +171,14 @@ describe("MachineSession sideways ROMs", () => {
         BootTimeout,
     );
 
-    it("skips an empty ROM name, as the page does", async () => {
-        const session = new MachineSession("B-DFS1.2", { extraRoms: [""], bankRoms: [{ bank: 7, rom: "" }] });
+    it("skips an empty ROM name, as the page does, and takes an empty OS name as the model's", async () => {
+        const session = new MachineSession("B-DFS1.2", {
+            extraRoms: [""],
+            bankRoms: [{ bank: 7, rom: "" }],
+            os: "",
+        });
         await expect(session.initialise()).resolves.toBeUndefined();
+        expect(session.idleAddress).toBe(findModel("B-DFS1.2").idleAddress);
         session.destroy();
     });
 
@@ -171,6 +186,155 @@ describe("MachineSession sideways ROMs", () => {
         const session = new MachineSession("B-DFS1.2", { bankRoms: [{ bank: 15, rom: "ample.rom" }] });
         await expect(session.initialise()).rejects.toThrow(
             "Can't load ample.rom into ROM bank 15, which already holds BASIC.ROM",
+        );
+    });
+});
+
+describe("MachineSession OS image", () => {
+    const Changed = "X".charCodeAt(0);
+    let folder;
+    beforeEach(async () => {
+        folder = await mkdtemp(path.join(tmpdir(), "os-image-"));
+    });
+    afterEach(async () => {
+        await rm(folder, { recursive: true, force: true });
+    });
+
+    const fileRef = async (name, bytes) => {
+        const file = path.join(folder, name);
+        await writeFile(file, bytes);
+        return pathToFileURL(file).href;
+    };
+    // The model's own image with its banner and every bank ROM's title changed, so that what loads can be told from
+    // what the model would load anyway; banks are numbered from the first the image fills.
+    function changedImage(modelName, banner) {
+        const image = Uint8Array.from(readFileSync(path.join(RepoRoot, "public/roms", findModel(modelName).os[0])));
+        const os = image.subarray(0, RomBankBytes);
+        const at = Buffer.from(os).indexOf(banner);
+        expect(at, `${banner} in ${modelName}'s OS`).toBeGreaterThanOrEqual(0);
+        os[at] = Changed;
+        const firstBank = NumRomBanks - (image.length / RomBankBytes - 1);
+        const banks = [];
+        for (let bank = firstBank; bank < NumRomBanks; ++bank) {
+            const rom = image.subarray((bank - firstBank + 1) * RomBankBytes, (bank - firstBank + 2) * RomBankBytes);
+            rom[RomTitleOffset] = Changed;
+            banks.push({ bank, rom });
+        }
+        return { image, os, banks, banner: `X${banner.slice(1)}` };
+    }
+
+    async function expectChangedRomsBooted(session, { banner, banks }) {
+        const { screenText } = await session.boot(30);
+        expect(screenText).toContain(banner);
+        expect(screenText).toContain("XASIC");
+        await session.type("*ROMS");
+        const roms = (await session.runUntilPrompt(30)).screenText;
+        for (const { bank, rom } of banks) {
+            expect(titleIn(session, bank), `bank ${bank}`).toBe(titleOf(rom));
+            expect(roms).toContain(titleOf(rom));
+        }
+    }
+
+    it.each(["Master", "MasterCompact"])(
+        "loads a whole %s OS image, its bank ROMs with it",
+        async (modelName) => {
+            const changed = changedImage(modelName, "Acorn MOS");
+            const session = new MachineSession(modelName, { os: await fileRef("os", changed.image) });
+            await session.initialise();
+            await expectChangedRomsBooted(session, changed);
+            session.destroy();
+        },
+        BootTimeout,
+    );
+
+    it.each(["Master", "MasterCompact"])(
+        "loads a 16K %s OS, with its bank ROMs given",
+        async (modelName) => {
+            const changed = changedImage(modelName, "Acorn MOS");
+            const bankRoms = await Promise.all(
+                changed.banks.map(async ({ bank, rom }) => ({ bank, rom: await fileRef(`bank${bank}`, rom) })),
+            );
+            const session = new MachineSession(modelName, { os: await fileRef("os", changed.os), bankRoms });
+            await session.initialise();
+            await expectChangedRomsBooted(session, changed);
+            session.destroy();
+        },
+        BootTimeout,
+    );
+
+    it("refuses a bank ROM for a bank the OS image fills", async () => {
+        const os = await fileRef("os", changedImage("Master", "Acorn MOS").image);
+        const session = new MachineSession("Master", { os, bankRoms: [{ bank: 15, rom: "ample.rom" }] });
+        await expect(session.initialise()).rejects.toThrow(
+            `Can't load ample.rom into ROM bank 15, which already holds a ROM from ${os}`,
+        );
+    });
+
+    // BASIC's language entry: the MOS enters it once on the way to the prompt, and again after a BREAK.
+    const BasicEntry = 0x8000;
+    // A run stops at the end of the instruction that reaches its target, a few cycles past it at most.
+    const RunOvershootCycles = 8;
+    const expectSettledAfter = (session, entered) => {
+        expect(session.elapsedCycles - entered).toBeGreaterThanOrEqual(PromptSettleCycles);
+        expect(session.elapsedCycles - entered).toBeLessThan(PromptSettleCycles + RunOvershootCycles);
+    };
+
+    it.each(["Master", "MasterCompact"])(
+        "on the %s, runs to the idle address given, not the model's",
+        async (modelName) => {
+            const session = new MachineSession(modelName, { idleAddress: BasicEntry });
+            await session.initialise();
+            let entered;
+            session.onExecute((pc) => {
+                if (pc === BasicEntry) entered = session.elapsedCycles;
+            });
+            await session.boot(30);
+            expectSettledAfter(session, entered);
+            session.reset(false);
+            await session.runUntilPrompt(30);
+            expectSettledAfter(session, entered);
+            session.destroy();
+        },
+        BootTimeout,
+    );
+
+    it("finds the idle address in the OS given", async () => {
+        const session = new MachineSession("Master", {
+            os: await fileRef("os", changedImage("MasterCompact", "Acorn MOS").os),
+        });
+        await session.initialise();
+        expect(session.idleAddress).toBe(findModel("MasterCompact").idleAddress);
+        session.destroy();
+    });
+
+    it(
+        "boots an OS with no idle loop to find only once given its idle address",
+        async () => {
+            const { os } = changedImage("B-DFS1.2", "BBC Computer");
+            const ref = await fileRef("os", os);
+            const unbootable = new MachineSession("B-DFS1.2", { os: ref });
+            await unbootable.initialise();
+            await expect(unbootable.boot(30)).rejects.toThrow("Can't find where the OS waits for a key");
+            unbootable.destroy();
+
+            const session = new MachineSession("B-DFS1.2", { os: ref, idleAddress: findModel("B-DFS1.2").idleAddress });
+            await session.initialise();
+            const { screenText } = await session.boot(30);
+            expect(screenText).toContain("XBC Computer");
+            expect(screenText).toContain("Acorn DFS");
+            session.destroy();
+        },
+        BootTimeout,
+    );
+
+    it("refuses an OS for the Atom", async () => {
+        const session = new MachineSession("Atom", { os: "os.rom" });
+        await expect(session.initialise()).rejects.toThrow("The Atom's OS cannot be replaced");
+    });
+
+    it.each([-1, 0x10000, 1.5, "&8000"])("refuses an idle address of %s", (idleAddress) => {
+        expect(() => new MachineSession("Master", { idleAddress })).toThrow(
+            `Idle address ${idleAddress} is not an address`,
         );
     });
 });

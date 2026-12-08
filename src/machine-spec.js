@@ -33,6 +33,7 @@ const SpecDefaults = {
     midiAddress: 0xfc00,
     midiInterrupt: MidiInterrupt.none,
     midiOutput: null,
+    os: null,
     bankRoms: [],
     extraRoms: [],
     userPort: NullUserPort,
