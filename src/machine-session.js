@@ -83,7 +83,8 @@ export class MachineSession {
      *   flushVdfs() before looking at the folder after the BBC has written to it
      * @param {{bank: number, rom: string}[]} [opts.bankRoms] - sideways ROMs for the banks they name, as the page's
      *   `rom.N=`, skipping one with an empty name; initialise() throws for a bank the model has no socket for, one
-     *   the model or its fittings fill, or one named twice. One with the file name of a fitting's ROM replaces it
+     *   the OS image or the model's other ROMs fill, or one named twice. The fittings' ROMs go in the highest banks
+     *   left after them, and one with the file name of a fitting's ROM replaces it
      * @param {string} [opts.os] - an OS image in place of the model's, named as a ROM is: 16K, or followed by ROMs for
      *   the top sideways banks, as jsbeeb's own OS files are (a Master 128's fills banks 9 to 15, a Compact's 13 to
      *   15). The model's other ROMs still load. An empty name is the model's OS. Not on the Atom

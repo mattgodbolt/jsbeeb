@@ -1611,10 +1611,9 @@ export class Cpu6502 extends Base6502 {
 
     /**
      * Loads the OS and then the model's sideways ROMs into the highest free banks, in order, an empty name leaving its
-     * socket empty. The fittings' ROMs follow (as `romsForFittings` picks them, an extra ROM of the same name among
-     * them), into the empty sockets before any lower bank; then each of the config's `bankRoms` goes into the bank it
-     * names, which must be free after those and named only once, and the other extra ROMs into the empty sockets and
-     * highest banks left.
+     * socket empty. Each of the config's `bankRoms` follows, into the bank it names, which must be free after those and
+     * named only once. Then the fittings' ROMs (as `romsForFittings` picks them, an extra ROM of the same name among
+     * them) and the other extra ROMs go into the empty sockets and highest banks left.
      */
     async loadOs(os, ...modelRoms) {
         const source = romSource(os);
@@ -1641,10 +1640,10 @@ export class Cpu6502 extends Base6502 {
         const placed = [];
         const place = (bank, rom) => placed.push({ bank, rom });
         const lowestBank = NumRomBanks - romSockets;
-        const nextFreeBank = (isTaken) => {
+        const nextFreeBank = (isTaken, noneLeft = "Too many extra ROMs (no free sideways ROM banks)") => {
             romIndex--;
             while (isTaken(romIndex)) romIndex--;
-            if (romIndex < lowestBank) throw new Error("Too many extra ROMs (no free sideways ROM banks)");
+            if (romIndex < lowestBank) throw new Error(noneLeft);
             return romIndex;
         };
         const isRam = (bank) => this.model.swram[bank];
@@ -1659,20 +1658,6 @@ export class Cpu6502 extends Base6502 {
             place(bank, rom);
         }
         const { hasMusic5000, hasTeletextAdaptor, bankRoms } = this.config;
-        const { fittedRoms, extraRoms } = romsForFittings({
-            model: this.model,
-            hasEconet: !!this.econet,
-            hasMusic5000,
-            hasTeletextAdaptor,
-            modelRoms,
-            bankRoms,
-            extraRoms: this.config.extraRoms,
-        });
-        for (const rom of [...fittedRoms, ...(this.vdfs ? [VdfsRom] : [])]) {
-            const bank = emptySockets.length ? emptySockets.shift() : nextFreeBank(isRam);
-            filledBy.set(bank, rom);
-            place(bank, rom);
-        }
         for (const { bank, rom } of bankRoms) {
             if (bank < lowestBank || bank >= NumRomBanks)
                 throw new Error(
@@ -1686,6 +1671,22 @@ export class Cpu6502 extends Base6502 {
         const isNamed = (bank) => bankRoms.some((named) => named.bank === bank);
         emptySockets = emptySockets.filter((bank) => !isNamed(bank));
         const isRamOrNamed = (bank) => isRam(bank) || isNamed(bank);
+        const { fittedRoms, extraRoms } = romsForFittings({
+            model: this.model,
+            hasEconet: !!this.econet,
+            hasMusic5000,
+            hasTeletextAdaptor,
+            modelRoms,
+            bankRoms,
+            extraRoms: this.config.extraRoms,
+        });
+        for (const rom of [...fittedRoms, ...(this.vdfs ? [VdfsRom] : [])])
+            place(
+                emptySockets.length
+                    ? emptySockets.shift()
+                    : nextFreeBank(isRamOrNamed, `No free sideways ROM bank for ${rom}, a fitting's ROM`),
+                rom,
+            );
         for (const rom of extraRoms)
             place(emptySockets.length ? emptySockets.shift() : nextFreeBank(isRamOrNamed), rom);
         await Promise.all(placed.map(({ bank, rom }) => this.loadRom(rom, this.romOffset + bank * RomBankBytes)));

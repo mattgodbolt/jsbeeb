@@ -4,6 +4,7 @@ import { findModel, TEST_6502 } from "../../src/models.js";
 import { machineSpec, nullIo } from "../../src/machine-spec.js";
 import { fake6502 } from "../../src/fake6502.js";
 import * as loader from "../../src/loader.js";
+import { MemoryStore } from "../helpers/vdfs.js";
 
 const romTitle = (cpu, bank) => String.fromCharCode(...cpu.romBank(bank).subarray(9, 12));
 
@@ -127,13 +128,36 @@ describe("Cpu6502 ROM loading into a named bank", () => {
     });
 
     it.each([
-        ["B-DFS1.2", 15, {}, "BASIC.ROM"],
-        ["Master", 12, {}, "a ROM from roms/master/mos3.20"],
-        ["Master", 8, { econet: true }, "master/anfs-4.25.rom"],
-    ])("refuses a bank the %s fills already, a fitting's ROM included", async (modelName, bank, spec, holder) => {
-        await expect(load(modelName, { ...spec, bankRoms: [{ bank, rom: "ample.rom" }] })).rejects.toThrow(
+        ["B-DFS1.2", 15, "BASIC.ROM"],
+        ["Master", 12, "a ROM from roms/master/mos3.20"],
+    ])("refuses a bank the %s fills already", async (modelName, bank, holder) => {
+        await expect(load(modelName, { bankRoms: [{ bank, rom: "ample.rom" }] })).rejects.toThrow(
             `Can't load ample.rom into ROM bank ${bank}, which already holds ${holder}`,
         );
+    });
+
+    it.each([
+        ["Master", "Econet's ANFS", 8, 3, { econet: true }, "Aco"],
+        ["Master", "VDFS", 8, 3, { vdfsStore: new MemoryStore() }, "VDF"],
+        ["B-stock", "the teletext adaptor's ATS", 15, 14, { hasTeletextAdaptor: true }, "ATS"],
+    ])("on the %s, fits %s around named bank %i, in bank %i", async (modelName, _, named, next, spec, title) => {
+        const cpu = await load(modelName, { ...spec, bankRoms: [{ bank: named, rom: "ample.rom" }] });
+        expect([named, next].map((bank) => romTitle(cpu, bank))).toEqual(["AMP", title]);
+    });
+
+    it.each([
+        [
+            "after the named banks",
+            { hasTeletextAdaptor: true, bankRoms: [14, 15].map((bank) => ({ bank, rom: "missing.rom" })) },
+            "ats-3.0.rom",
+        ],
+        [
+            "after the other fittings",
+            { hasMusic5000: true, hasTeletextAdaptor: true, vdfsStore: new MemoryStore() },
+            "vdfs.rom",
+        ],
+    ])("refuses a fitting's ROM no bank is left for %s, naming it", async (_, spec, rom) => {
+        await expect(load("B-stock", spec)).rejects.toThrow(`No free sideways ROM bank for ${rom}, a fitting's ROM`);
     });
 
     it("refuses bank 16, which no ROMSEL value names", async () => {
