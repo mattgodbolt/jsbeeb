@@ -383,10 +383,12 @@ export class MachineSession {
     /**
      * Reset the machine.
      * @param {boolean | {hard?: boolean}} [options=true] - true for a power-on reset, false for a soft one; or, as a
-     *   web `Beeb` takes it, `{ hard }`, which is soft unless `hard` is true
+     *   web `Beeb` takes it, `{ hard }`, which is soft unless `hard` is true, and also cancels any typing
      */
     reset(options = true) {
-        const { hard = false } = typeof options === "object" ? options : { hard: options };
+        const likeBeeb = typeof options === "object";
+        const hard = likeBeeb ? options?.hard : options;
+        if (likeBeeb) this.cancelTyping();
         resetFromHost(this._machine.processor, hard);
         if (hard) this._restartHistory();
         this._pendingOutput = [];
@@ -1075,10 +1077,13 @@ export class MachineSession {
         return urlNamed ? { ...resolved, name: basename(fileURLToPath(ref)) } : resolved;
     }
 
+    _requireDrive(drive) {
+        if (!this._machine.processor.fdc.drives[drive]) throw new RangeError(`This machine has no drive ${drive}`);
+    }
+
     _putDisc(drive, disc, ref) {
-        const { fdc, model } = this._machine.processor;
-        if (!model.hasDiscDrives || !fdc.drives[drive]) throw new RangeError(`This machine has no drive ${drive}`);
-        fdc.loadDisc(drive, disc);
+        this._requireDrive(drive);
+        this._machine.processor.fdc.loadDisc(drive, disc);
         this._discRefs[drive] = ref;
         this._machine.processor.inputLog?.refuse(`a disc change in drive ${drive}`);
     }

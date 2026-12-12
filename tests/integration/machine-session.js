@@ -4,6 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { copyFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
+import { gunzipSync } from "node:zlib";
 import { MachineSession, MaxLoggedHits } from "../../src/machine-session.js";
 import { BBC, KeyLayout, keyCodes } from "../../src/keymap.js";
 import { ATOM } from "../../src/keymap-atom.js";
@@ -1056,6 +1057,7 @@ describe("MachineSession keyboard and media facets", () => {
         await rm(folder, { recursive: true });
     });
 
+    const bufferOf = (file) => new Uint8Array(readFileSync(path.join(RepoRoot, file))).buffer;
     const held = (session) => session.heldKeys();
     const screen = async (session) => (await session.runUntilPrompt(30)).screenText;
     const saved = (session) => session.saveSnapshot().media;
@@ -1120,7 +1122,19 @@ describe("MachineSession keyboard and media facets", () => {
             screen,
         ],
         [
-            "media.loadBasic by reference, run",
+            "media.loadBasic from a string, its reference, not run",
+            async (s) => {
+                await s.media.loadBasic(pathToFileURL(programFile).href);
+                await s.type("LIST");
+            },
+            async (s) => {
+                await s.loadBasic(Program);
+                await s.type("LIST");
+            },
+            screen,
+        ],
+        [
+            "media.loadBasic from { ref }, run",
             (s) => s.media.loadBasic({ ref: pathToFileURL(programFile).href }, { run: true }),
             async (s) => {
                 await s.loadBasic(Program);
@@ -1164,27 +1178,47 @@ describe("MachineSession keyboard and media facets", () => {
         expect((await byFacet.runUntilPrompt()).screenText).toContain("42");
     });
 
+    it("keeps its own copy of a tape given as an ArrayBuffer", async () => {
+        const session = await bootedSession();
+        const bytes = gunzipSync(readFileSync(WelcomeTape));
+        const { buffer } = new Uint8Array(bytes);
+        await session.media.loadTape({ name: "Welcome.uef", bytes: buffer });
+        new Uint8Array(buffer).fill(0);
+        await session.type("*TAPE");
+        await session.type("*CAT");
+        await session.runFor(30 * CyclesPerSecond);
+        expect(session.drainOutput().screenText).toContain("INTRO");
+        session.destroy();
+    });
+
     it("refuses a drive the machine does not have", async () => {
         const noDrive = new RangeError("This machine has no drive 2");
-        await expect(byFacet.media.loadDisc("elite.ssd", { drive: 2 })).rejects.toThrow(noDrive);
+        await expect(byFacet.media.loadDisc("no-such.ssd", { drive: 2 })).rejects.toThrow(noDrive);
         expect(() => byFacet.media.ejectDisc(2)).toThrow(noDrive);
+    });
+
+    it("cancels typing on a reset({ hard }), as a Beeb does", async () => {
+        await typeUntilEcho(byFacet, (text) => byFacet.keyboard.type(text));
+        byFacet.reset({ hard: false });
+        expect(byFacet.keyboard.typing).toBe(false);
+        await byFacet.runUntilPrompt();
     });
 
     it("names what it loaded, ejects it, and maps keys through the layout it is given", async () => {
         const session = byFacet;
-        const zip = { name: "test-ssd.zip", bytes: readFileSync(path.join(RepoRoot, "tests/unit/zip/test-ssd.zip")) };
+        const zip = { name: "test-ssd.zip", bytes: bufferOf("tests/unit/zip/test-ssd.zip") };
         const spacedTape = path.join(folder, "My Tape.uef");
         await copyFile(WelcomeTape, spacedTape);
         expect(await session.media.loadDisc(zip, { drive: 1 })).toEqual({
             name: "test.ssd",
-            ref: undefined,
+            ref: null,
             ignored: [],
         });
         expect(await session.media.loadDisc("elite.ssd")).toEqual({ name: "elite.ssd", ref: "elite.ssd", ignored: [] });
         const tapeRef = pathToFileURL(spacedTape).href;
         expect(await session.media.loadTape(tapeRef)).toEqual({ name: "My Tape.uef", ref: tapeRef, ignored: [] });
-        const tape = { name: "Welcome.uef", bytes: new Uint8Array(readFileSync(WelcomeTape)).buffer };
-        expect(await session.media.loadTape(tape)).toEqual({ name: "Welcome.uef", ref: undefined, ignored: [] });
+        const tape = { name: "Welcome.uef", bytes: bufferOf("public/tapes/Welcome.uef") };
+        expect(await session.media.loadTape(tape)).toEqual({ name: "Welcome.uef", ref: null, ignored: [] });
         session.media.ejectDisc();
         session.media.ejectDisc(1);
         expect(saved(session)).toBeUndefined();

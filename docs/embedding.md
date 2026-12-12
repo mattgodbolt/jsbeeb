@@ -93,16 +93,22 @@ await beeb.keyboard.type("RUN\n");
     `Uint8Array`. These loads reject when they fail, and fire no `mediaerror`.
 - `MachineSession` takes the same facets in tier 1, `session.keyboard` and `session.media`, beside the methods it has
   now, which stay. They take and do what a `Beeb`'s do, except:
-  - `type()` runs the machine until the last key is up, and a breakpoint that stops it leaves the rest to be typed;
+  - `type()` runs the machine until the last key is up. A breakpoint that stops it leaves the rest to be typed, and
+    typing that is cancelled resolves where a `Beeb`'s rejects;
   - `keyDown` and `keyUp` take only a `KeyboardEvent.code`, so the natural layout is refused, and throw for one they do
     not know or while text is being typed. `keyDownRaw`, `keyUpRaw` and `held` use matrix positions;
-  - `loadDisc` and `loadTape` also give `ignored`, the other images a zip held, which a `Beeb` tells as a `notice`.
+  - `loadDisc` and `loadTape` also give `ignored`, the other images a zip held, which a `Beeb` tells as a `notice`, and
+    their `ref` is null for bytes, where a `Beeb` keeps the file for the page and gives a `session:` reference. Of two
+    loads into one drive at once the last to finish wins, where a `Beeb` keeps the one asked for last;
+  - `loadBasic` writes the program into memory at once, so call it after `boot()`, where a `Beeb` waits for the OS to
+    be idle. With `run` it also runs the machine until RUN has been typed.
 - `MachineSession` also has `fittings` and `cmos: { initial }` options; `session.model`, `session.coProcessor`,
   `session.cyclesPerSecond` (the model's clock speed times `cpuMultiplier`) and `session.processor`, whose members may
-  change in any release; `keepHistory()`, which by default keeps as much history as the page does; `saveSnapshot()` for
-  the Atom too, with `saveSnapshotFile()` and `loadSnapshotFile()` for the file itself; and `restore()` and
-  `loadSnapshot()`, which refuse a state saved with different fittings. `reset({ hard })` is a `Beeb`'s, but `reset()`
-  is a hard reset, as it always was. Its model is a name `findModel` knows, not one of the site's older ones.
+  change in any release; `keepHistory()`, which by default keeps as much history as the page does; `saveSnapshot()`
+  for the Atom too, with `saveSnapshotFile()` and `loadSnapshotFile()` for the file itself; and `restore()` and
+  `loadSnapshot()`, which refuse a state saved with different fittings. `reset({ hard })` does what a `Beeb`'s does,
+  but `reset()` is a hard reset, as it always was, and like `reset(true)` and `reset(false)` leaves any typing
+  pending. Its model is a name `findModel` knows, not one of the site's older ones.
 - Events: `notice`, `error`, `mediaerror`, `audiostate`, `lights` and `reset`, each an exported class whose static type
   is its name. `reset` (`ResetEvent`) was `machine-reset` before tier 1. `error` (`MachineErrorEvent`) carries an
   exception the emulator threw while running the machine. The machine has stopped by the time it is dispatched. With no

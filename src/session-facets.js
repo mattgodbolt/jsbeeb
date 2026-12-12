@@ -79,6 +79,9 @@ export class SessionKeyboard {
     }
 }
 
+/** A copy of an ArrayBuffer or Uint8Array, as the caller may go on to reuse theirs. */
+const copyOf = (bytes) => new Uint8Array(bytes).slice();
+
 /**
  * `session.media`: the same members as a web `Beeb`'s `media`. A disc or tape source is either a reference, as the
  * session's `loadDiscImage` takes, or `{ name, bytes }`. If it is a zip, the image inside it is used.
@@ -90,26 +93,27 @@ export class SessionMedia {
 
     /**
      * Puts a disc in `drive`. A disc loaded from bytes is embedded in save files, as one read from a path is.
-     * @returns {Promise<{name: string, ref: string|undefined, ignored: string[]}>} `ref` is undefined for bytes
+     * @returns {Promise<{name: string, ref: string|null, ignored: string[]}>} `ref` is null for bytes
      */
     async loadDisc(source, { drive = 0 } = {}) {
+        this._session._requireDrive(drive);
         if (typeof source === "string") return { ...(await this._session.loadDiscImage(source, drive)), ref: source };
-        const { name, data, ignored } = await openIfZip(source.name, new Uint8Array(source.bytes));
+        const { name, data, ignored } = await openIfZip(source.name, copyOf(source.bytes));
         this._session._putDisc(drive, embeddedDisc(name, data), undefined);
-        return { name, ref: undefined, ignored };
+        return { name, ref: null, ignored };
     }
 
     /**
      * Puts a tape in the recorder and presses PLAY.
-     * @returns {Promise<{name: string, ref: string|undefined, ignored: string[]}>} `ref` is undefined for bytes
+     * @returns {Promise<{name: string, ref: string|null, ignored: string[]}>} `ref` is null for bytes
      */
     async loadTape(source) {
         const { name, data, ignored } =
             typeof source === "string"
                 ? await this._session._resolveMedia("tape", source)
-                : await openIfZip(source.name, new Uint8Array(source.bytes));
+                : await openIfZip(source.name, copyOf(source.bytes));
         await this._session.loadTape(name, data);
-        return { name, ref: typeof source === "string" ? source : undefined, ignored };
+        return { name, ref: typeof source === "string" ? source : null, ignored };
     }
 
     ejectDisc(drive = 0) {
@@ -123,7 +127,7 @@ export class SessionMedia {
     }
 
     /**
-     * Loads a BASIC program into memory and, with `run`, types RUN.
+     * Writes a BASIC program into memory at once, so the machine must have booted, and with `run` types RUN.
      * @param {string | {ref: string} | {text: string}} source - the program's text, or a reference to it, which a
      *   string always is: an `http:`, `https:` or `file:` URL, or a path, looked for in the repository's `public/`
      *   folder and then in its root
