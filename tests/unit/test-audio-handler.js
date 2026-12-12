@@ -608,7 +608,8 @@ describe("AudioHandler", () => {
 
         expect(states).toEqual([]);
         expect(handler.failure).toBe("This browser has no Web Audio");
-        expect([createAudio().state, createAudio().reason]).toEqual(["failed", "this browser has no Web Audio"]);
+        const { state, reason } = createAudio();
+        expect([state, reason]).toEqual(["failed", "this browser has no Web Audio"]);
         await expect(handler.ready).resolves.toBe("unavailable");
     });
 
