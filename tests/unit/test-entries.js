@@ -7,7 +7,6 @@ import { build, createLogger } from "vite";
 import { describe, expect, it } from "vitest";
 
 import * as basic from "../../src/exports/basic.js";
-import * as disc from "../../src/exports/disc.js";
 import * as keymap from "../../src/exports/keymap.js";
 import * as main from "../../src/index.js";
 import * as web from "../../src/web/index.js";
@@ -148,17 +147,15 @@ describe("the other entries", () => {
                 "readReportedError",
                 "readResidentIntegers",
                 "readVariables",
-                "readWait",
                 "romTitle",
             ],
         ],
-        ["jsbeeb/disc", disc, ["DiscLayout", "discFor", "toSsdOrDsd"]],
         ["jsbeeb/keymap", keymap, ["ATOM", "BBC", "KeyLayout", "keyCodes"]],
     ])("%s exports what it is pinned to", (_, entry, names) => {
         expect(Object.keys(entry).sort()).toEqual(names);
     });
 
-    it.each(["basic", "disc", "keymap"])("jsbeeb/%s reaches nothing a browser cannot run", (name) => {
+    it.each(["basic", "keymap"])("jsbeeb/%s reaches nothing a browser cannot run", (name) => {
         expect(browserBreaches(importGraph(`src/exports/${name}.js`))).toEqual([]);
     });
 

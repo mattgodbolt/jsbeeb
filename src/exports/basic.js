@@ -17,7 +17,6 @@ export {
     readReportedError,
     readResidentIntegers,
     readVariables,
-    readWait,
     romTitle,
     TextPointerBase,
     TextPointerOffset,

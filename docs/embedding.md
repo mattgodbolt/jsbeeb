@@ -5,6 +5,25 @@ URL; an iframe of `/player/`, which shows only the screen; or the `jsbeeb/web` l
 page's own canvas. Design is what we are building to; Steps is how we get there. Once the steps are done, this becomes
 the guide.
 
+## Who it is for
+
+Each step below is there for one of these. Check this list before dropping one.
+
+- A classroom web app (#1899), bundled with its own build and written in TypeScript: several machines on a page, each
+  shut down completely; one set of options; errors and notices for the page to show; snapshots kept on its own server;
+  live sessions shared through that server; ROMs that come before the model's own; types; built-in ROMs that its bundler
+  picks up without copying; and, for phones, the on-screen keyboard.
+- Pages with no build step (#353): a blog, 8bs.nerdoftheherd.com and bitshifters.github.io (#2088), which wants a script
+  from a CDN, a canvas and a disc, started by a click. Two of its demos need a VideoNuLA.
+- Owlet (#1958), a BASIC editor built round the machine, which reads and steers it closely. Beyond the facets designed
+  below it uses the helpers of `src/paging.js` that find and name banks, the video's registers and palette, setting the
+  cycle count, and `setNodeBasePath` in its Node tests.
+- jsbeeb-mcp (#2062), which drives machines in Node. It also wants to ask which devices `inspectHardware` takes on the
+  machine it has.
+- Sites that link to or frame jsbeeb, such as bbcmicro.co.uk.
+
+The full site's menus, dialogs and debugger are not planned for reuse. #1899 says they might be nice one day.
+
 ## Design
 
 ### Link
@@ -142,7 +161,7 @@ cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or 
   read-only; `debug` (`onInstruction`, `onRead`, `onWrite`, `onInterrupt`, each returning `{ remove }`); `hardware`
   (`inspect(Device.x)`); and `sound.capture()`.
 
-### Helpers: `jsbeeb/basic`, `jsbeeb/disc` and `jsbeeb/keymap`
+### Helpers: `jsbeeb/basic` and `jsbeeb/keymap`
 
 Each runs in Node and the browser.
 
@@ -160,13 +179,8 @@ Each runs in Node and the browser.
   - `findLine(peek, page, number)` and `lineHolding(peek, page, address)` find a program line by its number or by an
     address in it, or give null; `page` is `readPointers(peek).page`. `holds(line, address)` is whether the address is
     in that line.
-  - `readWait(processor, line, keywords)` is what the program is waiting for, or null.
   - `LanguageRomNumber` and `ErrorBlockPointer` are addresses in the OS's workspace, and `TextPointerBase` and
     `TextPointerOffset` in BASIC's.
-- `jsbeeb/disc`: `discFor(name, bytes, onChange, layout)` makes a disc of an image, its type from the name's
-  extension. Only the first two are needed: `onChange` is called with the new bytes when the disc is written to,
-  except for an ADFS image, and `layout` is a `DiscLayout`. `toSsdOrDsd(disc, { force })` gives a disc's bytes as an
-  SSD or DSD. It throws if the disc holds something those cannot, or with `force` saves what fits.
 - `jsbeeb/keymap`: `keyCodes`, the host's keys; `BBC` and `ATOM`, each machine's keys as `[column, row]`; and
   `KeyLayout`.
 
@@ -177,8 +191,8 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
 
 - Kept, with tests: the stable parameters and media forms, the `bbc.godbolt.org` redirect, protocol version 1, every
   documented snapshot version, and the exports, with their types, of `jsbeeb`, `jsbeeb/web`, `jsbeeb/basic`,
-  `jsbeeb/disc`, `jsbeeb/keymap`, `jsbeeb/player-client` and `jsbeeb/machine-session`. The exception is `TestMachine`,
-  which is jsbeeb's own test helper: use `MachineSession`.
+  `jsbeeb/keymap`, `jsbeeb/player-client` and `jsbeeb/machine-session`. The exceptions are `TestMachine`,
+  `machineSpec`, `nullIo` and `MediaResolver`, which are parts of jsbeeb itself: use `MachineSession`.
 - Not kept: `jsbeeb/src/*`, `beeb.processor`, a notice's `quietKey` (the site's storage key), tuning and debug
   parameters, cycle-exact replay across versions, the full site's look.
 - Kept in `jsbeeb/web` from tier 1 on: what this doc says of the `createBeeb` options built, `createAudio`, and the
@@ -191,10 +205,7 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
 ## Steps
 
 - [x] This doc
-- [ ] `stable: true` in `Parameters`, checked against the list above; deprecated parameters warn
-- [ ] Contract test: real link shapes boot to a known screen, an HTTP check that `bbc.godbolt.org` still redirects,
-      every documented snapshot version restores
-- [ ] Groundwork, each leaving the full site unchanged:
+- [x] Groundwork, each leaving the full site unchanged:
   - [x] Web modules reach no page element but the canvas (#1944)
   - [x] Built-in assets from one settable base (#1945)
   - [x] Keyboard listens on a given element (#1946)
@@ -221,18 +232,40 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
         (the stack from #2057)
   - [x] `MachineSession` on the same facets, with `fittings`, `cmos: { initial }`, `session.model` and the Atom's
         `saveSnapshot()` (the stack from #2066)
-- [ ] Owlet's facets and host clock built, on a `MachineSession` split into a shared part and a Node shell
-- [x] Public exports for the helpers Owlet and jsbeeb-mcp import from `jsbeeb/src` (BASIC, disc, models, keymap;
+- [x] Public exports for the helpers Owlet and jsbeeb-mcp import from `jsbeeb/src` (BASIC, models, keymap;
       #1958 and #2062), added to the kept exports, with `MachineSession` in place of the test machine
-- [ ] Types, plus a test that snapshots the public API
-- [ ] Consumer test: `npm pack` into `examples/embed-vite`, build, boot two machines, destroy one
+- [ ] Prebuilt `jsbeeb/web` bundle in the npm package, that a page can import from a CDN, finding its ROMs and sounds
+      beside it (#2088); and for a page with a bundler of its own, the same files found without copying them by hand
+- [ ] Consumer test: `npm pack`, then boot two machines and destroy one, both built by Vite (`examples/embed-vite`) and
+      from the bundle served from another origin than the page, where a disc boots and the audio worklets run
+- [ ] The CDN import documented, with a pinned version, once Safari is known to start sound after a click that has first
+      to download the bundle (#2088)
+- [ ] Types, plus a test that snapshots the public API; with them, the list of `createBeeb` options and of the members
+      of a model that are kept
+- [ ] Owlet and jsbeeb-mcp import nothing from `jsbeeb/src` and use no private member (#1958, #2062):
+  - [ ] Both ported on paper first, Owlet's `src/emulator.js` onto `createBeeb`, to settle what the facets above must
+        have. To decide there: whether one module of facets over a processor, which `Beeb` and `MachineSession` each
+        build, does instead of `MachineCore` and a split `MachineSession`; whether Owlet needs the host clock; and
+        another name for `registers`, which is already a method of `MachineSession`
+  - [ ] The facets built, with disassembly, the wait a BASIC program is in, muting, whether the machine is running, and
+        a drive's disc as an image, and the rest of what "Who it is for" lists, where the two ports need them
+  - [ ] Both ported on a branch before the facets are released
+- [ ] `saveSnapshotFile()` and `loadSnapshotFile()` on a `Beeb`, so that a page can store a snapshot or send it to its
+      server: the object `saveSnapshot()` gives does not survive `JSON.stringify`
+- [ ] ROMs that come before the model's own, or replace them, in options and URL: today a ROM for a bank the model fills
+      is refused
+- [ ] `display: null`, for a page that draws the picture itself, if one turns out to want it
+- [ ] Nothing logged to the console in ordinary running; what a page should know comes as an event
+- [ ] Sharing a live session through the page's own server. The site's sessions are peer to peer, and their modules show
+      its toasts and panels; to settle with #1899's author first
 - [ ] Leak test: create and destroy many times
-- [ ] Replacing a model's own ROMs, in config and URL
-- [ ] Prebuilt bundle in the npm package
-- [ ] Owlet imports nothing from `jsbeeb/src`
+- [ ] `stable: true` in `Parameters`, checked against the list above with `hasVideoNula` added; deprecated parameters
+      warn
+- [ ] Contract test: real link shapes boot to a known screen, an HTTP check that `bbc.godbolt.org` still redirects,
+      every documented snapshot version restores
 - [ ] `/player/` and `examples/embed.html`
 - [ ] Messages, `connectPlayer`, cross-origin test
 - [ ] `?embed` redirects to `/player/`
-- [ ] Reusable on-screen keyboard
+- [ ] Reusable on-screen keyboard, apart from the site's navbar, toasts and storage
 - [ ] Pinned "Embedding: changes" issue; tell bbcmicro.co.uk
 - [ ] Remove this section; retitle "How to embed jsbeeb"
