@@ -1143,6 +1143,12 @@ describe("MachineSession keyboard and media facets", () => {
             (s) => s.typingPending,
         ],
         [
+            "keyboard.layout, which leaves the key being typed down,",
+            (s) => void (s.keyboard.layout = KeyLayout.physical),
+            (s) => void expect(s.heldKeys()).toHaveLength(1),
+            (s) => s.heldKeys(),
+        ],
+        [
             "keyboard.cancelTyping",
             (s) => (s.keyboard.cancelTyping(), s.keyboard.typing),
             (s) => (s.cancelTyping(), s.typingPending),

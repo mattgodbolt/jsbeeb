@@ -62,7 +62,8 @@ export class SessionKeyboard {
                 "A session presses keys by code, which the natural layout does not map; use physical or gaming",
             );
         this._session._machine.processor.setKeyLayout(layout);
-        this._session._keyboard.clearKeys();
+        // While typing, the only key down is the typist's, which it releases itself.
+        if (!this.typing) this._session._keyboard.clearKeys();
     }
 
     keyDownRaw(colRow) {
