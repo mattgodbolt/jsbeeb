@@ -277,6 +277,8 @@ export class EmulationLoop extends EventTarget {
         if (this.running) return;
         this.audioHandler.unmute();
         this.running = true;
+        // Time spent stopped is not emulated, even when no tick fell in it.
+        this.emulatedTo = 0;
         this.dispatchEvent(new RunningEvent());
         this.run();
     }

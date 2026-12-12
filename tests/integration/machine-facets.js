@@ -201,9 +201,10 @@ describe("an Atom's facets", () => {
             expect([
                 session.memory.banks(),
                 session.memory.bankAt(0x8000),
+                session.memory.bankPagedBy(3),
                 session.video.state(),
                 session.sound.state(),
-            ]).toEqual([[], null, null, null]);
+            ]).toEqual([[], null, null, null, null]);
             expect(() => session.sound.capture()).toThrow("An Atom has no sound chip");
             expect(() => session.memory.peek(0x8000, { bank: 3 })).toThrow("An Atom has no sideways banks");
             expect(() => session.memory.write(0x8000, [1], { bank: 3 })).toThrow("An Atom has no sideways banks");

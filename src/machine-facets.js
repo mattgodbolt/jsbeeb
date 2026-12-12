@@ -130,9 +130,12 @@ export class MachineMemory {
         return cpu.isBankPagedAt(cpu.pagedBank, address) ? cpu.pagedBank : Andy;
     }
 
-    /** The bank a program pages in by writing `number` to ROMSEL, as &F4 holds: a Model B may have only four. */
+    /**
+     * The bank a program pages in by writing `number` to ROMSEL, as &F4 holds: a Model B may have only four, and an
+     * Atom has none, so null.
+     */
     bankPagedBy(number) {
-        return this._cpu.bankPagedBy(number);
+        return this._cpu.model.isAtom ? null : this._cpu.bankPagedBy(number);
     }
 
     /**

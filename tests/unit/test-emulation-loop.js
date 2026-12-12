@@ -122,6 +122,17 @@ describe("EmulationLoop", () => {
         expect(cyclesExecuted().at(-1)).toBe(ClocksPerSecond / 10);
     });
 
+    it("does not emulate the time it spent stopped, even when no tick fell in it", () => {
+        const loop = started();
+        loop.stop(false);
+        // The page is busy, so the tick already booked cannot run.
+        const busyUntil = performance.now() + 50;
+        vi.spyOn(performance, "now").mockReturnValue(busyUntil);
+        loop.go();
+        vi.advanceTimersByTime(0);
+        expect(cyclesExecuted()).toEqual([]);
+    });
+
     const vsync = (time) => vsyncs.run(time);
 
     it("averages its speed over at least ten emulated seconds, starting afresh only when taken past them", () => {
