@@ -70,7 +70,10 @@ export class AmxMouseInput {
             if (!askers.size && this.locked) document.exitPointerLock();
         };
         letGo();
-        if (this.awaitingLock) document.addEventListener("pointerlockchange", letGo, { once: true });
+        if (!this.awaitingLock) return;
+        const answered = new AbortController();
+        for (const type of ["pointerlockchange", "pointerlockerror"])
+            document.addEventListener(type, () => (answered.abort(), letGo()), { signal: answered.signal });
     }
 
     get locked() {
@@ -101,7 +104,10 @@ export class AmxMouseInput {
     }
 
     _refused() {
-        if (!this.locked) this.lockRefused = true;
+        // The event may be for another element's request, or for another machine's when this one's was granted.
+        if (!this.awaitingLock) return;
+        this.awaitingLock = false;
+        this.lockRefused = true;
     }
 
     _move(movementX, movementY) {

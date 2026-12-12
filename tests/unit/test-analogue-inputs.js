@@ -320,16 +320,47 @@ describe("AnalogueInputs", () => {
             },
         );
 
-        it("lets go of a lock granted after the machine that asked was disposed", () => {
+        it.each([
+            ["lets go of a lock granted after the machine that asked was disposed", () => {}, () => {}, 1],
+            [
+                "leaves alone a later lock when the request was refused before the machine was disposed",
+                refuseOne,
+                () => {},
+                0,
+            ],
+            [
+                "leaves alone a later lock when the request was refused after the machine was disposed",
+                () => {},
+                refuseOne,
+                0,
+            ],
+        ])("%s", (_, beforeDisposal, afterDisposal, exits) => {
             monitor.requestPointerLock = vi.fn();
             const inputs = make();
             send("mousedown", { buttons: 1 });
+            beforeDisposal();
             inputs.dispose();
+            afterDisposal();
             lockChanges(monitor);
-            expect(document.exitPointerLock).toHaveBeenCalledOnce();
+            expect(document.exitPointerLock).toHaveBeenCalledTimes(exits);
         });
 
-        it("lets go of a lock asked for before the event saying the last one went", () => {
+        it("still takes the next click to lock the pointer after refusals that were not this machine's", () => {
+            monitor.requestPointerLock = vi.fn();
+            make();
+            refuseOne();
+            send("mousedown", { buttons: 1 });
+            expect(amxMouse.setButtons).not.toHaveBeenCalled();
+            lockChanges(monitor);
+            refuseOne();
+            lockChanges(null);
+            amxMouse.setButtons.mockClear();
+            send("mousedown", { buttons: 1 });
+            expect(monitor.requestPointerLock).toHaveBeenCalledTimes(2);
+            expect(amxMouse.setButtons).not.toHaveBeenCalled();
+        });
+
+        it("when disposed, lets go of a lock it asked for before hearing that the previous lock had ended", () => {
             monitor.requestPointerLock = vi.fn();
             const inputs = make();
             send("mousedown", { buttons: 1 });
