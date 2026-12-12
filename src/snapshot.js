@@ -330,7 +330,7 @@ export function snapshotFromJSON(json) {
 }
 
 /**
- * The save file's bytes, as the page saves them: the snapshot as snapshotToJSON gives it, gzipped.
+ * Converts a snapshot to the bytes of a save file, which is gzipped JSON.
  * @param {object} snapshot
  * @returns {Promise<Uint8Array>}
  */
@@ -339,8 +339,8 @@ export function snapshotToFile(snapshot) {
 }
 
 /**
- * The snapshot a save file holds, gzipped or plain JSON.
- * @param {Uint8Array} bytes
+ * Reads the snapshot from a save file's bytes.
+ * @param {Uint8Array} bytes the file, gzipped or plain JSON
  * @returns {Promise<object>}
  */
 export async function snapshotFromFile(bytes) {

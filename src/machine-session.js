@@ -138,8 +138,8 @@ export class MachineSession {
             { isAtom: modelObj.isAtom, hasVideoNula: opts.hasVideoNula },
         );
 
-        // Real chips, so their state is saved and restored. The BBC's captures its writes; the Atom's drops its events
-        // unheard, as the page's muted one does, and so renders nothing.
+        // Real chips, so that their state can be saved and restored. The BBC's also records the writes made to it. The
+        // Atom's generates no sound, because its events are discarded, as on a muted page.
         this._soundChip = modelObj.isAtom
             ? new AtomSoundChip(null, { cpuSpeed: modelObj.cyclesPerSecond, onEvent: () => {} })
             : new InstrumentedSoundChip();
@@ -431,11 +431,12 @@ export class MachineSession {
     }
 
     /**
-     * The machine's state in the web page's save file format (docs/snapshot-format.md), as the object createSnapshot
-     * gives; saveSnapshotFile() gives the file's bytes. A disc loaded by reference (loadDiscImage, bootDisc) is
-     * named by that reference, and one read from a path (loadDisc, `discImage`) or a `file:` URL is carried whole, as
-     * the page carries a disc from the user's own computer. Captured text and pending output are the session's, not
-     * the file's.
+     * Returns the machine's state as an object in the web page's save file format (docs/snapshot-format.md). For the
+     * file itself, call saveSnapshotFile().
+     *
+     * A disc loaded by reference (loadDiscImage, bootDisc) is saved as that reference. A disc read from a path
+     * (loadDisc, `discImage`) or a `file:` URL is embedded, as the page embeds a disc from the user's own computer.
+     * Captured text and pending output are not saved.
      * @returns {object}
      */
     saveSnapshot() {
@@ -449,15 +450,18 @@ export class MachineSession {
     }
 
     /**
-     * Put back a state in the save file format, from saveSnapshot() or the web page (loadSnapshotFile() reads the
-     * file's bytes), as the page does: the discs it names are loaded through mediaResolver() first, and the state's
-     * written tracks go back over them. A reference only the page can follow (`local:`, `gd:`, `session:`) is
-     * satisfied by a matching disc already in the drive, and one no save file carries (`file:`, or a path out of the
-     * built-in folder) is refused, so a file cannot read this computer's files into a drive. Throws, changing
-     * nothing, for a snapshot from another model or co-processor fitting; throws for a disc that cannot be put back
-     * as saved, leaving any drive reloaded before it changed. The history restarts and breakpoints are left alone,
-     * as restore() does. Pending output is dropped and text capture starts afresh, as if in MODE 7 at the top left,
-     * until the program next changes mode.
+     * Restores a state from saveSnapshot() or the web page. To load the file itself, call loadSnapshotFile().
+     *
+     * Discs saved as references are loaded first, through mediaResolver(), and any tracks the machine had written are
+     * put back on them. Only the page can load a `local:`, `gd:` or `session:` reference, so for those a matching disc
+     * must already be in the drive. A `file:` reference, or a path outside the built-in folder, is refused, so that a
+     * save file cannot read files from this computer.
+     *
+     * Throws without changing anything if the state is from a different model or co-processor. If a disc cannot be
+     * restored it also throws, but drives already reloaded keep their new discs.
+     *
+     * As with restore(), the history restarts and breakpoints are kept. Pending output is discarded, and text capture
+     * starts again as if in MODE 7 at the top left, until the program next changes mode.
      * @param {object} snapshot
      */
     async loadSnapshot(snapshot) {
@@ -481,7 +485,7 @@ export class MachineSession {
     }
 
     /**
-     * The save file's bytes, as the page saves them: saveSnapshot()'s state, gzipped JSON.
+     * Returns the bytes of a save file like the page's: saveSnapshot()'s state as gzipped JSON.
      * @returns {Promise<Uint8Array>}
      */
     saveSnapshotFile() {
@@ -489,9 +493,8 @@ export class MachineSession {
     }
 
     /**
-     * Puts back the state a save file holds, gzipped or plain JSON, from saveSnapshotFile() or the page, as
-     * loadSnapshot() does.
-     * @param {Uint8Array} bytes
+     * Restores the state in a save file from saveSnapshotFile() or the page, as loadSnapshot() does.
+     * @param {Uint8Array} bytes the file, gzipped or plain JSON
      */
     async loadSnapshotFile(bytes) {
         await this.loadSnapshot(await snapshotFromFile(bytes));
