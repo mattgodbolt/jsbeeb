@@ -32,6 +32,7 @@ const MaxDecayFields = 250;
 
 const FrameWidth = 1024;
 const FrameHeight = 625;
+const NoCrop = Object.freeze({ left: 0, top: 0, right: 0, bottom: 0 });
 const WholeFrame = Object.freeze({ x: 0, y: 0, width: FrameWidth, height: FrameHeight });
 // Rows the video chip never painted are zero, which a PNG would show as transparent.
 const Opaque = 0xff000000;
@@ -44,6 +45,17 @@ function insideFrame(area) {
     const width = Math.min(area.x + area.width, FrameWidth) - x;
     const height = Math.min(area.y + area.height, FrameHeight) - y;
     return width > 0 && height > 0 ? { x, y, width, height } : null;
+}
+
+/** `crop` with each side given, having checked them. */
+function checkedCrop(crop, { canvasWidth, canvasHeight }) {
+    const { left = 0, top = 0, right = 0, bottom = 0, ...unknown } = crop;
+    if (Object.keys(unknown).length) throw new Error(`Unknown crop options: ${Object.keys(unknown).join(", ")}`);
+    const sides = Object.freeze({ left, top, right, bottom });
+    if (!Object.values(sides).every((side) => Number.isInteger(side) && side >= 0))
+        throw new Error("Each side of a crop must be a whole number of pixels, 0 or more");
+    if (left + right >= canvasWidth || top + bottom >= canvasHeight) throw new Error("The crop leaves no picture");
+    return sides;
 }
 
 /**
@@ -65,6 +77,7 @@ export class Display {
         onNulaOverComposite,
         onNotice,
         frameSkip = 0,
+        crop = null,
         makeCanvas = (canvasEl, filterClass) =>
             tryGl
                 ? canvasLib.bestCanvas(canvasEl, filterClass, lowLatency, { replaceElement: replaceCanvas })
@@ -93,6 +106,7 @@ export class Display {
         this.filterClass = canvasLib.getFilterForMode(mode);
         // Each mode says how many pixels it wants to draw into. Set this before
         // creating the context, which fixes its initial viewport.
+        this._crop = checkedCrop(crop ?? NoCrop, this.filterClass.getDisplayConfig());
         this.sizeCanvasFor(this.filterClass);
         this.canvas = makeCanvas(screenCanvas, this.filterClass);
         this.givenCanvas = screenCanvas;
@@ -176,7 +190,8 @@ export class Display {
             this._heldFrame = null;
             this._frameArea = Object.freeze(video.displayedArea());
         } else {
-            this._heldFrame ??= this.canvas.fb32.slice();
+            const { lineGrid, ...drawn } = this.pendingFrame;
+            this._heldFrame ??= { pixels: this.canvas.fb32.slice(), lineGrid: lineGrid.slice(), drawn };
         }
         this.canvas.fb32.set(video.fb32.subarray(miny * FrameWidth, paintedTo * FrameWidth), miny * FrameWidth);
         this.pendingFrame.lineGrid.set(video.lineGrid.subarray(miny, paintedTo), miny);
@@ -204,15 +219,18 @@ export class Display {
         this.pendingFrame.fields = this.fieldsSincePresent;
         this.lastPaintedFieldCount = video.fieldCount;
         this.paintMsThisTick += performance.now() - start;
+        this._presentSoon();
+        if (wholeFrame && this._frameListeners.size) this._tellFrame(video);
+    }
+
+    _presentSoon() {
         this.presented = false;
-        if (!this.presentScheduled) {
-            this.presentScheduled = true;
-            window.requestAnimationFrame(() => {
-                this.presentScheduled = false;
-                this.present();
-            });
-        }
-        if (wholeFrame && this._frameListeners.size) this._tellFrame(video, minx, miny, maxx, maxy);
+        if (this.presentScheduled) return;
+        this.presentScheduled = true;
+        window.requestAnimationFrame(() => {
+            this.presentScheduled = false;
+            this.present();
+        });
     }
 
     /**
@@ -224,7 +242,58 @@ export class Display {
         return { remove: () => this._frameListeners.delete(callback) };
     }
 
-    _tellFrame(video, minx, miny, maxx, maxy) {
+    get crop() {
+        return this._crop;
+    }
+
+    /** Takes these framebuffer pixels off each side from now on, the frame last painted included. */
+    set crop(crop) {
+        const asked = checkedCrop(crop ?? NoCrop, this.filterClass.getDisplayConfig());
+        if (Object.keys(asked).every((side) => asked[side] === this._crop[side])) return;
+        this._crop = asked;
+        this.sizeCanvasFor(this.filterClass);
+        if (!this._hasPainted) return;
+        // What glows is where the old crop put it.
+        this.pendingFrame.fields = this.fieldsSincePresent = MaxDecayFields;
+        this._presentSoon();
+    }
+
+    get _hasPainted() {
+        return this.pendingFrame.maxx > 0;
+    }
+
+    /** The part of the framebuffer the canvas shows. */
+    _shown() {
+        const { minx, miny, maxx, maxy } = this.pendingFrame;
+        const { left, top, right, bottom } = this._crop;
+        return { minx: minx + left, miny: miny + top, maxx: maxx - right, maxy: maxy - bottom };
+    }
+
+    /** Where a point on the canvas would be on one without the crop, each being fractions of the way across and down. */
+    uncroppedPoint({ x, y }) {
+        if (!this._hasPainted) return { x, y };
+        const shown = this._shown();
+        const { minx, miny, maxx, maxy } = this.pendingFrame;
+        return {
+            x: (shown.minx + x * (shown.maxx - shown.minx) - minx) / (maxx - minx),
+            y: (shown.miny + y * (shown.maxy - shown.miny) - miny) / (maxy - miny),
+        };
+    }
+
+    /** Puts back the last whole frame, if a paint down to the beam is over it. */
+    showWholeFrame() {
+        if (!this._heldFrame) return;
+        const { pixels, lineGrid, drawn } = this._heldFrame;
+        this.canvas.fb32.set(pixels);
+        this.pendingFrame.lineGrid.set(lineGrid);
+        Object.assign(this.pendingFrame, drawn);
+        this._heldFrame = null;
+        this.pendingFrame.fields = this.fieldsSincePresent = MaxDecayFields;
+        this._presentSoon();
+    }
+
+    _tellFrame(video) {
+        const { minx, miny, maxx, maxy } = this.pendingFrame;
         const frame = {
             pixels: new Uint8ClampedArray(video.fb32.buffer, video.fb32.byteOffset, FrameWidth * FrameHeight * 4),
             width: FrameWidth,
@@ -251,7 +320,7 @@ export class Display {
      * inside the frame, the whole frame where there is none.
      */
     frameImage({ displayed = false } = {}) {
-        const pixels = this._heldFrame ?? this.canvas.fb32;
+        const pixels = this._heldFrame?.pixels ?? this.canvas.fb32;
         const { x, y, width, height } = (displayed && insideFrame(this._frameArea)) || WholeFrame;
         const data = new Uint8ClampedArray(width * height * 4);
         const words = new Uint32Array(data.buffer);
@@ -275,7 +344,7 @@ export class Display {
         if (this.presented || this.disposed) return;
         this.presented = true;
         const start = performance.now();
-        const { minx, miny, maxx, maxy } = this.pendingFrame;
+        const { minx, miny, maxx, maxy } = this._shown();
         this.canvas.paint(minx, miny, maxx, maxy, this.pendingFrame);
         this.fieldsSincePresent = 0;
         this.presentMsMax = Math.max(this.presentMsMax, performance.now() - start);
@@ -330,14 +399,13 @@ export class Display {
     }
 
     sizeCanvasFor(filterClass) {
-        const displayConfig = filterClass.getDisplayConfig();
-        if (
-            this.screenCanvas.width === displayConfig.canvasWidth &&
-            this.screenCanvas.height === displayConfig.canvasHeight
-        )
-            return;
-        this.screenCanvas.width = displayConfig.canvasWidth;
-        this.screenCanvas.height = displayConfig.canvasHeight;
+        const { canvasWidth, canvasHeight } = filterClass.getDisplayConfig();
+        const { left, top, right, bottom } = this._crop;
+        const width = canvasWidth - left - right;
+        const height = canvasHeight - top - bottom;
+        if (this.screenCanvas.width === width && this.screenCanvas.height === height) return;
+        this.screenCanvas.width = width;
+        this.screenCanvas.height = height;
     }
 
     // Test which filter is actually in use, not merely whether we got WebGL: a

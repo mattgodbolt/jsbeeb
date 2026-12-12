@@ -6,6 +6,14 @@
  */
 export { create as createTokeniser } from "../basic-tokenise.js";
 export { installBasic } from "../basic-loader.js";
+import { readWait as readProcessorWait } from "../basic-state.js";
+
+/**
+ * What the program on `machine`, a Beeb or a MachineSession, is waiting for, as `{ kind, keyword }`, or null. `line` is
+ * the line it is in, from lineHolding.
+ */
+export const readWait = (machine, line, keywords) => readProcessorWait(machine.processor, line, keywords);
+
 export {
     basicRom,
     ErrorBlockPointer,

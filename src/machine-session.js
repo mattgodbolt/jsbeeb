@@ -37,7 +37,8 @@ import {
     snapshotMedia,
     snapshotToFile,
 } from "./snapshot.js";
-import { SessionKeyboard, SessionMedia, embeddedDisc } from "./session-facets.js";
+import { SessionKeyboard, SessionMedia, SessionSound, embeddedDisc } from "./session-facets.js";
+import { MachineDebug, MachineMemory, registersOf, setRegistersOf, videoStateOf } from "./machine-facets.js";
 
 // BBC framebuffer is 1024×625 pixels
 const FB_WIDTH = 1024;
@@ -45,9 +46,6 @@ const FB_HEIGHT = 625;
 
 export const MaxLoggedHits = 10000;
 const BreakpointUpdateFields = ["bank", "end", "line", "condition", "hitCount", "action", "enabled"];
-
-// Bit X of ACCCON: shadow RAM in place of main at &3000 to &7FFF.
-const AccconShadowBit = 4;
 
 // Where the MOS keeps its read and write offsets into the keyboard buffer (buffer 0), which is empty when they
 // are equal.
@@ -235,6 +233,10 @@ export class MachineSession {
 
         this.keyboard = new SessionKeyboard(this);
         this.media = new SessionMedia(this);
+        this.memory = new MachineMemory(this.processor);
+        this.debug = new MachineDebug(this.processor, this.memory);
+        this.sound = new SessionSound(this._isAtom ? null : this._soundChip);
+        this.video = { state: () => videoStateOf(this.processor) };
     }
 
     /** The model, from models.js. */
@@ -827,7 +829,12 @@ export class MachineSession {
         return { cyclesRun: this.elapsedCycles - startCycles, completed: !stopped };
     }
 
-    /** Emulated cycles since power-on */
+    /** The emulated cycles since power-on. */
+    get cycles() {
+        return this.elapsedCycles;
+    }
+
+    /** The same as `cycles`. */
     get elapsedCycles() {
         return this._machine.elapsedCycles;
     }
@@ -968,14 +975,7 @@ export class MachineSession {
      * @returns {function(): void} removes the watcher
      */
     onExecute(fn) {
-        const hook = this._machine.processor.debugInstruction.add((pc) => {
-            fn(pc);
-        });
-        let removed = false;
-        return () => {
-            if (!removed) hook.remove();
-            removed = true;
-        };
+        return this.debug.onInstruction(fn).remove;
     }
 
     /**
@@ -1178,46 +1178,16 @@ export class MachineSession {
     }
 
     /**
-     * Runs `fn` with `bank` paged at &8000, or shadow RAM paged (or not)
-     * at &3000, putting the map back afterwards. Either left undefined
-     * leaves the map as the machine has it.
-     */
-    _withPaging({ bank, shadow }, fn) {
-        const cpu = this._machine.processor;
-        const { romsel, acccon } = cpu;
-        requireBank(bank, cpu.model);
-        if (shadow !== undefined && !cpu.model.isMaster) throw new Error("Only a Master has shadow RAM");
-        try {
-            if (bank !== undefined) cpu.romSelect(bank);
-            if (shadow !== undefined) cpu.writeAcccon(shadow ? acccon | AccconShadowBit : acccon & ~AccconShadowBit);
-            return fn();
-        } finally {
-            if (bank !== undefined) cpu.romSelect(romsel);
-            if (shadow !== undefined) cpu.writeAcccon(acccon);
-        }
-    }
-
-    /**
      * Read `length` bytes from emulator memory starting at `address`, from
      * whatever is paged in unless `bank` or `shadow` says otherwise.
      * @param {number} address
      * @param {number} [length=16]
      * @param {Object} [opts]
-     * @param {number} [opts.bank] sideways bank to read at &8000 to &BFFF
+     * @param {number | "andy"} [opts.bank] sideways bank to read at &8000 to &BFFF, or a Master's ANDY
      * @param {boolean} [opts.shadow] on a Master, read shadow RAM (true) or main RAM (false) at &3000 to &7FFF
      */
     readMemory(address, length = 16, { bank, shadow } = {}) {
-        const cpu = this._machine.processor;
-        return this._withPaging({ bank, shadow }, () => {
-            if (Array.from({ length }, (_, i) => address + i).some((at) => cpu.isDevice(at))) {
-                cpu.inputLog?.refuse("a read of a device register, which can change the device");
-            }
-            const bytes = [];
-            for (let i = 0; i < length; i++) {
-                bytes.push(this._machine.readbyte(address + i));
-            }
-            return bytes;
-        });
+        return Array.from(this.memory.read(address, length, { bank, shadow }));
     }
 
     /**
@@ -1225,34 +1195,26 @@ export class MachineSession {
      * `bank` and `shadow` pick where, as for readMemory.
      */
     writeMemory(address, bytes, { bank, shadow } = {}) {
-        const { inputLog } = this._machine.processor;
-        const repaged = bank !== undefined || shadow !== undefined;
-        this._withPaging({ bank, shadow }, () => {
-            if (repaged) inputLog?.refuse("a write to memory paged in for that write alone");
-            for (let i = 0; i < bytes.length; i++) {
-                if (!repaged) inputLog?.record({ kind: "write", address: address + i, value: bytes[i] });
-                this._machine.writebyte(address + i, bytes[i]);
-            }
-        });
+        this.memory.write(address, bytes, { bank, shadow });
     }
 
-    /** Read the current 6502 CPU registers */
+    /** Read the current 6502 CPU registers, as numbers and in hex */
     registers() {
-        const cpu = this._machine.processor;
-        const p = cpu.p.asByte();
+        const registers = registersOf(this.processor);
+        const { pc, a, x, y, p } = registers;
         return {
-            pc: cpu.pc,
-            a: cpu.a,
-            x: cpu.x,
-            y: cpu.y,
-            s: cpu.s, // stack pointer
-            p, // processor status
-            pcHex: `0x${hexword(cpu.pc).toUpperCase()}`,
-            aHex: `0x${hexbyte(cpu.a).toUpperCase()}`,
-            xHex: `0x${hexbyte(cpu.x).toUpperCase()}`,
-            yHex: `0x${hexbyte(cpu.y).toUpperCase()}`,
+            ...registers,
+            pcHex: `0x${hexword(pc).toUpperCase()}`,
+            aHex: `0x${hexbyte(a).toUpperCase()}`,
+            xHex: `0x${hexbyte(x).toUpperCase()}`,
+            yHex: `0x${hexbyte(y).toUpperCase()}`,
             pHex: `0x${hexbyte(p).toUpperCase()}`,
         };
+    }
+
+    /** Sets those of `pc`, `a`, `x`, `y`, `s` and `p` that `values` has. */
+    setRegisters(values) {
+        setRegistersOf(this.processor, values);
     }
 
     /**

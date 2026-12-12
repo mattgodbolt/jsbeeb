@@ -34,6 +34,10 @@ void main() {
 }`;
 const PhosphorTextureUnit = 1;
 
+// How many rows past the extent a filter reads, at most: xBR reads two of the picture's lines past its own, each of two
+// rows, and the extent may start on the second row of a line.
+const FilterReach = 5;
+
 export const DisplayMode = Object.freeze({ rgb: "rgb", pal: "pal", xbr: "xbr" });
 
 const DisplayModeFilters = {
@@ -455,16 +459,18 @@ export class GlCanvas {
             this.useFilterProgram();
         }
         // We can't specify a stride for the source, so have to use the full width.
+        const firstRow = Math.max(0, miny - FilterReach);
+        const endRow = Math.min(height, maxy + FilterReach);
         gl.texSubImage2D(
             gl.TEXTURE_2D,
             0,
             0,
-            miny,
+            firstRow,
             width,
-            maxy - miny,
+            endRow - firstRow,
             gl.RGBA,
             gl.UNSIGNED_BYTE,
-            this.fb8.subarray(miny * width * 4, maxy * width * 4),
+            this.fb8.subarray(firstRow * width * 4, endRow * width * 4),
         );
         const extent = { minx, miny, maxx, maxy };
 

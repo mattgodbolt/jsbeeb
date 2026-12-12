@@ -278,6 +278,8 @@ export class EmulationLoop extends EventTarget {
         if (this.running) return;
         this.audioHandler.unmute();
         this.running = true;
+        // Time spent stopped is not emulated, even when no tick fell in it.
+        this.emulatedTo = 0;
         this.dispatchEvent(new RunningEvent());
         this.run();
     }
@@ -460,7 +462,7 @@ export class EmulationLoop extends EventTarget {
         if (aheadMs > 0) {
             if (!this.execute((aheadMs * this.clocksPerSecond) / 1000)) this.stop(true);
             this.audioHandler.flushChipEvents();
-        } else {
+        } else if (this.emulatedTo !== 0) {
             this.emulatedTo -= aheadMs;
         }
     }

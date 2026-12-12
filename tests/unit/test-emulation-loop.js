@@ -122,6 +122,23 @@ describe("EmulationLoop", () => {
         expect(cyclesExecuted().at(-1)).toBe(ClocksPerSecond / 10);
     });
 
+    it.each([
+        ["", () => {}],
+        [", and the audio lead drops before the first one", (loop) => loop.setEmulationLead(0)],
+    ])("does not emulate the time it spent stopped, even when no tick fell in it%s", (_also, afterwards) => {
+        const loop = started();
+        loop.setEmulationLead(40);
+        deps.processor.execute.mockClear();
+        loop.stop(false);
+        // The page is busy, so the tick already booked cannot run.
+        const busyUntil = performance.now() + 50;
+        vi.spyOn(performance, "now").mockReturnValue(busyUntil);
+        loop.go();
+        afterwards(loop);
+        vi.advanceTimersByTime(0);
+        expect(cyclesExecuted()).toEqual([]);
+    });
+
     const vsync = (time) => vsyncs.run(time);
 
     it("averages its speed over at least ten emulated seconds, starting afresh only when taken past them", () => {

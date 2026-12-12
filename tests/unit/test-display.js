@@ -377,6 +377,82 @@ describe("Display", () => {
         });
     });
 
+    describe("with a crop", () => {
+        const crop = { left: 115, top: 45, right: 130, bottom: 30 };
+
+        const shown = () => fakeCanvas.paint.mock.lastCall.slice(0, 4);
+
+        it("shows what is left, and tells the frame hook of it all", () => {
+            const display = make({ crop });
+            const hook = vi.fn();
+            display.onFrame(hook);
+            display.onPaint(paintedFrom(), 80, 12, 976, 612);
+            display.present();
+            expect(shown()).toEqual([195, 57, 846, 582]);
+            expect(hook.mock.lastCall[0]).toMatchObject({ minx: 80, miny: 12, maxx: 976, maxy: 612 });
+        });
+
+        it("shows the frame it is told of with a crop set from the hook", () => {
+            const display = make({ crop });
+            display.onFrame(() => (display.crop = { ...crop, left: 131, right: 114 }));
+            display.onPaint(paintedFrom(), 80, 12, 976, 612);
+            display.present();
+            expect(shown()).toEqual([211, 57, 862, 582]);
+        });
+
+        it("shows the last frame again when the crop changes, and not when it is set to what it was", () => {
+            const display = make({ crop });
+            display.onPaint(paintedFrom(), 80, 12, 976, 612);
+            display.present();
+            display.crop = { ...crop };
+            display.present();
+            expect(fakeCanvas.paint).toHaveBeenCalledTimes(1);
+
+            display.crop = null;
+            display.present();
+            expect(lastPainted().fields).toBe(250);
+            expect(shown()).toEqual([80, 12, 976, 612]);
+            expect([screenCanvas.width, screenCanvas.height]).toEqual([896, 600]);
+            expect(() => (display.crop = { top: -1 })).toThrow("whole number of pixels");
+        });
+
+        it("places a point on the canvas where it would be without the crop", () => {
+            const display = make({ crop });
+            display.onPaint(paintedFrom(), 80, 12, 976, 612);
+            expect(display.uncroppedPoint({ x: 0, y: 1 })).toEqual({ x: 115 / 896, y: 570 / 600 });
+        });
+
+        it.each([
+            [{ left: -1 }, "whole number of pixels"],
+            [{ left: "10" }, "whole number of pixels"],
+            [{ left: 500, right: 500 }, "leaves no picture"],
+        ])("refuses %j", (crop, message) => {
+            expect(() => make({ crop })).toThrow(message);
+        });
+
+        it("makes the canvas smaller by as much", () => {
+            const { canvasWidth, canvasHeight } = make({ crop }).filterClass.getDisplayConfig();
+            expect([screenCanvas.width, screenCanvas.height]).toEqual([canvasWidth - 245, canvasHeight - 75]);
+        });
+    });
+
+    it("puts the last whole frame back over a paint down to the beam", () => {
+        const display = make();
+        const paint = (value, paintedTo) => {
+            const video = { ...paintedFrom(), lineBaseEven: value };
+            video.fb32.fill(value);
+            video.lineGrid.fill(value);
+            display.onPaint(video, 0, 0, FbWidth, 625, paintedTo);
+        };
+        paint(3);
+        paint(7, 40);
+        expect(fakeCanvas.fb32[0]).toBe(7);
+        display.showWholeFrame();
+        display.present();
+        const { lineGrid, lineBaseEven } = lastPainted();
+        expect([fakeCanvas.fb32[0], lineGrid[0], lineBaseEven]).toEqual([3, 3, 3]);
+    });
+
     describe("the last whole frame's image", () => {
         const Area = { x: 80, y: 12, width: 640, height: 512, teletext: false };
         const paintFilled = (display, value, { paintedTo, area = Area } = {}) => {

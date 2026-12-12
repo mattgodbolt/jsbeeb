@@ -1,3 +1,6 @@
+import { FramesPerSecond } from "../emulation-tick.js";
+import { cycleCount } from "../lockstep.js";
+import { MachineDebug, MachineMemory, registersOf, setRegistersOf, videoStateOf } from "../machine-facets.js";
 import { resetFromHost } from "../replay.js";
 import { assertSnapshotFits, createSnapshot, machineMismatch, restoreSnapshot, snapshotMedia } from "../snapshot.js";
 import { LoadSD } from "../mmc.js";
@@ -205,6 +208,68 @@ export class LoadFailureEvent extends Event {
     }
 }
 
+/** `beeb.video`: the picture, and the chips that make it. */
+class BeebVideo {
+    constructor(display, processor) {
+        this._display = display;
+        this._processor = processor;
+    }
+
+    /** The frame hook docs/embedding.md describes. */
+    onFrame(callback) {
+        return this._display.onFrame(callback);
+    }
+
+    /**
+     * `{ left, top, right, bottom }`, the framebuffer pixels left off each side of the picture and the canvas, as
+     * `display.crop` first had it. Set from `onFrame`, it applies to the frame just told of.
+     */
+    get crop() {
+        return this._display.crop;
+    }
+
+    set crop(crop) {
+        this._display.crop = crop;
+    }
+
+    /** The video chips' registers, as videoStateOf gives them, or null on an Atom. */
+    state() {
+        return videoStateOf(this._processor);
+    }
+
+    /**
+     * Shows the frame being drawn down to the beam, marked with a dot, with the last whole frame below it, for a paused
+     * machine. The next whole frame, or `showWholeFrame()`, takes it off.
+     */
+    paintToBeam() {
+        this._processor.video.debugPaint();
+    }
+
+    /** Shows the last whole frame again after `paintToBeam()`. */
+    showWholeFrame() {
+        this._display.showWholeFrame();
+    }
+}
+
+/** `beeb.sound`. */
+class BeebSound {
+    constructor(audioHandler) {
+        this._audioHandler = audioHandler;
+    }
+
+    /**
+     * Whether the machine is silent; it runs the same. One built with the `sound.muted` option makes no audio at all, so
+     * is always muted.
+     */
+    get muted() {
+        return this._audioHandler.mutedByPage || !this._audioHandler.audio;
+    }
+
+    set muted(muted) {
+        this._audioHandler.setMutedByPage(muted);
+    }
+}
+
 /**
  * A BBC Micro on the page, as the site and an embedder drive it: what is done to the machine as a whole, and its
  * events. `lights` is the Set of lights on, of those in `fittedLights`, and a LightsEvent says when it changes.
@@ -232,8 +297,11 @@ export class Beeb extends EventTarget {
         this.keyboard = new BeebKeyboard({ keyboard, autoBoot, lifetime: this._lifetime });
         this.media = new BeebMedia({ loader, autoBoot, lifetime: this._lifetime });
         this._display = display;
-        /** The picture: `onFrame(callback)`, the frame hook docs/embedding.md describes. */
-        this.video = { onFrame: (callback) => this._display.onFrame(callback) };
+        this._runCut = false;
+        this.memory = new MachineMemory(processor);
+        this.debug = new MachineDebug(processor, this.memory);
+        this.video = new BeebVideo(display, processor);
+        this.sound = new BeebSound(audioHandler);
         this.machine = machine;
         this.processor = processor;
         this.model = model;
@@ -456,12 +524,63 @@ export class Beeb extends EventTarget {
      */
     start() {
         if (this.destroyed) return;
+        this._runCut = true;
         this.loop.go();
         this.audioHandler.tryResume();
     }
 
     pause() {
+        this._runCut = true;
         this.loop.stop(false);
+    }
+
+    /** Whether it is started, rather than paused or stopped by a breakpoint or an error. A hidden page still counts. */
+    get running() {
+        return !this.destroyed && this.loop.wanted();
+    }
+
+    /**
+     * Runs a paused machine for `cycles` of its time as fast as it will go, silently, and leaves it paused. It takes the
+     * page's thread until it is done. `completed` is false if it was cut short: by a breakpoint, or by a listener or
+     * frame hook calling `start()`, `pause()` or `destroy()`. Rejects if the emulator throws.
+     * @returns {Promise<{cyclesRun: number, completed: boolean}>}
+     */
+    async run(cycles) {
+        this._lifetime.signal.throwIfAborted();
+        if (this.running) throw new Error("run() needs the machine paused");
+        const { processor } = this;
+        // The sound is on until the first pause, even of a machine not yet started.
+        this.audioHandler.mute();
+        const from = this.cycles;
+        const step = this.model.cyclesPerSecond / FramesPerSecond;
+        this._runCut = false;
+        // execute() adds to what is left of the last run, which one stopped short leaves some of.
+        const dropLeftover = () => (processor.targetCycles = processor.currentCycles);
+        dropLeftover();
+        let completed = true;
+        try {
+            for (let left = cycles; left > 0 && completed; left -= step)
+                completed = processor.execute(Math.min(left, step)) && !this._runCut;
+        } finally {
+            dropLeftover();
+        }
+        if (!this.destroyed) this._followLights();
+        return { cyclesRun: this.cycles - from, completed };
+    }
+
+    /** The emulated cycles since power-on. */
+    get cycles() {
+        return cycleCount(this.processor);
+    }
+
+    /** The processor's registers, `{ pc, a, x, y, s, p }`, `p` being the flags as a byte. */
+    registers() {
+        return registersOf(this.processor);
+    }
+
+    /** Sets those of the registers that `values` has. */
+    setRegisters(values) {
+        setRegistersOf(this.processor, values);
     }
 
     /**
@@ -498,6 +617,7 @@ export class Beeb extends EventTarget {
      */
     destroy() {
         if (this.destroyed) return;
+        this._runCut = true;
         this._lifetime.abort(new DOMException("The machine was destroyed", "AbortError"));
         this._release();
     }

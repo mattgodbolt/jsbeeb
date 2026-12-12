@@ -53,7 +53,7 @@ export const OptionGroups = {
         mouseJoystick: false,
         microphoneChannel: undefined,
     },
-    display: { mode: DisplayMode.rgb, replaceCanvas: false },
+    display: { mode: DisplayMode.rgb, replaceCanvas: false, crop: null },
     sound: { output: DefaultAudioOutput, speakerAmount: 1, muted: false, discNoise: true, audio: undefined },
     drives: { tracks: Object.freeze([DriveTracks.auto, DriveTracks.auto]) },
     cmos: { store: null, initial: null },
@@ -155,7 +155,8 @@ function resolveOptions(options) {
  *   giving the gamepads to read (`navigator.getGamepads()`'s); `mouseJoystick` (off); `microphoneChannel`, 0 to 3
  *   (none)
  * @param {object} [options.display] `mode`, a DisplayMode (rgb); `replaceCanvas`, whether a 2D fallback may draw on a
- *   copy put in the canvas's place (no)
+ *   copy put in the canvas's place (no); `crop`, `{ left, top, right, bottom }`, the framebuffer pixels left off each
+ *   side (none)
  * @param {object} [options.sound] `output`, an AudioOutputs (the speaker); `speakerAmount` (1); `muted`, making no
  *   audio context (no); `discNoise` (on); `audio`, a BeebAudio shared with other machines (one of its own)
  * @param {object} [options.drives] `tracks`, each drive's 40/80 switch, a DriveTracks (auto)
@@ -245,6 +246,7 @@ function assemble({
         onNulaOverComposite: () => onNotice(NulaOverCompositeNotice),
         onNotice,
         frameSkip: tuning.frameSkip,
+        crop: shown.crop,
     });
     onDispose(() => display.dispose());
     const { screenCanvas, video } = display;
@@ -373,6 +375,7 @@ function assemble({
     const inputs = new AnalogueInputs({
         processor,
         screenCanvas,
+        uncroppedPoint: (point) => display.uncroppedPoint(point),
         monitor: input.monitor ?? screenCanvas,
         keyTarget,
         getGamepads: machine.spec.getGamepads,
