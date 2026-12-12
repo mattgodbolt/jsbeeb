@@ -140,3 +140,28 @@ export class SessionMedia {
         if (run) await this._session.type("RUN");
     }
 }
+
+/** `session.sound`: the sound chip, which an Atom does not have. */
+export class SessionSound {
+    constructor(chip) {
+        this._chip = chip;
+        this._capture = null;
+    }
+
+    /** The chip's registers, `{ tone, noise, volume, lfsr, latchedRegister }`, or null on an Atom. */
+    state() {
+        return this._chip?.getState() ?? null;
+    }
+
+    /**
+     * Starts noting each byte written to the chip, until `stop()` on what it returns, which gives them as
+     * `{ cycle, value }`. There is one at a time: starting another ends the last, whose `stop()` then gives nothing.
+     */
+    capture() {
+        if (!this._chip) throw new Error("An Atom has no sound chip to capture");
+        const capture = { stop: () => (this._capture === capture ? this._chip.stopCapture() : []) };
+        this._capture = capture;
+        this._chip.startCapture();
+        return capture;
+    }
+}

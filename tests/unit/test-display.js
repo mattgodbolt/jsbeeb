@@ -377,6 +377,45 @@ describe("Display", () => {
         });
     });
 
+    describe("with a crop", () => {
+        const crop = { left: 115, top: 45, right: 130, bottom: 30 };
+
+        it.each([
+            ["a bitmap mode", crop, false, [195, 57, 846, 582]],
+            ["teletext, further right", crop, true, [211, 57, 862, 582]],
+            ["teletext, where nothing is cropped for it to move into", { left: 10 }, true, [90, 12, 976, 612]],
+        ])("shows, and tells the frame hook of, what is left in %s", (_mode, crop, teletextMode, expected) => {
+            const display = make({ crop });
+            const hook = vi.fn();
+            display.onFrame(hook);
+            display.onPaint({ ...paintedFrom(), teletextMode }, 80, 12, 976, 612);
+            display.present();
+            expect(fakeCanvas.paint.mock.calls[0].slice(0, 4)).toEqual(expected);
+            const { minx, miny, maxx, maxy } = hook.mock.calls[0][0];
+            expect([minx, miny, maxx, maxy]).toEqual(expected);
+        });
+
+        it("makes the canvas smaller by as much", () => {
+            const { canvasWidth, canvasHeight } = make({ crop }).filterClass.getDisplayConfig();
+            expect([screenCanvas.width, screenCanvas.height]).toEqual([canvasWidth - 245, canvasHeight - 75]);
+        });
+    });
+
+    it("puts the last whole frame back over a paint down to the beam", () => {
+        const display = make();
+        const paint = (value, paintedTo) => {
+            const video = paintedFrom();
+            video.fb32.fill(value);
+            display.onPaint(video, 0, 0, FbWidth, 625, paintedTo);
+        };
+        paint(3);
+        paint(7, 40);
+        expect(fakeCanvas.fb32[0]).toBe(7);
+        display.showWholeFrame();
+        expect(fakeCanvas.fb32[0]).toBe(3);
+        expect(animationFrames.pending).toBe(1);
+    });
+
     describe("the last whole frame's image", () => {
         const Area = { x: 80, y: 12, width: 640, height: 512, teletext: false };
         const paintFilled = (display, value, { paintedTo, area = Area } = {}) => {

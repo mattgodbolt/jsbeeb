@@ -1,4 +1,4 @@
-import { NumRomBanks, RamStat, RomBankBytes, RomStat } from "./6502.js";
+import { AndyEnd, NumRomBanks, RamStat, RomBankBytes, RomStat } from "./6502.js";
 import { byteChar } from "./hex.js";
 
 /**
@@ -15,7 +15,6 @@ export const MainView = "m";
 
 export const SidewaysStart = 0x8000;
 export const SidewaysEnd = 0xc000;
-const AndyEnd = 0x9000;
 const ShadowStart = 0x3000;
 const ShadowEnd = 0x8000;
 // Where romSelect and writeAcccon (6502.js) map ANDY and LYNNE, the shadow RAM, in ramRomOs.

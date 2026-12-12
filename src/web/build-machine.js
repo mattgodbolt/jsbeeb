@@ -53,7 +53,7 @@ export const OptionGroups = {
         mouseJoystick: false,
         microphoneChannel: undefined,
     },
-    display: { mode: DisplayMode.rgb, replaceCanvas: false },
+    display: { mode: DisplayMode.rgb, replaceCanvas: false, crop: null },
     sound: { output: DefaultAudioOutput, speakerAmount: 1, muted: false, discNoise: true, audio: undefined },
     drives: { tracks: Object.freeze([DriveTracks.auto, DriveTracks.auto]) },
     cmos: { store: null, initial: null },
@@ -245,6 +245,7 @@ function assemble({
         onNulaOverComposite: () => onNotice(NulaOverCompositeNotice),
         onNotice,
         frameSkip: tuning.frameSkip,
+        crop: shown.crop,
     });
     onDispose(() => display.dispose());
     const { screenCanvas, video } = display;

@@ -165,6 +165,8 @@ export class AudioHandler {
         this._chipEvents = [];
         this._chipStateStale = false;
         this._channelMutes = null;
+        this.silenced = false;
+        this._running = true;
         if (statsNode) {
             this._initStats(statsNode).catch((error) => {
                 console.error("Unable to initialise audio stats", error);
@@ -288,7 +290,7 @@ export class AudioHandler {
             },
         });
         this._jsAudioNode.connect(this.audioContext.destination);
-        if (!this.soundChip.enabled) this._setEnabled(false);
+        if (!this.soundChip.enabled || this.silenced) this._setEnabled(false);
         if (this._channelMutes) this.setChannelMutes(this._channelMutes);
         this._jsAudioNode.port.onmessage = (event) => {
             const now = Date.now();
@@ -424,19 +426,32 @@ export class AudioHandler {
         await this.relayNoise.initialise();
     }
 
+    /** Keeps it silent, or not, whether or not the machine runs. */
+    setSilenced(silenced) {
+        this.silenced = silenced;
+        if (this.soundChip.enabled) this._setEnabled(!silenced);
+        this._setGain();
+    }
+
+    _setGain() {
+        if (this.masterGain) this.masterGain.gain.value = this._running && !this.silenced ? 1 : 0;
+    }
+
     // The emulator is stopping, so no tick will ship its last writes; send them now.
     mute() {
         this.soundChip.mute();
         this._setEnabled(false);
         this.flushChipEvents();
-        if (this.masterGain) this.masterGain.gain.value = 0;
+        this._running = false;
+        this._setGain();
     }
 
     unmute() {
         this.soundChip.unmute();
         this.flushChipEvents();
-        this._setEnabled(true);
-        if (this.masterGain) this.masterGain.gain.value = 1;
+        this._setEnabled(!this.silenced);
+        this._running = true;
+        this._setGain();
     }
 
     /** Stops its worklets and the drive motor and takes them off the contexts, closing those if they are its own. */

@@ -15,11 +15,9 @@ Each step below is there for one of these. Check this list before dropping one.
   picks up without copying; and, for phones, the on-screen keyboard.
 - Pages with no build step (#353): a blog, 8bs.nerdoftheherd.com and bitshifters.github.io (#2088), which wants a script
   from a CDN, a canvas and a disc, started by a click. Two of its demos need a VideoNuLA.
-- Owlet (#1958), a BASIC editor built round the machine, which reads and steers it closely. Beyond the facets designed
-  below it uses the helpers of `src/paging.js` that find and name banks, the video's registers and palette, setting the
-  cycle count, and `setNodeBasePath` in its Node tests.
-- jsbeeb-mcp (#2062), which drives machines in Node. It also wants to ask which devices `inspectHardware` takes on the
-  machine it has.
+- Owlet (#1958), a BASIC editor built round the machine, which reads and steers it closely. One of its tests also reads
+  back the disc in a drive.
+- jsbeeb-mcp (#2062), which drives machines in Node.
 - Sites that link to or frame jsbeeb, such as bbcmicro.co.uk.
 
 The full site's menus, dialogs and debugger are not planned for reuse. #1899 says they might be nice one day.
@@ -82,6 +80,8 @@ await beeb.keyboard.type("RUN\n");
     `archives` (`true`), whether `sth:`, `hfe:` and `bitshifters:` load from the public archives.
   - `signal`, an `AbortSignal`: aborting it while `createBeeb` starts destroys what it built and rejects with the
     signal's reason, as `fetch` does; once it has resolved the page owns the `Beeb`, and the signal does nothing.
+  - `display.crop`, `{ left, top, right, bottom }` in framebuffer pixels, leaves those off the picture and the canvas.
+    In teletext the part shown moves right with the picture.
   - It rejects, having destroyed what it built, when a ROM will not load. A disc or tape that fails does not stop it;
     that is a `mediaerror`.
   - With `start: false`, a machine already drawing on the same canvas in the same display mode carries on
@@ -97,8 +97,10 @@ await beeb.keyboard.type("RUN\n");
     It is the picture before the display mode's filter, opaque, with black where nothing was drawn.
   - `focus()` gives it the keys and resumes its sound; `destroy()` settles a load, `type`, `screenshot` or
     `loadSnapshot` in flight and falls silent. A second call does nothing.
-  - `model`, `lights` (a Set of `Light`), and `processor`, an escape hatch with no promise; Owlet stops needing it
-    once the facets cover what it reads.
+  - `model`, `lights` (a Set of `Light`), and `processor`, an escape hatch with no promise.
+  - `running`, whether it is started; `run(cycles)`, which runs a paused machine that far at once and silently, and
+    resolves with `{ cyclesRun, completed }`; `cycles`, the emulated cycles since power-on; and `registers()` and
+    `setRegisters(values)`, for `pc`, `a`, `x`, `y`, `s` and `p`.
 - Facets:
   - `keyboard`: `type(text)` resolves when the last key is up, and rejects with an `AbortError` when cancelled,
     overtaken by another `type`, cut off by a reset or `loadSnapshot`, or by `destroy()`. `keyDown(key, shift)` and
@@ -110,7 +112,8 @@ await beeb.keyboard.type("RUN\n");
     `ejectTape()`, and `loadBasic(source, { run })`, its source `{ text }`, `{ ref }` or a reference. A disc's or
     tape's source is any reference a link takes, or `{ name, bytes }` with the bytes an `ArrayBuffer` or
     `Uint8Array`. These loads reject when they fail, and fire no `mediaerror`.
-- `MachineSession` takes the same facets in tier 1, `session.keyboard` and `session.media`, beside the methods it has
+  - `memory`, `debug`, `video` and `sound`, below.
+- `MachineSession` takes the same facets, `session.keyboard` and `session.media`, beside the methods it has
   now, which stay. They take and do what a `Beeb`'s do, except:
   - `type()` runs the machine until the last key is up. A breakpoint that stops it leaves the rest to be typed, and
     typing that is cancelled resolves where a `Beeb`'s rejects;
@@ -153,26 +156,35 @@ await beeb.keyboard.type("RUN\n");
 - `buildMachine` is internal: the site and the tests use it, and it is not exported.
 - Ships types and a prebuilt bundle (no bundler needed). The on-screen keyboard is a separate reusable part.
 
-#### Owlet's frame hook, host clock and facets
+#### Reading and steering the machine
 
-- Frame hook, built in tier 1: `beeb.video.onFrame(callback)` returns `{ remove }`. The callback is given `pixels` (the
+- Frame hook, on a `Beeb`: `beeb.video.onFrame(callback)` returns `{ remove }`. The callback is given `pixels` (the
   1024 by 625 picture as RGBA bytes, valid only during the call), `width`, `height`, the painted extent `minx`, `miny`,
-  `maxx` and `maxy`, `fieldCount`, and `displayed`, where the 6845's displayed area landed (`x`, `y`, `width`,
+  `maxx` and `maxy` (less any `crop`), `fieldCount`, and `displayed`, where the 6845's displayed area landed (`x`, `y`, `width`,
   `height` and `teletext`, or null). It is called once for each frame painted, whether or not that frame is presented;
   a skipped frame calls nothing, nor does the debugger's paint of part of a frame while single-stepping, though a
   repaint of the same frame (a change of display mode, say) calls it again. An Atom paints one field in five. Rows
   the chip did not paint are left transparent. A callback that throws is reported as the page's uncaught error, and
   the machine runs on. `display: null`, for a host that draws the picture itself, comes later.
-- The host clock, designed with tier 1 and built as Owlet needs it: `createBeeb({ clock: Clock.host })` leaves the
-  machine to the host, which calls `beeb.run(cycles)` from its own animation frame, as often as it likes, for `{
-cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or null. Cycles are the model's own. It
-  paints as the real-time loop does, and the host paces the sound. The loop is split for it: a stepper (gamepads,
-  execution, the sound chip's events, frame and rewind counts, errors as `error`) under a real-time clock (timers,
-  animation frames, visibility, holds, turbo).
-- Likewise, the facets on a `MachineCore` that `Beeb` and `MachineSession` share: `registers` (`get()` gives plain
-  values, `set(partial)`); `memory` (`read`, `write` and `peek`, with `{ bank, shadow }`, and `paging()`); `cycles`,
-  read-only; `debug` (`onInstruction`, `onRead`, `onWrite`, `onInterrupt`, each returning `{ remove }`); `hardware`
-  (`inspect(Device.x)`); and `sound.capture()`.
+- `video` also has `state()`: `crtc`, the 6845's registers; `palette`, the video ULA's colours; `wrap`, the bytes taken
+  off a screen address that passes &8000; and `shadow`, whether a Master shows shadow RAM. It is null on an Atom. On a
+  `Beeb`, `paintToBeam()` shows a paused machine's frame as far as it has been drawn, and `showWholeFrame()` puts the
+  last whole one back.
+- `memory`, where `where` is `{ bank, shadow }`: `bank` a sideways bank, or `"andy"` on a Master, and `shadow` the
+  Master's shadow RAM (true) or main RAM (false). Without it, memory is as it is paged.
+  - `read(address, length, where)` and `write(address, bytes, where)` do what a program's would, so they can change a
+    device.
+  - `peek(address, where)` and `peekRange(address, length, where)` change nothing, and see what the running program
+    sees. `peek` can be passed on by itself, as `jsbeeb/basic` takes it.
+  - `banks()` gives each sideways bank as `{ bank, holds }`; `bankAt(address)` is the bank paged in there; and
+    `bankPagedBy(number)` the bank that writing `number` to ROMSEL pages in.
+- `debug`: `onInstruction(pc)`, `onWrite(address, value, pc)` and `onInterrupt(kind, returnsTo)` each take a listener
+  for those, and return `{ remove }`. The machine runs more slowly while it has any. `disassemble(address, { bytes })`
+  gives `{ text, next }`.
+- `sound`: on a `Beeb`, `muted`, which can be changed at any time; on a `MachineSession`, `state()`, the chip's
+  registers, and `capture()`, whose `stop()` gives the bytes written to the chip since.
+
+`Beeb` and `MachineSession` build these from one module, `src/machine-facets.js`.
 
 ### Helpers: `jsbeeb/basic` and `jsbeeb/keymap`
 
@@ -192,6 +204,8 @@ Each runs in Node and the browser.
   - `findLine(peek, page, number)` and `lineHolding(peek, page, address)` find a program line by its number or by an
     address in it, or give null; `page` is `readPointers(peek).page`. `holds(line, address)` is whether the address is
     in that line.
+  - `readWait(machine, line, keywords)` is what the program is waiting for, as `{ kind, keyword }`, or null. It takes the
+    `Beeb` or `MachineSession` itself, and the line BASIC is in, from `lineHolding`.
   - `LanguageRomNumber` and `ErrorBlockPointer` are addresses in the OS's workspace, and `TextPointerBase` and
     `TextPointerOffset` in BASIC's.
 - `jsbeeb/keymap`: `keyCodes`, the host's keys; `BBC` and `ATOM`, each machine's keys as `[column, row]`; and
@@ -256,13 +270,9 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
 - [ ] Types, plus a test that snapshots the public API; with them, the list of `createBeeb` options and of the members
       of a model that are kept
 - [ ] Owlet and jsbeeb-mcp import nothing from `jsbeeb/src` and use no private member (#1958, #2062):
-  - [ ] Both ported on paper first, Owlet's `src/emulator.js` onto `createBeeb`, to settle what the facets above must
-        have. To decide there: whether one module of facets over a processor, which `Beeb` and `MachineSession` each
-        build, does instead of `MachineCore` and a split `MachineSession`; whether Owlet needs the host clock; and
-        another name for `registers`, which is already a method of `MachineSession`
-  - [ ] The facets built, with disassembly, the wait a BASIC program is in, muting, whether the machine is running, and
-        a drive's disc as an image, and the rest of what "Who it is for" lists, where the two ports need them
-  - [ ] Both ported on a branch before the facets are released
+  - [x] The facets built, and both ported onto them on a branch
+  - [ ] Both ports released, once a release of jsbeeb has the facets
+  - [ ] A drive's disc as an image, which one of Owlet's tests still takes from `jsbeeb/src`
 - [ ] `saveSnapshotFile()` and `loadSnapshotFile()` on a `Beeb`, so that a page can store a snapshot or send it to its
       server: the object `saveSnapshot()` gives does not survive `JSON.stringify`
 - [ ] ROMs that come before the model's own, or replace them, in options and URL: today a ROM for a bank the model fills

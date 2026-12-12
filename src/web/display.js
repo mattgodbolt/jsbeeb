@@ -32,6 +32,8 @@ const MaxDecayFields = 250;
 
 const FrameWidth = 1024;
 const FrameHeight = 625;
+// How far right of a bitmap mode's picture teletext's lands.
+const TeletextShift = 16;
 const WholeFrame = Object.freeze({ x: 0, y: 0, width: FrameWidth, height: FrameHeight });
 // Rows the video chip never painted are zero, which a PNG would show as transparent.
 const Opaque = 0xff000000;
@@ -44,6 +46,15 @@ function insideFrame(area) {
     const width = Math.min(area.x + area.width, FrameWidth) - x;
     const height = Math.min(area.y + area.height, FrameHeight) - y;
     return width > 0 && height > 0 ? { x, y, width, height } : null;
+}
+
+/**
+ * What is left of the painted `extent` once the framebuffer pixels `crop` gives are taken off each side. In teletext
+ * it moves right with the picture, as far as there is picture to move into.
+ */
+function cropped({ minx, miny, maxx, maxy }, { left = 0, top = 0, right = 0, bottom = 0 }, teletext) {
+    const shift = teletext ? Math.min(TeletextShift, right) : 0;
+    return { minx: minx + left + shift, miny: miny + top, maxx: maxx - right + shift, maxy: maxy - bottom };
 }
 
 /**
@@ -65,6 +76,7 @@ export class Display {
         onNulaOverComposite,
         onNotice,
         frameSkip = 0,
+        crop = null,
         makeCanvas = (canvasEl, filterClass) =>
             tryGl
                 ? canvasLib.bestCanvas(canvasEl, filterClass, lowLatency, { replaceElement: replaceCanvas })
@@ -75,6 +87,7 @@ export class Display {
         this.fieldMs = 1000 / (model.isAtom ? 60 : 50);
         this.frames = 0;
         this.frameSkip = frameSkip;
+        this.crop = crop;
         this._frameListeners = new Set();
         // The last whole frame, kept while the debugger paints part of the next over it, and where its displayed area
         // landed, which the chip has moved on from by the time it paints that part.
@@ -180,11 +193,13 @@ export class Display {
         }
         this.canvas.fb32.set(video.fb32.subarray(miny * FrameWidth, paintedTo * FrameWidth), miny * FrameWidth);
         this.pendingFrame.lineGrid.set(video.lineGrid.subarray(miny, paintedTo), miny);
+        const shown = this.crop ? cropped({ minx, miny, maxx, maxy }, this.crop, video.teletextMode) : null;
         Object.assign(this.pendingFrame, {
             minx,
             miny,
             maxx,
             maxy,
+            ...shown,
             lineBaseEven: video.lineBaseEven,
             lineBaseOdd: video.lineBaseOdd,
             phaseBaseEven: video.phaseBaseEven,
@@ -204,15 +219,18 @@ export class Display {
         this.pendingFrame.fields = this.fieldsSincePresent;
         this.lastPaintedFieldCount = video.fieldCount;
         this.paintMsThisTick += performance.now() - start;
+        this._presentSoon();
+        if (wholeFrame && this._frameListeners.size) this._tellFrame(video);
+    }
+
+    _presentSoon() {
         this.presented = false;
-        if (!this.presentScheduled) {
-            this.presentScheduled = true;
-            window.requestAnimationFrame(() => {
-                this.presentScheduled = false;
-                this.present();
-            });
-        }
-        if (wholeFrame && this._frameListeners.size) this._tellFrame(video, minx, miny, maxx, maxy);
+        if (this.presentScheduled) return;
+        this.presentScheduled = true;
+        window.requestAnimationFrame(() => {
+            this.presentScheduled = false;
+            this.present();
+        });
     }
 
     /**
@@ -224,7 +242,17 @@ export class Display {
         return { remove: () => this._frameListeners.delete(callback) };
     }
 
-    _tellFrame(video, minx, miny, maxx, maxy) {
+    /** Puts back the last whole frame, if a paint down to the beam is over it. */
+    showWholeFrame() {
+        if (!this._heldFrame) return;
+        this.canvas.fb32.set(this._heldFrame);
+        this._heldFrame = null;
+        this.pendingFrame.fields = this.fieldsSincePresent = MaxDecayFields;
+        this._presentSoon();
+    }
+
+    _tellFrame(video) {
+        const { minx, miny, maxx, maxy } = this.pendingFrame;
         const frame = {
             pixels: new Uint8ClampedArray(video.fb32.buffer, video.fb32.byteOffset, FrameWidth * FrameHeight * 4),
             width: FrameWidth,
@@ -330,14 +358,13 @@ export class Display {
     }
 
     sizeCanvasFor(filterClass) {
-        const displayConfig = filterClass.getDisplayConfig();
-        if (
-            this.screenCanvas.width === displayConfig.canvasWidth &&
-            this.screenCanvas.height === displayConfig.canvasHeight
-        )
-            return;
-        this.screenCanvas.width = displayConfig.canvasWidth;
-        this.screenCanvas.height = displayConfig.canvasHeight;
+        const { canvasWidth, canvasHeight } = filterClass.getDisplayConfig();
+        const { left = 0, top = 0, right = 0, bottom = 0 } = this.crop ?? {};
+        const width = canvasWidth - left - right;
+        const height = canvasHeight - top - bottom;
+        if (this.screenCanvas.width === width && this.screenCanvas.height === height) return;
+        this.screenCanvas.width = width;
+        this.screenCanvas.height = height;
     }
 
     // Test which filter is actually in use, not merely whether we got WebGL: a

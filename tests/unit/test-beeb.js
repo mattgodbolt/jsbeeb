@@ -263,6 +263,27 @@ describe("Beeb", () => {
             ]);
         });
 
+        it("runs a paused machine for the cycles asked, and stays paused", async () => {
+            const { beeb } = parts;
+            const before = beeb.cycles;
+            const { cyclesRun, completed } = await beeb.run(BootCycles);
+            expect([completed, beeb.running, beeb.cycles - before]).toEqual([true, false, cyclesRun]);
+            expect(Math.abs(cyclesRun - BootCycles)).toBeLessThan(100);
+            expect(beeb.memory.peek(0x7c00 + 41)).toBe("B".charCodeAt(0));
+        });
+
+        it("stops run() short at a breakpoint, and refuses it while running", async () => {
+            const { beeb, processor } = parts;
+            const hook = processor.debugInstruction.add(() => true);
+            expect((await beeb.run(FrameCycles)).completed).toBe(false);
+            hook.remove();
+            beeb.start();
+            expect(beeb.running).toBe(true);
+            await expect(beeb.run(FrameCycles)).rejects.toThrow("run() needs the machine paused");
+            beeb.pause();
+            expect(beeb.running).toBe(false);
+        });
+
         describe("the keyboard", () => {
             const runUntil = (settled) => {
                 for (let frames = 0; frames < 500 && !settled(); frames++) parts.processor.execute(40000);

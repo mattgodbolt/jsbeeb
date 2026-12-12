@@ -147,6 +147,7 @@ describe("the other entries", () => {
                 "readReportedError",
                 "readResidentIntegers",
                 "readVariables",
+                "readWait",
                 "romTitle",
             ],
         ],

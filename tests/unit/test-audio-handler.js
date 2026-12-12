@@ -179,6 +179,25 @@ describe("AudioHandler", () => {
             ]);
         });
 
+        it("stays silent while silenced, whatever the machine does, and is heard again after", () => {
+            const handler = makeHandler();
+            const gains = [];
+            const note = () => gains.push(handler.masterGain.gain.value);
+            for (const change of [
+                () => handler.unmute(),
+                () => handler.setSilenced(true),
+                () => handler.mute(),
+                () => handler.unmute(),
+                () => handler.setSilenced(false),
+                () => handler.mute(),
+                () => handler.setSilenced(false),
+            ]) {
+                change();
+                note();
+            }
+            expect(gains).toEqual([1, 0, 0, 0, 1, 0, 0]);
+        });
+
         it("tells a worklet built after a mute that it starts muted", async () => {
             const handler = makeHandler();
             handler.mute();
