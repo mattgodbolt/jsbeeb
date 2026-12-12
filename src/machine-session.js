@@ -28,7 +28,7 @@ import { cycleCount } from "./lockstep.js";
 import { FramesPerSecond } from "./emulation-tick.js";
 import { FsStore } from "./vdfs-fs-store.js";
 import { assertSnapshotFits, createSnapshot, reloadSnapshotDiscs, restoreSnapshot, snapshotMedia } from "./snapshot.js";
-import { SessionKeyboard, SessionMedia, carriedDisc } from "./session-facets.js";
+import { SessionKeyboard, SessionMedia, embeddedDisc } from "./session-facets.js";
 
 // BBC framebuffer is 1024×625 pixels
 const FB_WIDTH = 1024;
@@ -915,13 +915,13 @@ export class MachineSession {
         const { name, data, ignored } = await this._resolveMedia("disc", ref);
         const isHostFile = splitImage(ref).schema === "file";
         return {
-            disc: isHostFile ? carriedDisc(name, data, layout) : fdc.discFor(name, data, undefined, layout),
+            disc: isHostFile ? embeddedDisc(name, data, layout) : fdc.discFor(name, data, undefined, layout),
             name,
             ignored,
         };
     }
 
-    /** `{ name, data, ignored }` for `ref`, a file on this computer named as its file name is written. */
+    /** Resolves `ref` to `{ name, data, ignored }`. A `file:` URL's name is decoded, to match the name on disk. */
     async _resolveMedia(kind, ref) {
         const resolved = await this.mediaResolver().resolve(kind, ref);
         // The resolver names a file by its URL's last segment, still percent-encoded; a zip's image keeps its own name.

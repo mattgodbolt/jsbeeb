@@ -3,26 +3,24 @@ import { KeyLayout } from "./keymap.js";
 import { loadData } from "./loader.js";
 import { openIfZip } from "./media-resolver.js";
 
-/**
- * A disc a save file carries whole, as the page carries one from the user's own computer: its bytes are copied out
- * of any Buffer, whose own toJSON would win over snapshotToJSON's encoding.
- */
-export function carriedDisc(name, data, layout) {
+/** A disc whose bytes are embedded in save files, as the page embeds a disc from the user's own computer. */
+export function embeddedDisc(name, data, layout) {
     const disc = discFor(name, data, undefined, layout);
+    // Copied because a Node Buffer has a toJSON of its own, which would run before snapshotToJSON encodes the bytes.
     disc.setOriginalImage(new Uint8Array(data));
     return disc;
 }
 
 /**
- * `session.keyboard`: the members a web `Beeb`'s keyboard has, over the session's own methods, plus the matrix keys
- * only a session offers.
+ * `session.keyboard`: the same members as a web `Beeb`'s `keyboard`, plus `keyDownRaw`, `keyUpRaw` and `held`, which
+ * only a session has. Each calls the session's own method.
  */
 export class SessionKeyboard {
     constructor(session) {
         this._session = session;
     }
 
-    /** As the session's `type`: types `text` and a RETURN, running the machine until the last key is up. */
+    /** Types `text`, then RETURN unless it ends with one, running the machine until the last key is up. */
     type(text) {
         return this._session.type(text);
     }
@@ -35,12 +33,12 @@ export class SessionKeyboard {
         this._session.keyUp(code);
     }
 
-    /** As the session's `releaseAllKeys`, dropping any typing still pending. */
+    /** Releases every key, and cancels any typing still pending. */
     releaseAll() {
         this._session.releaseAllKeys();
     }
 
-    /** As the session's `typingPending`. */
+    /** Whether any typing is still pending. */
     get typing() {
         return this._session.typingPending;
     }
@@ -49,14 +47,14 @@ export class SessionKeyboard {
         this._session.cancelTyping();
     }
 
-    /** The KeyLayout host keys are mapped through. */
+    /** The KeyLayout in use. */
     get layout() {
         return this._session._machine.processor.keyLayout;
     }
 
     /**
-     * Releases the keys held, which were pressed through the layout before. The natural layout is refused: it maps
-     * the character a host key types, and a session presses keys by `KeyboardEvent.code`.
+     * Also releases any held keys, since they were pressed using the old layout. Throws for the natural layout, which
+     * maps the characters that keys type: a session presses keys by `KeyboardEvent.code` instead.
      */
     set layout(layout) {
         if (layout === KeyLayout.natural)
@@ -81,8 +79,8 @@ export class SessionKeyboard {
 }
 
 /**
- * `session.media`: the members a web `Beeb`'s media has. A source is a reference, as the session's `loadDiscImage`
- * takes one, or `{ name, bytes }`, a zip opened for the image in it; `loadBasic` says what it takes.
+ * `session.media`: the same members as a web `Beeb`'s `media`. A disc or tape source is either a reference, as the
+ * session's `loadDiscImage` takes, or `{ name, bytes }`. If it is a zip, the image inside it is used.
  */
 export class SessionMedia {
     constructor(session) {
@@ -90,19 +88,18 @@ export class SessionMedia {
     }
 
     /**
-     * Puts a disc in `drive`, by reference as `loadDiscImage` does, or from bytes, which a save file then carries as
-     * it carries a disc read from a path.
+     * Puts a disc in `drive`. A disc loaded from bytes is embedded in save files, as one read from a path is.
      * @returns {Promise<{name: string, ref: string|null, ignored: string[]}>} `ref` is null for bytes
      */
     async loadDisc(source, { drive = 0 } = {}) {
         if (typeof source === "string") return { ...(await this._session.loadDiscImage(source, drive)), ref: source };
         const { name, data, ignored } = await openIfZip(source.name, source.bytes);
-        this._session._putDisc(drive, carriedDisc(name, data), undefined);
+        this._session._putDisc(drive, embeddedDisc(name, data), undefined);
         return { name, ref: null, ignored };
     }
 
     /**
-     * Puts a tape in the recorder and presses PLAY, as the session's `loadTape` does.
+     * Puts a tape in the recorder and presses PLAY.
      * @returns {Promise<{name: string, ref: string|null, ignored: string[]}>} `ref` is null for bytes
      */
     async loadTape(source) {
@@ -125,9 +122,9 @@ export class SessionMedia {
     }
 
     /**
-     * Puts a BASIC program in memory, as the session's `loadBasic` does, and with `run` types RUN. A reference is
-     * an `http:`, `https:` or `file:` URL, or a path in the repository's `public/` folder or else its root; bytes are
-     * the program's text.
+     * Loads a BASIC program into memory and, with `run`, types RUN. The source is either `{ bytes }`, the program's
+     * text, or a reference: an `http:`, `https:` or `file:` URL, or a path, looked for in the repository's `public/`
+     * folder and then in its root.
      */
     async loadBasic(source, { run = true } = {}) {
         const bytes = typeof source === "string" ? await loadData(source) : source.bytes;
