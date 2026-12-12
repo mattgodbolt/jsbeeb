@@ -1209,11 +1209,7 @@ describe("MachineSession keyboard and media facets", () => {
         const zip = { name: "test-ssd.zip", bytes: bufferOf("tests/unit/zip/test-ssd.zip") };
         const spacedTape = path.join(folder, "My Tape.uef");
         await copyFile(WelcomeTape, spacedTape);
-        expect(await session.media.loadDisc(zip, { drive: 1 })).toEqual({
-            name: "test.ssd",
-            ref: null,
-            ignored: [],
-        });
+        expect(await session.media.loadDisc(zip, { drive: 1 })).toEqual({ name: "test.ssd", ref: null, ignored: [] });
         expect(await session.media.loadDisc("elite.ssd")).toEqual({ name: "elite.ssd", ref: "elite.ssd", ignored: [] });
         const tapeRef = pathToFileURL(spacedTape).href;
         expect(await session.media.loadTape(tapeRef)).toEqual({ name: "My Tape.uef", ref: tapeRef, ignored: [] });

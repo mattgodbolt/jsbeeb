@@ -387,7 +387,7 @@ export class MachineSession {
      */
     reset(options = true) {
         const likeBeeb = typeof options === "object";
-        const hard = likeBeeb ? options?.hard : options;
+        const hard = likeBeeb ? options.hard : options;
         if (likeBeeb) this.cancelTyping();
         resetFromHost(this._machine.processor, hard);
         if (hard) this._restartHistory();
