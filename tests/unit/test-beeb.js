@@ -327,7 +327,7 @@ describe("Beeb", () => {
             const { screenCanvas, dispose } = built({ display: { crop: { left: 115, right: 130 } } });
             expect(screenCanvas.width).toBe(896 - 245);
             dispose();
-            expect(() => built({ display: { crop: { x: 1 } } })).toThrow("Unknown display.crop options: x");
+            expect(() => built({ display: { crop: { x: 1 } } })).toThrow("Unknown crop options: x");
         });
 
         it("stops run() short at a breakpoint, and refuses it while running", async () => {

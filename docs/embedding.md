@@ -81,7 +81,7 @@ await beeb.keyboard.type("RUN\n");
   - `signal`, an `AbortSignal`: aborting it while `createBeeb` starts destroys what it built and rejects with the
     signal's reason, as `fetch` does; once it has resolved the page owns the `Beeb`, and the signal does nothing.
   - `display.crop`, `{ left, top, right, bottom }` in framebuffer pixels, leaves those off the picture and the canvas.
-    In teletext the part shown moves right with the picture.
+    `beeb.video.crop` changes it.
   - It rejects, having destroyed what it built, when a ROM will not load. A disc or tape that fails does not stop it;
     that is a `mediaerror`.
   - With `start: false`, a machine already drawing on the same canvas in the same display mode carries on
@@ -160,7 +160,7 @@ await beeb.keyboard.type("RUN\n");
 
 - Frame hook, on a `Beeb`: `beeb.video.onFrame(callback)` returns `{ remove }`. The callback is given `pixels` (the
   1024 by 625 picture as RGBA bytes, valid only during the call), `width`, `height`, the painted extent `minx`, `miny`,
-  `maxx` and `maxy` (less any `crop`), `fieldCount`, and `displayed`, where the 6845's displayed area landed (`x`, `y`,
+  `maxx` and `maxy` (whatever the `crop`), `fieldCount`, and `displayed`, where the 6845's displayed area landed (`x`, `y`,
   `width`, `height` and `teletext`, or null). It is called once for each frame painted, whether or not that frame is
   presented; a skipped frame calls nothing, nor does the debugger's paint of part of a frame while single-stepping,
   though a repaint of the same frame (a change of display mode, say) calls it again. An Atom paints one field in five.
@@ -169,7 +169,8 @@ await beeb.keyboard.type("RUN\n");
 - `video` also has `state()`: `crtc`, the 6845's registers; `palette`, the video ULA's colours; `wrap`, the bytes taken
   off a screen address that passes &8000; and `shadow`, whether a Master shows shadow RAM. It is null on an Atom. On a
   `Beeb`, `paintToBeam()` shows a paused machine's frame as far as it has been drawn, and `showWholeFrame()` puts the
-  last whole one back.
+  last whole one back. `crop`, also on a `Beeb`, can be set at any time, and from `onFrame` applies to the frame just
+  told of, so a page can follow a picture that moves: MODE 7's is further right than the other modes'.
 - `memory`, where `where` is `{ bank, shadow }`: `bank` a sideways bank, or `"andy"` on a Master, and `shadow` the
   Master's shadow RAM (true) or main RAM (false). Without it, memory is as it is paged.
   - `read(address, length, where)` and `write(address, bytes, where)` do what a program's would, so they can change a

@@ -220,6 +220,18 @@ class BeebVideo {
         return this._display.onFrame(callback);
     }
 
+    /**
+     * `{ left, top, right, bottom }`, the framebuffer pixels left off each side of the picture and the canvas, as
+     * `display.crop` first had it. Set from `onFrame`, it applies to the frame just told of.
+     */
+    get crop() {
+        return this._display.crop;
+    }
+
+    set crop(crop) {
+        this._display.crop = crop;
+    }
+
     /** The video chips' registers, as videoStateOf gives them, or null on an Atom. */
     state() {
         return videoStateOf(this._processor);

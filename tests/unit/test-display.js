@@ -380,24 +380,44 @@ describe("Display", () => {
     describe("with a crop", () => {
         const crop = { left: 115, top: 45, right: 130, bottom: 30 };
 
-        it.each([
-            ["a bitmap mode", crop, false, [195, 57, 846, 582]],
-            ["teletext, further right", crop, true, [211, 57, 862, 582]],
-            ["teletext, where nothing is cropped for it to move into", { left: 10 }, true, [90, 12, 976, 612]],
-        ])("shows, and tells the frame hook of, what is left in %s", (_mode, crop, teletextMode, expected) => {
+        const shown = () => fakeCanvas.paint.mock.lastCall.slice(0, 4);
+
+        it("shows what is left, and tells the frame hook of it all", () => {
             const display = make({ crop });
             const hook = vi.fn();
             display.onFrame(hook);
-            display.onPaint({ ...paintedFrom(), teletextMode }, 80, 12, 976, 612);
+            display.onPaint(paintedFrom(), 80, 12, 976, 612);
             display.present();
-            expect(fakeCanvas.paint.mock.calls[0].slice(0, 4)).toEqual(expected);
-            const { minx, miny, maxx, maxy } = hook.mock.calls[0][0];
-            expect([minx, miny, maxx, maxy]).toEqual(expected);
+            expect(shown()).toEqual([195, 57, 846, 582]);
+            expect(hook.mock.lastCall[0]).toMatchObject({ minx: 80, miny: 12, maxx: 976, maxy: 612 });
+        });
+
+        it("shows the frame it is told of with a crop set from the hook", () => {
+            const display = make({ crop });
+            display.onFrame(() => (display.crop = { ...crop, left: 131, right: 114 }));
+            display.onPaint(paintedFrom(), 80, 12, 976, 612);
+            display.present();
+            expect(shown()).toEqual([211, 57, 862, 582]);
+        });
+
+        it("shows the last frame again when the crop changes, and not when it is set to what it was", () => {
+            const display = make({ crop });
+            display.onPaint(paintedFrom(), 80, 12, 976, 612);
+            display.present();
+            display.crop = { ...crop };
+            display.present();
+            expect(fakeCanvas.paint).toHaveBeenCalledTimes(1);
+
+            display.crop = null;
+            display.present();
+            expect(shown()).toEqual([80, 12, 976, 612]);
+            expect([screenCanvas.width, screenCanvas.height]).toEqual([896, 600]);
+            expect(() => (display.crop = { top: -1 })).toThrow("whole number of pixels");
         });
 
         it("places a point on the canvas where it would be without the crop", () => {
             const display = make({ crop });
-            display.onPaint({ ...paintedFrom(), teletextMode: false }, 80, 12, 976, 612);
+            display.onPaint(paintedFrom(), 80, 12, 976, 612);
             expect(display.uncroppedPoint({ x: 0, y: 1 })).toEqual({ x: 115 / 896, y: 570 / 600 });
         });
 
