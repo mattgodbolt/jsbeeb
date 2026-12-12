@@ -599,11 +599,14 @@ const beeb = await createBeeb({ canvas, media: { disc1: "https://example.org/gam
 
 For now this needs [Vite](https://vite.dev/), with `jsbeeb` in its `optimizeDeps.exclude`, and a production build has to
 serve the package's `public/` folder and name it in the `assets` option. To run one in Node, use `MachineSession` from
-`jsbeeb`. [docs/embedding.md](docs/embedding.md) describes both, and what is planned, which includes a version to load
-straight from a CDN.
+`jsbeeb`. [docs/embedding.md](docs/embedding.md) has the options of the first, how the second differs, and what is
+planned, which includes a version to load straight from a CDN.
 
-With no build at all, put `https://bbc.xania.org/?embed&autoboot&disc=` and the disc's URL in an iframe with
-`allow="autoplay; fullscreen; gamepad"`.
+With no build at all, put `https://bbc.xania.org/?embed&autoboot&disc=` and the disc's URL, URI-encoded, in an iframe
+with `allow="autoplay; fullscreen; gamepad"`.
+
+Either way the browser fetches the disc, so a site other than the page running jsbeeb has to allow that by sending an
+`Access-Control-Allow-Origin` header (CORS). Without it the machine starts with no disc.
 
 ## Loading BASIC Files from GitHub Gists
 

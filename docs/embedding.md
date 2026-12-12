@@ -15,8 +15,11 @@ Each step below is there for one of these. Check this list before dropping one.
   picks up without copying; and, for phones, the on-screen keyboard.
 - Pages with no build step (#353): a blog, 8bs.nerdoftheherd.com and bitshifters.github.io (#2088), which wants a script
   from a CDN, a canvas and a disc, started by a click. Two of its demos need a VideoNuLA.
-- Owlet (#1958), a BASIC editor built round the machine, which reads and steers it closely.
-- jsbeeb-mcp (#2062), which drives machines in Node.
+- Owlet (#1958), a BASIC editor built round the machine, which reads and steers it closely. Beyond the facets designed
+  below it uses the helpers of `src/paging.js` that find and name banks, the video's registers and palette, setting the
+  cycle count, and `setNodeBasePath` in its Node tests.
+- jsbeeb-mcp (#2062), which drives machines in Node. It also wants to ask which devices `inspectHardware` takes on the
+  machine it has.
 - Sites that link to or frame jsbeeb, such as bbcmicro.co.uk.
 
 The full site's menus, dialogs and debugger are not planned for reuse. #1899 says they might be nice one day.
@@ -234,7 +237,9 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
 - [ ] Prebuilt `jsbeeb/web` bundle in the npm package, that a page can import from a CDN, finding its ROMs and sounds
       beside it (#2088); and for a page with a bundler of its own, the same files found without copying them by hand
 - [ ] Consumer test: `npm pack`, then boot two machines and destroy one, both built by Vite (`examples/embed-vite`) and
-      from the bundle served from another origin than the page
+      from the bundle served from another origin than the page, where a disc boots and the audio worklets run
+- [ ] The CDN import documented, with a pinned version, once Safari is known to start sound after a click that has first
+      to download the bundle (#2088)
 - [ ] Types, plus a test that snapshots the public API; with them, the list of `createBeeb` options and of the members
       of a model that are kept
 - [ ] Owlet and jsbeeb-mcp import nothing from `jsbeeb/src` and use no private member (#1958, #2062):
@@ -243,12 +248,13 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
         build, does instead of `MachineCore` and a split `MachineSession`; whether Owlet needs the host clock; and
         another name for `registers`, which is already a method of `MachineSession`
   - [ ] The facets built, with disassembly, the wait a BASIC program is in, muting, whether the machine is running, and
-        a drive's disc as an image, where the two ports need them
+        a drive's disc as an image, and the rest of what "Who it is for" lists, where the two ports need them
   - [ ] Both ported on a branch before the facets are released
 - [ ] `saveSnapshotFile()` and `loadSnapshotFile()` on a `Beeb`, so that a page can store a snapshot or send it to its
       server: the object `saveSnapshot()` gives does not survive `JSON.stringify`
 - [ ] ROMs that come before the model's own, or replace them, in options and URL: today a ROM for a bank the model fills
       is refused
+- [ ] `display: null`, for a page that draws the picture itself, if one turns out to want it
 - [ ] Nothing logged to the console in ordinary running; what a page should know comes as an event
 - [ ] Sharing a live session through the page's own server. The site's sessions are peer to peer, and their modules show
       its toasts and panels; to settle with #1899's author first
