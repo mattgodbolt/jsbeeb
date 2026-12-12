@@ -97,8 +97,9 @@ await beeb.keyboard.type("RUN\r");
   before `createBeeb` resolves is dispatched in a task after, so a listener added then hears it.
 - Audio: `createAudio()` makes a `BeebAudio`, an EventTarget that owns the audio contexts and worklets, with
   `resume()`, `state`, `audiostate` and `close()`. Machines given the same one share its contexts, each with its own
-  sound chip and nodes, so a page that swaps machines keeps its sound running and its permission to play. Without
-  one, a machine makes its own and closes it on `destroy()`.
+  sound chip and nodes, so a page that swaps machines keeps its sound running and its permission to play. The page
+  closes it once the machines on it are destroyed; a machine built on a closed one is silent. Without one, a machine
+  makes its own and closes it on `destroy()`. The microphone keeps a context of its own.
 - Needs only the canvas: no stylesheet, markup or element ids. It sets the drawing size; the page may set the displayed
   size. The monitor picture, toasts and lights bar belong to the full site; the library reports through
   its events.

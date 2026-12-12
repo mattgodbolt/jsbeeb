@@ -18,7 +18,9 @@ class Music5000Processor extends AudioWorkletProcessor {
         this.commands = {
             samples: (m) => this.ring.write(m.samples, 1 / FullScale),
             setTargetLatency: (m) => this.ring.setTargetFrames(framesFor(validTargetLatencyMs(m.targetLatencyMs))),
+            stop: () => (this.stopped = true),
         };
+        this.stopped = false;
         this.port.onmessage = (event) => this.onMessage(event.data);
     }
 
@@ -29,6 +31,7 @@ class Music5000Processor extends AudioWorkletProcessor {
     }
 
     process(inputs, outputs) {
+        if (this.stopped) return false;
         this.ring.read(outputs[0][0], outputs[0][1]);
         return true;
     }

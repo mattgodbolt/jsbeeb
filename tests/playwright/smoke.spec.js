@@ -928,6 +928,39 @@ test("Alt+M opens the media window with the search box focused, and while the wi
     expect(await beeb.screenText()).not.toMatch(/WELCOME|>AB/);
 });
 
+test("the page's sound has one context each for the chip and the Music 5000, each with the machine's worklet on it, and a click runs both", async ({
+    beeb,
+    page,
+}) => {
+    await page.addInitScript(() => {
+        const made = (window.audioMade = { contexts: [], nodes: [] });
+        const Context = window.AudioContext;
+        window.AudioContext = class extends Context {
+            constructor(...args) {
+                super(...args);
+                made.contexts.push(this);
+            }
+        };
+        const Node = window.AudioWorkletNode;
+        window.AudioWorkletNode = class extends Node {
+            constructor(context, name, options) {
+                super(context, name, options);
+                made.nodes.push([made.contexts.indexOf(context), name]);
+            }
+        };
+    });
+    await beeb.open("?hasMusic5000=true");
+    await beeb.expectScreenText(">");
+    await page.locator("#cub-monitor").click();
+    await expect
+        .poll(() => page.evaluate(() => window.audioMade.contexts.map(({ state }) => state)))
+        .toEqual(["running", "running"]);
+    expect(await page.evaluate(() => window.audioMade.nodes.sort(([a], [b]) => a - b))).toEqual([
+        [0, "sound-chip-processor"],
+        [1, "music5000"],
+    ]);
+});
+
 test("a paste into the paste box is typed into the machine", async ({ beeb, page }) => {
     await beeb.open();
     await beeb.expectScreenText(">");

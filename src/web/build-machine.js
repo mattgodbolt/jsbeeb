@@ -54,7 +54,7 @@ const OptionGroups = {
         microphoneChannel: undefined,
     },
     display: { mode: DisplayMode.rgb, replaceCanvas: false },
-    sound: { output: DefaultAudioOutput, speakerAmount: 1, muted: false, discNoise: true },
+    sound: { output: DefaultAudioOutput, speakerAmount: 1, muted: false, discNoise: true, audio: undefined },
     drives: { tracks: Object.freeze([DriveTracks.auto, DriveTracks.auto]) },
     cmos: { store: null, initial: null },
     tuning: {
@@ -128,9 +128,10 @@ function resolveOptions(options) {
  * it. `beeb.initialise()` loads its ROMs and media, `beeb.boot()` boots it, and `beeb.start()` runs it.
  *
  * `dispose()` removes its listeners on the page, the keyboard target and the monitor; lets go of a pointer lock and the
- * microphone; closes its audio contexts; clears its timers, a paste being typed and the canvas's GL objects; puts back
- * the canvas if a 2D copy took its place; stops its speech; and falls silent, so a load or set-up still in flight puts
- * nothing in and says nothing. A build that throws part way releases what it had built before the error goes on.
+ * microphone; closes its audio contexts, unless they are a shared `sound.audio`'s, which the page closes; clears its
+ * timers, a paste being typed and the canvas's GL objects; puts back the canvas if a 2D copy took its place; stops its
+ * speech; and falls silent, so a load or set-up still in flight puts nothing in and says nothing. A build that throws
+ * part way releases what it had built before the error goes on.
  *
  * Only `canvas` and `model` are needed. Each group's options are optional, null is the same as leaving one out, and a
  * key a group does not have throws. A canvas that takes the keys keeps the tabindex it is given.
@@ -156,7 +157,7 @@ function resolveOptions(options) {
  * @param {object} [options.display] `mode`, a DisplayMode (rgb); `replaceCanvas`, whether a 2D fallback may draw on a
  *   copy put in the canvas's place (no)
  * @param {object} [options.sound] `output`, an AudioOutputs (the speaker); `speakerAmount` (1); `muted`, making no
- *   audio context (no); `discNoise` (on)
+ *   audio context (no); `discNoise` (on); `audio`, a BeebAudio shared with other machines (one of its own)
  * @param {object} [options.drives] `tracks`, each drive's 40/80 switch, a DriveTracks (auto)
  * @param {object} [options.cmos] `store`, `{ load, save }` keeping the CMOS between pages, `load` giving the store of
  *   the chip the model has (a Compact's EEPROM as `EepromStorageFormat` parses it), in memory when null; `initial`,
@@ -260,6 +261,7 @@ function assemble({
         audioBoard: model.audioBoard,
         hasMusic5000: fittingsFor(model, fittings).hasMusic5000,
         muted: sound.muted,
+        audio: sound.audio,
     });
     onDispose(() => audioHandler.dispose());
     later(AudioStatusDelayMs, () => audioHandler.checkStatus());
