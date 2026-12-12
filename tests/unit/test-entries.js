@@ -140,6 +140,7 @@ describe("the other entries", () => {
                 "basicRom",
                 "createTokeniser",
                 "findLine",
+                "firstStatement",
                 "holds",
                 "installBasic",
                 "lineHolding",

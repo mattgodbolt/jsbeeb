@@ -206,7 +206,7 @@ Each runs in Node and the browser.
     `readReportedError(peek, keywords)` is the error BASIC last reported, or null.
   - `findLine(peek, page, number)` and `lineHolding(peek, page, address)` find a program line by its number or by an
     address in it, or give null; `page` is `readPointers(peek).page`. `holds(line, address)` is whether the address is
-    in that line.
+    in that line, and `firstStatement(peek, line)` the address of its first statement, past any spaces.
   - `readWait(machine, line, keywords)` is what the program is waiting for, as `{ kind, keyword }`, or null. It takes
     the `Beeb` or `MachineSession` itself, and the line BASIC is in, from `lineHolding`.
   - `LanguageRomNumber` and `ErrorBlockPointer` are addresses in the OS's workspace, and `TextPointerBase` and
