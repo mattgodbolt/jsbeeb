@@ -73,13 +73,12 @@ writeFileSync("/tmp/screen.png", png);
 
 - `session.snapshot()` / `session.restore(state)` keep a state in memory, with the ROMs, every disc track and the
   text captured but not yet drained. For going back within one run.
-- `session.saveSnapshot()` gives the web page's save file (`docs/snapshot-format.md`) as an object;
-  `snapshotToJSON` from `src/snapshot.js` makes the file's text, which the page loads (gzipped or not). A disc loaded
-  by reference (`loadDiscImage`, `bootDisc`) is named by it; one from a path (`loadDisc`), from bytes
-  (`media.loadDisc`) or a `file:` URL is carried whole. Not on the Atom, whose headless sound chip has no state for the page to restore.
-- `await session.loadSnapshot(snapshotFromJSON(text))` loads one, from Node or the page: it reloads the discs the file
-  names, then restores. It throws for another model or co-processor fitting, drops undrained text and restarts the
-  history, as `restore()` does.
+- `await session.saveSnapshotFile()` returns the bytes of a web page save file (`docs/snapshot-format.md`), and
+  `session.saveSnapshot()` the same state as an object. A disc loaded by reference (`loadDiscImage`, `bootDisc`) is
+  saved as that reference; one from a path (`loadDisc`), from bytes (`media.loadDisc`) or a `file:` URL is embedded.
+- `await session.loadSnapshotFile(bytes)` (or `loadSnapshot(object)`) loads a save file made by Node or the page,
+  reloading any discs it has references to. It throws if the file is from a different model or co-processor. Text not
+  yet drained is discarded, and the history restarts, as with `restore()`.
 
 ## Example: Atom program
 

@@ -10,7 +10,7 @@ import { basename } from "path";
 import { fileURLToPath } from "url";
 import { TestMachine } from "./test-machine.js";
 import { VduTextCapture } from "./vdu-capture.js";
-import { InstrumentedSoundChip, FakeSoundChip } from "./soundchip.js";
+import { AtomSoundChip, InstrumentedSoundChip } from "./soundchip.js";
 import * as fdc from "./fdc.js";
 import { loadTapeFromData } from "./tapes.js";
 import { MediaResolver, routeOf, splitImage } from "./media-resolver.js";
@@ -27,7 +27,15 @@ import { RewindBuffer } from "./rewind.js";
 import { cycleCount } from "./lockstep.js";
 import { FramesPerSecond } from "./emulation-tick.js";
 import { FsStore } from "./vdfs-fs-store.js";
-import { assertSnapshotFits, createSnapshot, reloadSnapshotDiscs, restoreSnapshot, snapshotMedia } from "./snapshot.js";
+import {
+    assertSnapshotFits,
+    createSnapshot,
+    reloadSnapshotDiscs,
+    restoreSnapshot,
+    snapshotFromFile,
+    snapshotMedia,
+    snapshotToFile,
+} from "./snapshot.js";
 import { SessionKeyboard, SessionMedia, embeddedDisc } from "./session-facets.js";
 
 // BBC framebuffer is 1024×625 pixels
@@ -130,10 +138,11 @@ export class MachineSession {
             { isAtom: modelObj.isAtom, hasVideoNula: opts.hasVideoNula },
         );
 
-        // Use a real (instrumented) sound chip so we can read registers and capture writes.
-        // Atom models use AtomSoundChip which has a different interface (speakerGenerator,
-        // toneGenerator); FakeSoundChip provides compatible no-op stubs for headless mode.
-        this._soundChip = modelObj.isAtom ? new FakeSoundChip() : new InstrumentedSoundChip();
+        // Real chips, so that their state can be saved and restored. The BBC chip also records the writes made to
+        // it. The Atom chip generates no sound, because its events are discarded, as on a muted page.
+        this._soundChip = modelObj.isAtom
+            ? new AtomSoundChip(null, { cpuSpeed: modelObj.cyclesPerSecond, onEvent: () => {} })
+            : new InstrumentedSoundChip();
 
         this._vdfsStore = opts.vdfsFolder ? new FsStore(opts.vdfsFolder) : null;
 
@@ -422,15 +431,15 @@ export class MachineSession {
     }
 
     /**
-     * The machine's state in the web page's save file format (docs/snapshot-format.md), as the object createSnapshot
-     * gives; snapshotToJSON makes the file's text of it. A disc loaded by reference (loadDiscImage, bootDisc) is
-     * named by that reference, and one read from a path (loadDisc, `discImage`) or a `file:` URL is carried whole, as
-     * the page carries a disc from the user's own computer. Captured text and pending output are the session's, not
-     * the file's. Throws on the Atom, whose headless sound chip has no state for the page's to restore.
+     * Returns the machine's state as an object in the web page's save file format (docs/snapshot-format.md). For the
+     * file itself, call saveSnapshotFile().
+     *
+     * A disc loaded by reference (loadDiscImage, bootDisc) is saved as that reference. A disc read from a path
+     * (loadDisc, `discImage`) or a `file:` URL is embedded, as the page embeds a disc from the user's own computer.
+     * Captured text and pending output are not saved.
      * @returns {object}
      */
     saveSnapshot() {
-        if (this._isAtom) throw new Error("saveSnapshot: the headless Atom has no sound chip state to save");
         const { processor, model } = this._machine;
         const drives = processor.fdc.drives.map((drive, index) => ({
             index,
@@ -441,15 +450,18 @@ export class MachineSession {
     }
 
     /**
-     * Put back a state in the save file format, from saveSnapshot() or the web page (snapshotFromJSON reads the
-     * file's text), as the page does: the discs it names are loaded through mediaResolver() first, and the state's
-     * written tracks go back over them. A reference only the page can follow (`local:`, `gd:`, `session:`) is
-     * satisfied by a matching disc already in the drive, and one no save file carries (`file:`, or a path out of the
-     * built-in folder) is refused, so a file cannot read this computer's files into a drive. Throws, changing
-     * nothing, for a snapshot from another model or co-processor fitting; throws for a disc that cannot be put back
-     * as saved, leaving any drive reloaded before it changed. The history restarts and breakpoints are left alone,
-     * as restore() does. Pending output is dropped and text capture starts afresh, as if in MODE 7 at the top left,
-     * until the program next changes mode.
+     * Restores a state from saveSnapshot() or the web page. To load the file itself, call loadSnapshotFile().
+     *
+     * Discs saved as references are loaded first, through mediaResolver(), and any tracks the machine had written are
+     * put back on them. Only the page can load a `local:`, `gd:` or `session:` reference, so for those a matching disc
+     * must already be in the drive. A `file:` reference, or a path outside the built-in folder, is refused, so that a
+     * save file cannot read files from this computer.
+     *
+     * Throws without changing anything if the state is from a different model or co-processor. If a disc cannot be
+     * restored it also throws, but drives already reloaded keep their new discs.
+     *
+     * As with restore(), the history restarts and breakpoints are kept. Pending output is discarded, and text capture
+     * starts again as if in MODE 7 at the top left, until the program next changes mode.
      * @param {object} snapshot
      */
     async loadSnapshot(snapshot) {
@@ -470,6 +482,22 @@ export class MachineSession {
         restoreSnapshot(processor, model, snapshot);
         this._restartHistory();
         this._startCapture();
+    }
+
+    /**
+     * Returns the bytes of a save file like the page's: saveSnapshot()'s state as gzipped JSON.
+     * @returns {Promise<Uint8Array>}
+     */
+    saveSnapshotFile() {
+        return snapshotToFile(this.saveSnapshot());
+    }
+
+    /**
+     * Restores the state in a save file from saveSnapshotFile() or the page, as loadSnapshot() does.
+     * @param {Uint8Array} bytes the file, gzipped or plain JSON
+     */
+    async loadSnapshotFile(bytes) {
+        await this.loadSnapshot(await snapshotFromFile(bytes));
     }
 
     _startCapture() {
@@ -565,7 +593,7 @@ export class MachineSession {
     _asReplay(run) {
         const frameCount = this._frameCount;
         try {
-            return this._soundChip.withoutCapturing(run);
+            return this._isAtom ? run() : this._soundChip.withoutCapturing(run);
         } finally {
             this._frameCount = frameCount;
         }
