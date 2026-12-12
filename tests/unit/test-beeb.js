@@ -10,7 +10,7 @@ import { discFor } from "../../src/fdc.js";
 import { LoadSD } from "../../src/mmc.js";
 import { Light, LightsEvent } from "../../src/web/lights.js";
 import { ReplayHistory } from "../../src/replay.js";
-import { BBC } from "../../src/keymap.js";
+import { BBC, keyCodes, KeyLayout } from "../../src/keymap.js";
 import { built, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { stubWebAudio } from "../helpers/stub-audio-context.js";
@@ -24,6 +24,8 @@ const TypingDelayMs = 1000;
 const ShiftHoldMs = 1000;
 const Text = { text: "PRINT 1\n" };
 const MmcImage = "tapes/atom/TangledUEFhq.zip";
+// Long enough after a reset for the MOS to have read the ADC.
+const ReadsTheAdcCycles = 4_000_000;
 
 describe("Beeb", () => {
     afterEach(teardownDom);
@@ -240,6 +242,155 @@ describe("Beeb", () => {
             expect(resume).toHaveBeenCalledTimes(resumes);
         });
 
+        describe("the keyboard", () => {
+            const runUntil = (settled) => {
+                for (let frames = 0; frames < 500 && !settled(); frames++) parts.processor.execute(40000);
+            };
+
+            it("types, resolving once the last key is up", async () => {
+                const { beeb, processor } = parts;
+                let done = false;
+                const typing = beeb.keyboard.type("A").then(() => (done = true));
+                expect(beeb.keyboard.typing).toBe(true);
+                runUntil(() => !beeb.keyboard.typing);
+                await typing;
+                expect([done, beeb.keyboard.typing, processor.sysvia.hasAnyKeyDown()]).toEqual([true, false, false]);
+            });
+
+            it.each([
+                ["cancelTyping", (keyboard) => keyboard.cancelTyping()],
+                ["releaseAll", (keyboard) => keyboard.releaseAll()],
+                ["a reset", (_keyboard, beeb) => beeb.reset()],
+                ["a state restore", (_keyboard, beeb) => beeb.replaceState(() => {})],
+            ])("%s stops the typing, which rejects with an AbortError", async (_name, stop) => {
+                const { keyboard } = parts.beeb;
+                const typing = keyboard.type("AAAA");
+                stop(keyboard, parts.beeb);
+                await expect(typing).rejects.toMatchObject({ name: "AbortError" });
+                expect(keyboard.typing).toBe(false);
+            });
+
+            it.each([
+                ["the layout changes", () => (parts.beeb.keyboard.layout = KeyLayout.gaming)],
+                ["the window loses focus", () => window.dispatchEvent(new Event("blur"))],
+            ])("types the same keys when %s with one of them down", (_what, interrupt) => {
+                const { beeb, processor } = parts;
+                const keysTyped = (onFirstKey) => {
+                    const seen = [];
+                    beeb.keyboard.type("AB");
+                    runUntil(() => {
+                        const down = processor.sysvia.keys.map((column) => column.join("")).join();
+                        if (down !== seen.at(-1)) seen.push(down);
+                        if (processor.sysvia.hasAnyKeyDown()) {
+                            onFirstKey();
+                            onFirstKey = () => {};
+                        }
+                        return !beeb.keyboard.typing;
+                    });
+                    return [...seen, processor.sysvia.hasAnyKeyDown()];
+                };
+                const undisturbed = keysTyped(() => {});
+                expect(undisturbed.length).toBeGreaterThan(4);
+                expect(keysTyped(interrupt)).toEqual(undisturbed);
+            });
+
+            const throughASession = () => {
+                const input = {
+                    keyDown: vi.fn(),
+                    keyUp: vi.fn(),
+                    keyRaw: vi.fn(),
+                    setReset: vi.fn(),
+                    clearKeys: vi.fn(),
+                };
+                parts.keyboard.setInput(input);
+                return input;
+            };
+
+            it("presses keys through a shared session's input, and drops them while typing", () => {
+                const { keyboard } = parts.beeb;
+                const input = throughASession();
+                keyboard.keyDown(keyCodes.A);
+                keyboard.type("BBBB").catch(() => {});
+                keyboard.keyDown(keyCodes.C);
+                keyboard.keyUp(keyCodes.B);
+                expect([input.keyDown.mock.calls, input.keyUp.mock.calls]).toEqual([
+                    [[keyCodes.A, false]],
+                    [[keyCodes.A]],
+                ]);
+            });
+
+            it.each([
+                ["releaseAll", (beeb) => beeb.keyboard.releaseAll()],
+                ["a layout", (beeb) => (beeb.keyboard.layout = KeyLayout.natural)],
+                ["typing", (beeb) => beeb.keyboard.type("B").catch(() => {})],
+                ["the window losing focus", () => window.dispatchEvent(new Event("blur"))],
+                ["destroy", (beeb) => beeb.destroy()],
+            ])("lets go of its keys through a shared session's input on %s", (_what, change) => {
+                const input = throughASession();
+                parts.beeb.keyboard.keyDown(keyCodes.A);
+                change(parts.beeb);
+                expect(input.keyUp.mock.calls).toEqual([[keyCodes.A]]);
+            });
+
+            it("presses and lets go of keys by their host code, and all of them at once", () => {
+                const { beeb, processor } = parts;
+                beeb.keyboard.keyDown(keyCodes.A);
+                expect(processor.sysvia.hasAnyKeyDown()).toBe(true);
+                beeb.keyboard.keyUp(keyCodes.A);
+                expect(processor.sysvia.hasAnyKeyDown()).toBe(false);
+                beeb.keyboard.keyDown(keyCodes.A);
+                beeb.keyboard.keyDown(keyCodes.B, true);
+                beeb.keyboard.releaseAll();
+                expect(processor.sysvia.hasAnyKeyDown()).toBe(false);
+            });
+
+            it.each([
+                [KeyLayout.physical, "Digit2", true],
+                [KeyLayout.natural, "Digit2", false],
+                [KeyLayout.natural, "2", true],
+            ])("in the %s layout, presses a key named %s: %s", (layout, key, pressed) => {
+                const { beeb, processor } = parts;
+                beeb.keyboard.layout = layout;
+                beeb.keyboard.keyDown(key);
+                expect([beeb.keyboard.layout, processor.sysvia.hasAnyKeyDown()]).toEqual([layout, pressed]);
+            });
+        });
+
+        it.each([
+            ["the canvas", null, (machine) => machine.screenCanvas],
+            ["the document", document, () => document.body],
+            ["a wrapper that takes no focus", "wrapper", () => document.body],
+        ])(
+            "focus with the keys on %s activates the window, takes focus from a field and resumes the sound",
+            (_name, target, focused) => {
+                const wrapper = document.body.appendChild(document.createElement("div"));
+                const machine = built({ input: { target: target === "wrapper" ? wrapper : target } });
+                const resume = vi.spyOn(machine.audioHandler, "tryResume");
+                const activate = vi.spyOn(window, "focus").mockImplementation(() => {});
+                document.body.appendChild(document.createElement("input")).focus();
+                machine.beeb.focus();
+                expect(activate).toHaveBeenCalledOnce();
+                expect(document.activeElement).toBe(focused(machine));
+                expect(resume).toHaveBeenCalledOnce();
+                machine.dispose();
+            },
+        );
+
+        it("reads each machine's own gamepads, and not the browser's", async () => {
+            const browsers = vi.fn(() => []);
+            vi.stubGlobal("navigator", { ...navigator, getGamepads: browsers });
+            const readers = [vi.fn(() => []), vi.fn(() => [])];
+            const machines = readers.map((gamepads) => built({ input: { gamepads } }));
+            for (const { beeb, processor, loop } of machines) {
+                await beeb.initialise();
+                loop.advance(performance.now(), false);
+                processor.execute(ReadsTheAdcCycles);
+            }
+            expect(readers.map((reader) => reader.mock.calls.length > 0)).toEqual([true, true]);
+            expect(browsers).not.toHaveBeenCalled();
+            for (const machine of machines) machine.dispose();
+        });
+
         describe("once destroyed", () => {
             it("has stopped its speech", () => {
                 const dispose = vi.spyOn(parts.speechOutput, "dispose");
@@ -258,6 +409,12 @@ describe("Beeb", () => {
                 ["the loop's stop", ({ loop }) => loop.stop(false)],
                 ["the loop's stop for the debugger", ({ loop }) => loop.stop(true)],
                 ["the loop's step", ({ loop }) => loop.step()],
+                ["a key down", ({ beeb }) => beeb.keyboard.keyDown(keyCodes.A)],
+                ["a key up", ({ beeb }) => beeb.keyboard.keyUp(keyCodes.A)],
+                ["releaseAll", ({ beeb }) => beeb.keyboard.releaseAll()],
+                ["cancelTyping", ({ beeb }) => beeb.keyboard.cancelTyping()],
+                ["a layout", ({ beeb }) => (beeb.keyboard.layout = KeyLayout.natural)],
+                ["focus", ({ beeb }) => beeb.focus()],
             ])("%s does nothing and says nothing", (_name, call) => {
                 const { beeb, loop } = parts;
                 loop.go();
@@ -283,6 +440,7 @@ describe("Beeb", () => {
             it.each([
                 ["initialise", ({ beeb }) => beeb.initialise()],
                 ["loadSnapshot", ({ beeb }) => beeb.loadSnapshot(beeb.saveSnapshot())],
+                ["typing", ({ beeb }) => beeb.keyboard.type("A")],
             ])("%s rejects with an AbortError", async (_name, call) => {
                 parts.beeb.destroy();
                 await expect(call(parts)).rejects.toMatchObject({ name: "AbortError" });

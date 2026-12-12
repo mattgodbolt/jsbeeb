@@ -2,6 +2,7 @@ import { GamepadSource } from "../gamepad-source.js";
 import { MicrophoneInput } from "./microphone-input.js";
 import { MouseJoystickSource } from "../mouse-joystick-source.js";
 import { AmxMouseInput } from "./amx-mouse-input.js";
+import { clearFocusForKeys, keysOnPage } from "./keyboard-setup.js";
 import { calculateMouseCoordinates } from "../mouse-coordinates.js";
 
 const AdcChannelCount = 4;
@@ -88,20 +89,16 @@ export class AnalogueInputs extends EventTarget {
             processor.amxMouse && new AmxMouseInput({ mouse: processor.amxMouse, target: monitor, screenCanvas }));
         const screenPoint = (evt) => calculateMouseCoordinates(evt, screenCanvas.getBoundingClientRect());
         const taken = (mouseEvent, { x, y }) => !this.dispatchEvent(new ScreenClickEvent({ x, y, mouseEvent }));
-        const keysOnPage = keyTarget === document || keyTarget === document.body;
-        const clearFocusForKeys = () => {
-            const focused = document.activeElement;
-            if (focused !== document.body && (keysOnPage || !keyTarget.contains(focused))) focused.blur();
-        };
+        const keysAreOnPage = keysOnPage(keyTarget);
         const onCubMouseEvent = (evt) => {
             audioHandler.tryResume();
             const { x, y } = screenPoint(evt);
             // Preventing a mousedown's default also stops the browser moving focus into a cross-site frame.
             if (evt.type === "mousedown") {
                 window.focus();
-                if (!keysOnPage) keyTarget.focus({ preventScroll: true, focusVisible: false });
+                if (!keysAreOnPage) keyTarget.focus({ preventScroll: true, focusVisible: false });
             }
-            if (evt.type === "mousedown" || keysOnPage) clearFocusForKeys();
+            if (evt.type === "mousedown" || keysAreOnPage) clearFocusForKeys(keyTarget);
             evt.preventDefault();
             if (evt.type === "mousedown" && evt.button === 0 && taken(evt, { x, y })) return;
             amxMouseInput?.onMouseEvent(evt);

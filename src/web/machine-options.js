@@ -3,6 +3,14 @@ import { errorText } from "../notice.js";
 import { EepromStorageFormat } from "../pcd8572.js";
 import { notify } from "./reporting.js";
 
+// Where keys are for the page, not the machine: the paste box, the media window's controls and panels' text fields.
+export const PageKeepsKeys = "#paste-text, #media-panel, .panel-field";
+// The media window's own shortcuts have to answer from inside it, or it cannot be re-aimed from
+// the keyboard at all. The paste box keeps every key, because on a Mac Alt is Option and types
+// an accented character rather than nothing.
+export const PageKeepsShortcuts = "#paste-text";
+export const inKeyboardSink = () => !!document.activeElement?.closest(PageKeepsKeys);
+
 /**
  * The site's `buildMachine` options, less `canvas` and `model`: what `settings` and the URL's `parsedQuery` choose, and
  * what the page brings: its MIDI output, VDFS folder, the URL's banked ROMs and drive switches, the audio chart's
@@ -40,6 +48,8 @@ export function machineOptions({
             ...page,
             keyLayout: settings.keyLayout,
             keymap,
+            keepKeys: PageKeepsKeys,
+            keepShortcuts: PageKeepsShortcuts,
             mouseJoystick: settings.mouseJoystickEnabled,
             microphoneChannel: settings.microphoneChannel,
         },

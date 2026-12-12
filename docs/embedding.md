@@ -54,9 +54,9 @@ await beeb.keyboard.type("RUN\r");
   - `boot`, a `Boot` (`none`), with `text` for `Boot.type`; `start: false` leaves it built but not running;
   - `fittings`, `input`, `display`, `sound`, `drives` and `cmos` (`{ store, initial }`), grouped as now; among them
     `fittings.tube` (`true` for the co-processor sold for the model, or a `CoProcessor`), `input.keymap`,
-    `input.gamepads` (a function giving the gamepads to read, `navigator.getGamepads` by default) and `input.keepKeys`
-    and `input.keepShortcuts` (selectors for focused elements that keep keys from the machine, and that stop the Alt
-    shortcuts of `input.shortcuts` from running; the page's typing fields by default);
+    `input.gamepads` (a function giving the gamepads to read, `navigator.getGamepads()`'s by default) and
+    `input.keepKeys` and `input.keepShortcuts` (selectors for focused elements that keep keys from the machine, and
+    that stop the Alt shortcuts of `input.shortcuts` from running; the page's typing fields by default);
   - `audio`, a `BeebAudio` from `createAudio()`; `assets`, the base URL of the built-in ROMs, discs and sounds;
     `archives` (`true`), whether `sth:`, `hfe:` and `bitshifters:` load from the public archives.
   - It rejects, having destroyed what it built, when a ROM will not load or `destroy()` is called while it starts (an
@@ -77,8 +77,11 @@ await beeb.keyboard.type("RUN\r");
     once the facets cover what it reads.
 - Facets:
   - `keyboard`: `type(text)` resolves when the last key is up, and rejects with an `AbortError` when cancelled,
-    overtaken by another `type`, cut off by a reset or `loadSnapshot`, or by `destroy()`. `keyDown(code, shift)`,
-    `keyUp(code)`, `releaseAll()`, `typing`, `cancelTyping()`, and `layout`, a `KeyLayout`.
+    overtaken by another `type`, cut off by a reset or `loadSnapshot`, or by `destroy()`. `keyDown(key, shift)` and
+    `keyUp(key)`, a key named by its `KeyboardEvent.code`, or in the natural layout by the character it types;
+    `releaseAll()`, `typing`, `cancelTyping()`, and `layout`, a `KeyLayout`. Keys pressed while it types are
+    dropped, and held keys are let go as the page's are: on typing, a change of layout, focus leaving the key target
+    or the window, and `destroy()`.
   - `media`: `loadDisc(source, { drive })` resolves `{ name, ref }`; `loadTape(source)`, `ejectDisc(drive)`,
     `ejectTape()`, `loadBasic(source, { run })`. A source is any reference a link takes, or `{ name, bytes }`. These
     loads reject when they fail, and fire no `mediaerror`.
@@ -161,7 +164,7 @@ cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or 
 - [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, shared audio, one snapshot format,
       `MachineSession` on the same facets, the rest of #1956's list for tier 1 (including per-machine keymap and
       gamepads; archive sources by default; `screenshot`; a promise from `keyboard.type()`; which focused elements
-      keep their keys from the machine, now the site's selectors in `KeyboardSetup`; fittings chosen more finely than
+      keep their keys from the machine; fittings chosen more finely than
       the model implies, such as which co-processor; and each machine's initial CMOS and EEPROM contents apart from
       the store that keeps them, the model's defaults today; a machine that throws while running says so as `error`),
       Owlet's frame hook, and the design of Owlet's facets and host clock (#1958)

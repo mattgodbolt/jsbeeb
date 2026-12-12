@@ -6,6 +6,7 @@ import { Boot } from "./autoboot.js";
 import { describeRef } from "./media-catalogue.js";
 import { reloadSnapshotMedia } from "./snapshot-media.js";
 import { LoopErrorEvent, TickEvent } from "./emulation-loop.js";
+import { clearFocusForKeys, keysOnPage } from "./keyboard-setup.js";
 import { fittedLights, litLights, LightsEvent } from "./lights.js";
 
 /** The machine was reset: `hard` for power on, after which it has no past to go back to. */
@@ -43,6 +44,64 @@ export class MachineErrorEvent extends Event {
 // loop rethrows its exception and the browser reports an uncaught error.
 const handledErrors = new WeakSet();
 
+/** The machine's keyboard, as docs/embedding.md describes the `keyboard` facet. */
+class BeebKeyboard {
+    constructor({ keyboard, autoBoot, lifetime }) {
+        this._keyboard = keyboard;
+        this._autoBoot = autoBoot;
+        this._lifetime = lifetime;
+    }
+
+    /**
+     * Types `text` as a paste does. Resolves when the last key is up; rejects with an AbortError when cancelled,
+     * overtaken by more typing, cut off by a reset or a restore, or when the machine is destroyed.
+     */
+    async type(text) {
+        this._lifetime.signal.throwIfAborted();
+        return this._keyboard.sendRawKeyboard(this._autoBoot.stringToMachineKeys(text), true);
+    }
+
+    get _destroyed() {
+        return this._lifetime.signal.aborted;
+    }
+
+    /**
+     * Presses a key as the layout's key map names it: by its `KeyboardEvent.code`, except that in the natural layout
+     * a key that types a character is named by that character, as the page's keys are. Dropped while typing.
+     */
+    keyDown(key, shift = false) {
+        if (!this._destroyed) this._keyboard.pressMachineKey(key, shift);
+    }
+
+    keyUp(key) {
+        if (!this._destroyed) this._keyboard.releaseMachineKey(key);
+    }
+
+    /** Lets go of every key, and drops any typing still to come. */
+    releaseAll() {
+        if (this._destroyed) return;
+        this._keyboard.cancelPaste();
+        this._keyboard.clearKeys();
+    }
+
+    get typing() {
+        return this._keyboard.isPasting;
+    }
+
+    cancelTyping() {
+        if (!this._destroyed) this._keyboard.cancelPaste();
+    }
+
+    /** A KeyLayout. */
+    get layout() {
+        return this._keyboard.keyLayout;
+    }
+
+    set layout(layout) {
+        if (!this._destroyed) this._keyboard.setKeyLayout(layout);
+    }
+}
+
 const sameLights = (a, b) => a.size === b.size && [...a].every((light) => b.has(light));
 
 /** Media named to the machine that could not be loaded; a failed load into a slot is also a MediaLoadEvent. */
@@ -63,11 +122,25 @@ export class LoadFailureEvent extends Event {
  * events. `lights` is the Set of lights on, of those in `fittedLights`, and a LightsEvent says when it changes.
  */
 export class Beeb extends EventTarget {
-    constructor({ machine, processor, model, loop, media, autoBoot, audioHandler, onLoadFailure, dispose }) {
+    constructor({
+        machine,
+        processor,
+        model,
+        loop,
+        media,
+        autoBoot,
+        audioHandler,
+        keyboard,
+        keyTarget,
+        onLoadFailure,
+        dispose,
+    }) {
         super();
         this._errorListenerWrappers = new WeakMap();
         this._lifetime = new AbortController();
         this._release = dispose;
+        this._keyTarget = keyTarget;
+        this.keyboard = new BeebKeyboard({ keyboard, autoBoot, lifetime: this._lifetime });
         this.machine = machine;
         this.processor = processor;
         this.model = model;
@@ -291,6 +364,7 @@ export class Beeb extends EventTarget {
      * was saved stopped there.
      */
     async replaceState(apply) {
+        this.keyboard.cancelTyping();
         this.loop.replacingState();
         await apply();
         this.media.slots.restored();
@@ -311,9 +385,20 @@ export class Beeb extends EventTarget {
         this.loop.stop(false);
     }
 
+    /** Gives the machine the keys as a click on its screen does, and resumes its sound. */
+    focus() {
+        if (this.destroyed) return;
+        const target = this._keyTarget;
+        window.focus();
+        if (!keysOnPage(target)) target.focus({ preventScroll: true, focusVisible: false });
+        clearFocusForKeys(target);
+        this.audioHandler.tryResume();
+    }
+
     /** BREAK, or power off and on again when `hard`. */
     reset({ hard = false } = {}) {
         if (this.destroyed) return;
+        this.keyboard.cancelTyping();
         resetFromHost(this.processor, hard);
         this.dispatchEvent(new ResetEvent(hard));
     }

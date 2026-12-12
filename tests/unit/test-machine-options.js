@@ -72,6 +72,8 @@ describe("machineOptions", () => {
         [{}, "fittings.bankRoms", fromThePage.bankRoms],
         [{}, "fittings.vdfs", fromThePage.vdfs],
         [{}, "input.keymap", fromThePage.keymap],
+        [{}, "input.keepKeys", "#paste-text, #media-panel, .panel-field"],
+        [{}, "input.keepShortcuts", "#paste-text"],
         [{}, "drives.tracks", fromThePage.driveTracks],
         [{}, "archives", false],
         [{}, "tuning.statsNode", fromThePage.statsNode],

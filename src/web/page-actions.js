@@ -20,6 +20,11 @@ export class PageActions {
 
         for (const el of document.querySelectorAll(".initially-hidden")) el.classList.remove("initially-hidden");
         document.getElementById("paste-form").addEventListener("submit", (event) => event.preventDefault());
+        // The machine leaves a paste into a text field to the field, and this one is for typing into the machine.
+        document.getElementById("paste-text").addEventListener("paste", (event) => {
+            const text = event.clipboardData?.getData("text/plain");
+            if (text) beeb.keyboard.type(text).catch(() => {});
+        });
 
         window.addEventListener(
             "beforeunload",
