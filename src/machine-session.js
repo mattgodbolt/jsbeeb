@@ -138,8 +138,8 @@ export class MachineSession {
             { isAtom: modelObj.isAtom, hasVideoNula: opts.hasVideoNula },
         );
 
-        // Real chips, so that their state can be saved and restored. The BBC's also records the writes made to it. The
-        // Atom's generates no sound, because its events are discarded, as on a muted page.
+        // Real chips, so that their state can be saved and restored. The BBC chip also records the writes made to
+        // it. The Atom chip generates no sound, because its events are discarded, as on a muted page.
         this._soundChip = modelObj.isAtom
             ? new AtomSoundChip(null, { cpuSpeed: modelObj.cyclesPerSecond, onEvent: () => {} })
             : new InstrumentedSoundChip();
