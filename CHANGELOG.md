@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.1.0](https://github.com/mattgodbolt/jsbeeb/compare/v3.0.0...v3.1.0) (2026-12-12)
+
+
+### Features
+
+* jsbeeb/basic and jsbeeb/keymap, and more from jsbeeb ([e12e545](https://github.com/mattgodbolt/jsbeeb/commit/e12e545d20d8bd1c010e2b761fcde47b39fdc7f4))
+
+
+### Bug Fixes
+
+* MachineSession's keyboard and media do what the docs say, and reset takes { hard } ([#2097](https://github.com/mattgodbolt/jsbeeb/issues/2097)) ([c7c703d](https://github.com/mattgodbolt/jsbeeb/commit/c7c703d4004224c90e5dd1f541ca9e5e43a29630))
+
 ## [3.0.0](https://github.com/mattgodbolt/jsbeeb/compare/v2.31.0...v3.0.0) (2026-12-12)
 
 
