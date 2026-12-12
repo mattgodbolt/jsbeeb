@@ -644,7 +644,7 @@ describe("AudioHandler", () => {
         });
     });
 
-    it("resumes a suspended context on tryResume", async () => {
+    it("resumes a suspended context on tryResume, but not until unmuted while the page mutes it", async () => {
         stubAudio();
         const handler = makeHandler();
         const resume = vi.fn(async () => {});
@@ -656,6 +656,13 @@ describe("AudioHandler", () => {
         await handler.tryResume();
 
         expect(resume).toHaveBeenCalledOnce();
+
+        handler.setMutedByPage(true);
+        await handler.tryResume();
+        expect(resume).toHaveBeenCalledOnce();
+
+        handler.setMutedByPage(false);
+        expect(resume).toHaveBeenCalledTimes(2);
     });
 
     it("says no state when there is no audio at all, gives why as its failure, and is ready as unavailable", async () => {

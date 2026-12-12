@@ -605,6 +605,14 @@ describe("EmulationLoop", () => {
             expect(loop.isRunning()).toBe(true);
         });
 
+        it("waits for a tab that was hidden from the start to be shown", () => {
+            visibility = "hidden";
+            const loop = started();
+            expect(loop.isRunning()).toBe(false);
+            show();
+            expect(loop.isRunning()).toBe(true);
+        });
+
         it("stops for good when disposed, and no longer follows the tab", () => {
             const loop = started();
             loop.dispose();

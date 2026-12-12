@@ -33,6 +33,9 @@ const MaxDecayFields = 250;
 const FrameWidth = 1024;
 const FrameHeight = 625;
 const NoCrop = Object.freeze({ left: 0, top: 0, right: 0, bottom: 0 });
+/** The displays on each canvas element: the next machine's may be built on one before the last's is disposed of. */
+const displaysOn = new WeakMap();
+
 const WholeFrame = Object.freeze({ x: 0, y: 0, width: FrameWidth, height: FrameHeight });
 // Rows the video chip never painted are zero, which a PNG would show as transparent.
 const Opaque = 0xff000000;
@@ -111,6 +114,8 @@ export class Display {
         this.canvas = makeCanvas(screenCanvas, this.filterClass);
         this.givenCanvas = screenCanvas;
         this.screenCanvas = this.canvas.element;
+        if (!displaysOn.has(this.screenCanvas)) displaysOn.set(this.screenCanvas, new Set());
+        displaysOn.get(this.screenCanvas).add(this);
         this.reportAnyFallback(this.filterClass);
         this.filterClass = this.canvas.filterClass;
 
@@ -423,14 +428,18 @@ export class Display {
     }
 
     /**
-     * Releases the canvas's GL objects and puts back the canvas it was given, so another display can be built on it;
-     * the context stays, as an element only ever hands out the one. Nothing is presented after.
+     * Releases the canvas's GL objects and puts back the canvas it was given, so another display can be built on it,
+     * unless one already is on the copy; the context stays, as an element only ever hands out the one. Nothing is
+     * presented after.
      */
     dispose() {
         this.disposed = true;
         this._frameListeners.clear();
         this.canvas.dispose();
-        if (this.screenCanvas !== this.givenCanvas) this.screenCanvas.replaceWith(this.givenCanvas);
+        const displays = displaysOn.get(this.screenCanvas);
+        displays.delete(this);
+        if (this.screenCanvas !== this.givenCanvas && displays.size === 0)
+            this.screenCanvas.replaceWith(this.givenCanvas);
     }
 
     /** This tick's time spent copying frames out of the emulator, and start counting afresh. */

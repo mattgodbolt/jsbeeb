@@ -88,7 +88,8 @@ await beeb.keyboard.type("RUN\n");
     undisturbed until the new one starts, so a page can build, load and reset the next machine before destroying the
     last; one that rejects leaves the old one running.
 - `beeb`:
-  - `start()` runs it and resumes its sound, so call it from a click or key; `pause()`; `reset({ hard })`.
+  - `start()` runs it and resumes its sound, so call it from a click or key; `pause()`; `reset({ hard })`. It waits while
+    the page is hidden, unless a disc or tape motor is on.
   - `saveSnapshot()` gives the versioned `jsbeeb-snapshot` object, the format `MachineSession` writes and reads under
     the same names; `loadSnapshot(snapshot)` rejects, changing nothing, for one that does not fit, which `fits()`
     says beforehand.
@@ -184,7 +185,8 @@ await beeb.keyboard.type("RUN\n");
   `onInstruction` does not stop the instruction it was told of. `disassemble(address, { bytes })` gives
   `{ text, next }`.
 - `sound`: on a `Beeb`, `muted`, which can be changed at any time, unless it was built with `sound.muted`, which makes
-  no sound at all; on a `MachineSession`, `state()`, the chip's registers, and `capture()`, whose `stop()` gives the
+  no sound at all. While it is set the machine does not resume the audio contexts, and clearing it does. On a
+  `MachineSession`, `state()`, the chip's registers, and `capture()`, whose `stop()` gives the
   bytes written to the chip since.
 
 `Beeb` and `MachineSession` build these from one module, `src/machine-facets.js`.

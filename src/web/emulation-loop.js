@@ -200,6 +200,7 @@ export class EmulationLoop extends EventTarget {
         document.addEventListener("visibilitychange", () => this.holdWhileHidden(), {
             signal: this.pageListeners.signal,
         });
+        this.holdWhileHidden();
     }
 
     /** Stops the loop permanently and removes its page listeners. It cannot be started, stopped or stepped again. */
