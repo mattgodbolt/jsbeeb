@@ -575,6 +575,11 @@ describe("AudioHandler", () => {
                 await expect(handler.ready).resolves.toBe("unavailable");
                 expect(handler.failure).toBe("The page closed its audio");
                 expect([worklets, notices, states]).toEqual([[], [], said]);
+
+                handler.soundChip.setScheduler(new Scheduler());
+                handler.soundChip.poke(0x8d);
+                handler.flushChipEvents();
+                expect(handler._chipEvents).toEqual([]);
             },
         );
 

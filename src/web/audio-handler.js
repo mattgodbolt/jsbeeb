@@ -215,10 +215,6 @@ export class AudioHandler {
         /** How the sound came up, `ok`, `unavailable` or `muted`, once its output is set up or known never to be. */
         this.ready = setup.then(() => {
             if (muted) return "muted";
-            if (this.audio.state === AudioState.failed) {
-                this.failure ??= this.audio.reason;
-                return "unavailable";
-            }
             return this.noAudio || !this.audioContext ? "unavailable" : "ok";
         });
 
@@ -278,7 +274,7 @@ export class AudioHandler {
 
     async _setup({ audioOutput, audioFilterFreq, audioFilterQ, speakerAmount }) {
         await this.audio.addModule(this.audioContext, rendererUrl);
-        if (this._stopped) return;
+        if (this._stopped) return this._audioUnavailable();
         this._jsAudioNode = new AudioWorkletNode(this.audioContext, "sound-chip-processor", {
             processorOptions: {
                 targetLatencyMs: this._targetLatencyMs(),
@@ -359,9 +355,13 @@ export class AudioHandler {
     }
 
     _audioUnavailable(error) {
-        if (this._stopped) return;
-        console.error("Unable to initialise audio", error);
+        if (this.disposed) return;
         this.noAudio = true;
+        if (this._stopped) {
+            this.failure = this.audio.reason;
+            return;
+        }
+        console.error("Unable to initialise audio", error);
         const reason = error?.message ?? error;
         this.failure = `The audio system could not be started (${reason})`;
         this.onAudioState(AudioState.failed, reason);
