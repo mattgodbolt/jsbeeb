@@ -386,7 +386,7 @@ describe("MachineSession fittings", () => {
         ["Master", { econet: true, stationId: 42 }, { econet: { stationId: 42 } }],
         ["B-DFS1.2", { extraRoms: ["ample.rom"] }, { extraRoms: ["ample.rom"] }],
         ["B-DFS1.2", { bankRoms: [{ bank: 7, rom: "ample.rom" }] }, { bankRoms: [{ bank: 7, rom: "ample.rom" }] }],
-    ])("fits a %s given %o as it fits one given the fittings %o", async (model, flat, fittings) => {
+    ])("a %s given %o is the same machine as one given the fittings %o", async (model, flat, fittings) => {
         const [byFlat, byGroup] = await Promise.all([initialised(model, flat), initialised(model, { fittings })]);
         expect(byGroup.coProcessor).toBe(byFlat.coProcessor);
         expect(byGroup.inspectHardware()).toEqual(byFlat.inspectHardware());
