@@ -215,6 +215,10 @@ export class AudioHandler {
         /** How the sound came up, `ok`, `unavailable` or `muted`, once its output is set up or known never to be. */
         this.ready = setup.then(() => {
             if (muted) return "muted";
+            if (this.audio.state === AudioState.failed) {
+                this.failure ??= this.audio.reason;
+                return "unavailable";
+            }
             return this.noAudio || !this.audioContext ? "unavailable" : "ok";
         });
 
@@ -235,7 +239,7 @@ export class AudioHandler {
         this.audio
             .addModule(context, music5000WorkletUrl)
             .then(() => {
-                if (this.disposed) return;
+                if (this._stopped) return;
                 this._music5000workletnode = new AudioWorkletNode(context, "music5000", {
                     outputChannelCount: [2],
                     processorOptions: { targetLatencyMs: this._targetLatencyMs() },
@@ -243,7 +247,7 @@ export class AudioHandler {
                 this._music5000workletnode.connect(context.destination);
             })
             .catch((error) => {
-                if (this.disposed) return;
+                if (this._stopped) return;
                 console.error("Unable to initialise Music 5000 audio", error);
                 this.onNotice({
                     message: `The Music 5000 will be silent: its audio could not be started (${error?.message ?? error}). Reloading the page may help.`,
@@ -274,7 +278,7 @@ export class AudioHandler {
 
     async _setup({ audioOutput, audioFilterFreq, audioFilterQ, speakerAmount }) {
         await this.audio.addModule(this.audioContext, rendererUrl);
-        if (this.disposed) return;
+        if (this._stopped) return;
         this._jsAudioNode = new AudioWorkletNode(this.audioContext, "sound-chip-processor", {
             processorOptions: {
                 targetLatencyMs: this._targetLatencyMs(),
@@ -349,8 +353,13 @@ export class AudioHandler {
         return counts;
     }
 
+    /** Whether the sound ended, by disposal or by the page closing its audio, while something was still loading. */
+    get _stopped() {
+        return this.disposed || this.audio.state === AudioState.failed;
+    }
+
     _audioUnavailable(error) {
-        if (this.disposed) return;
+        if (this._stopped) return;
         console.error("Unable to initialise audio", error);
         this.noAudio = true;
         const reason = error?.message ?? error;

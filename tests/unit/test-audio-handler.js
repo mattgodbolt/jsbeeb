@@ -559,6 +559,25 @@ describe("AudioHandler", () => {
             expect([contexts.length, worklets.length, contexts[0].close.mock.calls.length]).toEqual([1, 0, 1]);
         });
 
+        it.each([
+            ["load", (modules) => modules.resolve()],
+            ["fail to load", (modules) => modules.reject(new Error("closed"))],
+        ])(
+            "makes nothing, and says nothing after the close, when the page closes it before its modules %s",
+            async (_, settle) => {
+                const modules = deferred();
+                stubAudio({ addModule: () => modules.promise });
+                const shared = createAudio();
+                const handler = makeHandler({ audio: shared, hasMusic5000: true });
+                shared.close();
+                const said = [...states];
+                settle(modules);
+                await expect(handler.ready).resolves.toBe("unavailable");
+                expect(handler.failure).toBe("The page closed its audio");
+                expect([worklets, notices, states]).toEqual([[], [], said]);
+            },
+        );
+
         it("asks again for a module that failed to load for an earlier machine", async () => {
             stubAudio({ addModule: vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue() });
             const shared = createAudio();
