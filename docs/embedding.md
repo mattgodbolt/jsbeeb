@@ -162,10 +162,10 @@ Each runs in Node and the browser.
   - `readWait(processor, line, keywords)` is what the program is waiting for, or null.
   - `LanguageRomNumber` and `ErrorBlockPointer` are addresses in the OS's workspace, and `TextPointerBase` and
     `TextPointerOffset` in BASIC's.
-- `jsbeeb/disc`: `discFor(name, bytes, onChange, layout)` makes a disc of an image, its type from the name's extension.
-  Only the first two are needed: `onChange` is called with the new bytes when an SSD or DSD is written to, and
-  `layout` is a `DiscLayout`. `toSsdOrDsd(disc, { force })` gives a disc's bytes as an SSD or DSD. It throws if the disc holds
-  something those cannot, or with `force` saves what fits.
+- `jsbeeb/disc`: `discFor(name, bytes, onChange, layout)` makes a disc of an image, its type from the name's
+  extension. Only the first two are needed: `onChange` is called with the new bytes when an SSD or DSD is written to,
+  and `layout` is a `DiscLayout`. `toSsdOrDsd(disc, { force })` gives a disc's bytes as an SSD or DSD. It throws if
+  the disc holds something those cannot, or with `force` saves what fits.
 - `jsbeeb/keymap`: `keyCodes`, the host's keys; `BBC` and `ATOM`, each machine's keys as `[column, row]`; and
   `KeyLayout`.
 
