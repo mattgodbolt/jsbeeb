@@ -62,7 +62,10 @@ class ElementLock {
         if (this._users.delete(user)) this._exitIfUnused();
     }
 
-    /** Call when the browser has unlocked the pointer, so that a later lock is not taken to be `user`'s. */
+    /**
+     * Call when the browser has unlocked the pointer: `user` has no lock to let go of any more, unless it has already
+     * asked for another.
+     */
     lost(user) {
         if (!this._request) this._users.delete(user);
     }
@@ -74,13 +77,17 @@ class ElementLock {
     async _ask() {
         const answer = this._element.requestPointerLock();
         if (answer) return answer;
-        // Older browsers return no promise, and answer with an event.
+        // Firefox, and Safari before 18.4, return no promise and answer with an event.
         return new Promise((resolve, reject) => {
             const document = this._element.ownerDocument;
             const answered = new AbortController();
             const { signal } = answered;
             const onChange = () => {
-                if (!this.held) return;
+                if (!this.held) {
+                    // The lock may have come and gone before this event, so let the next click ask again.
+                    this._request = null;
+                    return;
+                }
                 answered.abort();
                 resolve();
             };

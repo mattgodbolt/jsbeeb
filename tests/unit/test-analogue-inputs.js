@@ -207,7 +207,7 @@ describe("AnalogueInputs", () => {
 
         it.each([
             [
-                "reports a pointerlockerror, as older ones do",
+                "reports a pointerlockerror, as Firefox does",
                 () => {
                     monitor.requestPointerLock = vi.fn();
                     send("mousedown", { buttons: 1 });
@@ -291,14 +291,6 @@ describe("AnalogueInputs", () => {
         };
         it.each([
             ["lets go of the pointer lock it asked for", () => send("mousedown", { buttons: 1 }), [[]]],
-            [
-                "lets go of the pointer lock it asked for after another machine's request failed",
-                async () => {
-                    send("mousedown", { buttons: 1 });
-                    document.dispatchEvent(new Event("pointerlockerror"));
-                },
-                [[]],
-            ],
             ["leaves another machine's lock on the same element alone", () => lockChanges(monitor), []],
             ["leaves another element's pointer lock alone", () => lockChanges(document.body), []],
             [
@@ -331,7 +323,7 @@ describe("AnalogueInputs", () => {
 
         it.each([
             ["with a promise", () => vi.fn(() => Promise.resolve().then(() => lockTo(monitor))), () => {}],
-            ["with an event, as older ones do", () => vi.fn(), () => lockChanges(monitor)],
+            ["with an event, as Firefox does", () => vi.fn(), () => lockChanges(monitor)],
         ])(
             "shares one lock between two machines clicked at once, where the browser answers %s",
             async (_, ask, grant) => {
@@ -349,16 +341,42 @@ describe("AnalogueInputs", () => {
             },
         );
 
-        it("lets go of a lock granted after the machine that asked was disposed", async () => {
+        it.each([
+            ["a promise", true],
+            ["an event, as Firefox does", false],
+        ])("lets go of a lock granted, by %s, after the machine that asked was disposed", async (_, promises) => {
+            const granted = Promise.withResolvers();
+            monitor.requestPointerLock = vi.fn(() => (promises ? granted.promise : undefined));
+            const inputs = make();
+            send("mousedown", { buttons: 1 });
+            inputs.dispose();
+            lockChanges(monitor);
+            granted.resolve();
+            await settled();
+            expect(document.exitPointerLock).toHaveBeenCalledOnce();
+        });
+
+        it("keeps a lock asked for just before it hears that the last one went", async () => {
             const granted = Promise.withResolvers();
             monitor.requestPointerLock = vi.fn(() => granted.promise);
             const inputs = make();
             send("mousedown", { buttons: 1 });
-            inputs.dispose();
-            lockTo(monitor);
+            lockChanges(null);
+            lockChanges(monitor);
             granted.resolve();
             await settled();
+            expect(document.exitPointerLock).not.toHaveBeenCalled();
+            inputs.dispose();
             expect(document.exitPointerLock).toHaveBeenCalledOnce();
+        });
+
+        it("asks again with the next click when a lock came and went before its event", () => {
+            monitor.requestPointerLock = vi.fn();
+            make();
+            send("mousedown", { buttons: 1 });
+            lockChanges(null);
+            send("mousedown", { buttons: 1 });
+            expect(monitor.requestPointerLock).toHaveBeenCalledTimes(2);
         });
 
         it("takes nothing from the mouse where the machine has none", () => {
