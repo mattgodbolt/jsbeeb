@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import {
     basicRom,
+    findLine,
+    firstStatement,
     formatReal,
     listStatements,
     readPointers,
@@ -70,6 +72,18 @@ describe("readPointers", () => {
         ]);
         const { reading, expression } = readPointers(peek);
         expect([reading, expression]).toEqual([0x1902, 0x1914]);
+    });
+});
+
+describe("firstStatement", () => {
+    it.each([
+        ["straight after the line's header", "CLS", 0x1904],
+        ["past any spaces", "  CLS", 0x1906],
+        ["at the end of a line of nothing but spaces", "  ", 0x1906],
+    ])("is %s", (_where, text, expected) => {
+        const line = [0x0d, 0, 10, text.length + 4, ...ascii(text), 0x0d, 0xff];
+        const peek = memory([[0x1900, line]]);
+        expect(firstStatement(peek, findLine(peek, 0x1900, 10))).toBe(expected);
     });
 });
 

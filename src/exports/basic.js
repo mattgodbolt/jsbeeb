@@ -18,6 +18,7 @@ export {
     basicRom,
     ErrorBlockPointer,
     findLine,
+    firstStatement,
     holds,
     LanguageRomNumber,
     lineHolding,
