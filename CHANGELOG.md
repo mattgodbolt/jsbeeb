@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.2.0](https://github.com/mattgodbolt/jsbeeb/compare/v3.1.0...v3.2.0) (2026-12-12)
+
+
+### Features
+
+* export firstStatement from jsbeeb/basic ([#2105](https://github.com/mattgodbolt/jsbeeb/issues/2105)) ([5f83fc9](https://github.com/mattgodbolt/jsbeeb/commit/5f83fc9a61311cc2a0cab8b0ba7b07cf1533c99d))
+
+
+### Bug Fixes
+
+* wait in a tab that opens hidden, leave muted sound suspended, and keep the next machine's canvas ([#2108](https://github.com/mattgodbolt/jsbeeb/issues/2108)) ([d7a126d](https://github.com/mattgodbolt/jsbeeb/commit/d7a126d911885cb51f80bd0e4a4d3444bcb07ed6))
+
 ## [3.1.0](https://github.com/mattgodbolt/jsbeeb/compare/v3.0.0...v3.1.0) (2026-12-12)
 
 
