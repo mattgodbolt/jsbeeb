@@ -323,6 +323,8 @@ export class Keyboard extends EventTarget {
     clearKeys() {
         for (const release of this.releases.values()) release();
         this.releases.clear();
+        // While typing, the only keys down are the typist's, which it releases itself.
+        if (this.isPasting) return;
         // A session's machine is everyone's: only this person's keys are theirs to let go.
         this.input.clearKeys();
     }

@@ -270,6 +270,30 @@ describe("Beeb", () => {
                 expect(keyboard.typing).toBe(false);
             });
 
+            it.each([
+                ["the layout changes", () => (parts.beeb.keyboard.layout = KeyLayout.gaming)],
+                ["the window loses focus", () => window.dispatchEvent(new Event("blur"))],
+            ])("types the same keys when %s with one of them down", (_what, interrupt) => {
+                const { beeb, processor } = parts;
+                const keysTyped = (onFirstKey) => {
+                    const seen = [];
+                    beeb.keyboard.type("AB");
+                    runUntil(() => {
+                        const down = processor.sysvia.keys.map((column) => column.join("")).join();
+                        if (down !== seen.at(-1)) seen.push(down);
+                        if (processor.sysvia.hasAnyKeyDown()) {
+                            onFirstKey();
+                            onFirstKey = () => {};
+                        }
+                        return !beeb.keyboard.typing;
+                    });
+                    return [...seen, processor.sysvia.hasAnyKeyDown()];
+                };
+                const undisturbed = keysTyped(() => {});
+                expect(undisturbed.length).toBeGreaterThan(4);
+                expect(keysTyped(interrupt)).toEqual(undisturbed);
+            });
+
             const throughASession = () => {
                 const input = {
                     keyDown: vi.fn(),
