@@ -11,7 +11,7 @@ import { SysViaPanel } from "../../src/web/sysvia-panel.js";
 import { UserViaPanel } from "../../src/web/uservia-panel.js";
 import { decodedMeanings, decodedRow, fakeAnimationFrames, teardownDom, ViaRegister } from "./helpers.js";
 
-const { T1CL, T1CH, T2CL, T2CH } = ViaRegister;
+const { T1CL, T1CH, T2CL, T2CH, ACR } = ViaRegister;
 const TicksPerMicrosecond = 2;
 
 describe("decoded panels", () => {
@@ -108,5 +108,27 @@ describe("decoded panels", () => {
             frames.run();
             expect(meanings("IFR")).toContain("+T2");
         });
+
+        it.each([
+            { acr: 0x00, t2c: "1029 cycles" },
+            { acr: 0x20, t2c: "1028 pulses" },
+            { acr: 0x18, t2c: "1029 cycles" },
+            { acr: 0x04, t2c: "4 underflows, 5 cycles" },
+            { acr: 0x10, t2c: "4 underflows, 5 cycles" },
+            { acr: 0x14, t2c: "4 underflows, 5 cycles" },
+            { acr: 0x30, t2c: "4 underflows, 5 cycles" },
+        ])(
+            "decodes T2's counter by the ACR's modes in one width, as two bytes while T2 clocks the shift register (ACR $acr)",
+            ({ acr, t2c }) => {
+                const t2cWidth = () => decodedRow(`${id}-panel`, "T2C").querySelector(".decoded-value").style.width;
+                const widthWithAcrClear = t2cWidth();
+                via.write(ACR, acr);
+                via.write(T2CL, 0x04);
+                via.write(T2CH, 0x04);
+                panel.update();
+                expect(meanings("T2C")).toEqual([t2c]);
+                expect(t2cWidth()).toBe(widthWithAcrClear);
+            },
+        );
     });
 });

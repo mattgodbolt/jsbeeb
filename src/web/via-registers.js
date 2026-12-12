@@ -25,6 +25,8 @@ const Timer1Forms = Timer1Modes.map((mode) => `T1 ${mode}`);
 const Timer2Modes = ["T2 counts PB6 pulses", "T2 one-shot"];
 const ShiftRegisterForms = ShiftRegisterModes.map((mode) => `SR ${mode}`);
 const CountForms = ["65535 cycles", "65535 pulses"];
+const ShiftModesClockedByT2 = [1, 4, 5];
+const T2CounterForms = [...CountForms, "255 underflows, 255 cycles"];
 
 /**
  * @typedef {object} ControlLine what a VIA's control line is wired to on this machine
@@ -94,8 +96,17 @@ function inCycles(value) {
 }
 
 function decodeT2Counter(value, { acr }) {
-    if (acr & 0x20) return [spelt(`${value} pulses`, "Falling edges on PB6 still to count", CountForms)];
-    return inCycles(value);
+    if (ShiftModesClockedByT2.includes((acr >>> 2) & 7)) {
+        return [
+            spelt(
+                `${value >>> 8} underflows, ${value & 0xff} cycles`,
+                "Clocking the shift register: the low byte counts cycles, the high byte its underflows",
+                T2CounterForms,
+            ),
+        ];
+    }
+    if (acr & 0x20) return [spelt(`${value} pulses`, "Falling edges on PB6 still to count", T2CounterForms)];
+    return [spelt(`${value} cycles`, "In cycles: the VIA counts at 1 MHz", T2CounterForms)];
 }
 
 /** By bit number in the IFR and IER. */
