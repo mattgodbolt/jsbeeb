@@ -1,5 +1,32 @@
 # Changelog
 
+## [3.0.0](https://github.com/mattgodbolt/jsbeeb/compare/v2.31.0...v3.0.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* `MachineSession` throws on an option it does not know, where it used to ignore it. A caller passing a misspelt or unforwarded name (`hasMusic5000`, say) must drop it.
+
+### Features
+
+* a Beeb dispatches an error event when the emulator throws, and destroy() shuts the machine down completely ([#2061](https://github.com/mattgodbolt/jsbeeb/issues/2061)) ([2c59f1b](https://github.com/mattgodbolt/jsbeeb/commit/2c59f1bdeed8ae628889752c2fe74290fc29b254))
+* a Beeb takes a screenshot of its last whole frame, and tells a frame hook of each frame it paints ([#2075](https://github.com/mattgodbolt/jsbeeb/issues/2075)) ([5dabd0b](https://github.com/mattgodbolt/jsbeeb/commit/5dabd0b18624d2a5e4d4217da740cba5f1e0d4eb))
+* a Beeb's keyboard facet and focus(), with keepKeys, keepShortcuts and gamepads options ([#2064](https://github.com/mattgodbolt/jsbeeb/issues/2064)) ([f5dc0d0](https://github.com/mattgodbolt/jsbeeb/commit/f5dc0d0a5478fa3cbef8ae72539db14eb17ece18))
+* a Beeb's media facet loads and ejects discs, tapes and BASIC, rejecting where a load fails ([#2071](https://github.com/mattgodbolt/jsbeeb/issues/2071)) ([5340fe8](https://github.com/mattgodbolt/jsbeeb/commit/5340fe828d13786a54eeba724dfeb3b311f319f1))
+* createBeeb builds, loads, boots and starts a BBC Micro on a canvas, and jsbeeb/web is kept ([#2078](https://github.com/mattgodbolt/jsbeeb/issues/2078)) ([174d8d8](https://github.com/mattgodbolt/jsbeeb/commit/174d8d8d1f5b660d7fbd0b3a3593f415d72edc58))
+* machines can share a BeebAudio from createAudio(), and one that is their own closes with them ([#2074](https://github.com/mattgodbolt/jsbeeb/issues/2074)) ([133716c](https://github.com/mattgodbolt/jsbeeb/commit/133716ce79dcbe00eae1390d88f569a7ace4ad50))
+* MachineSession exposes its model, co-processor and clock speed, accepts a fittings group, and rejects unknown options ([#2068](https://github.com/mattgodbolt/jsbeeb/issues/2068)) ([c23ebad](https://github.com/mattgodbolt/jsbeeb/commit/c23ebadfda3929f4a7fcc4b5c2fad962b25214e4))
+* MachineSession gets keyboard and media facets, like the web Beeb's ([#2066](https://github.com/mattgodbolt/jsbeeb/issues/2066)) ([b67b101](https://github.com/mattgodbolt/jsbeeb/commit/b67b101fe9daf3cef9f20ffdf1a295cabeb7e554))
+* MachineSession refuses to restore a state saved with different fittings ([#2069](https://github.com/mattgodbolt/jsbeeb/issues/2069)) ([c25f419](https://github.com/mattgodbolt/jsbeeb/commit/c25f4192a5f73cbfd568d5c50fa74fc93dc9ce22))
+* MachineSession saves the Atom too, and reads and writes the page's save files ([#2067](https://github.com/mattgodbolt/jsbeeb/issues/2067)) ([c004966](https://github.com/mattgodbolt/jsbeeb/commit/c0049667563ae8e1c7cc29b6314fc042c3fdf118))
+
+
+### Bug Fixes
+
+* a Master's sideways ROM of zeros no longer reads as an empty socket ([#2091](https://github.com/mattgodbolt/jsbeeb/issues/2091)) ([e24cbb4](https://github.com/mattgodbolt/jsbeeb/commit/e24cbb44293bb6710996849c3b8629ec73d64676))
+* a sideways ROM over 16K is refused, and a 4K or 8K one repeats through its bank ([#2086](https://github.com/mattgodbolt/jsbeeb/issues/2086)) ([2d419d3](https://github.com/mattgodbolt/jsbeeb/commit/2d419d32076864540a12f577a062e9a504b2bd54))
+* MachineSession can load back a save file of a disc loaded from a ../ path ([#2092](https://github.com/mattgodbolt/jsbeeb/issues/2092)) ([7a932f9](https://github.com/mattgodbolt/jsbeeb/commit/7a932f9125077173a236a671ef4dae4236e18d10))
+
 ## [2.31.0](https://github.com/mattgodbolt/jsbeeb/compare/v2.30.0...v2.31.0) (2026-12-08)
 
 
