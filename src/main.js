@@ -495,8 +495,8 @@ electron({
     loadStateFile: snapshots.loadStateFromFile.bind(snapshots),
     panels: panelArrangement,
     actions: {
-        "soft-reset": () => beeb.reset(false),
-        "hard-reset": () => beeb.reset(true),
+        "soft-reset": () => beeb.reset({ hard: false }),
+        "hard-reset": () => beeb.reset({ hard: true }),
         "save-state": () => snapshots.saveState(),
         media: () => mediaWindow.open(),
         rewind: () => rewindUI.open(),

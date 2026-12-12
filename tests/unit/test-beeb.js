@@ -1,18 +1,20 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Beeb, InitialisedEvent, ResetEvent } from "../../src/web/beeb.js";
+import { Beeb, InitialisedEvent, MachineErrorEvent, ResetEvent } from "../../src/web/beeb.js";
 import { Boot } from "../../src/web/autoboot.js";
-import { ReplacingStateEvent, TickEvent } from "../../src/web/emulation-loop.js";
-import { SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
+import { ReplacingStateEvent, RunMode, TickEvent } from "../../src/web/emulation-loop.js";
+import { TickMs } from "../../src/emulation-tick.js";
+import { MediaLoadEvent, SlotChangedEvent, SlotInstalledEvent } from "../../src/web/media-slots.js";
 import { discFor } from "../../src/fdc.js";
+import { LoadSD } from "../../src/mmc.js";
 import { Light, LightsEvent } from "../../src/web/lights.js";
 import { ReplayHistory } from "../../src/replay.js";
 import { BBC } from "../../src/keymap.js";
 import { built, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { stubWebAudio } from "../helpers/stub-audio-context.js";
-import { ssdImage, teardownDom } from "./helpers.js";
+import { fakeAnimationFrames, ssdImage, teardownDom } from "./helpers.js";
 
 const SysViaPortB = 0xfe40;
 const SysViaDdrB = 0xfe42;
@@ -21,6 +23,7 @@ const ShiftLockLatch = 7;
 const TypingDelayMs = 1000;
 const ShiftHoldMs = 1000;
 const Text = { text: "PRINT 1\n" };
+const MmcImage = "tapes/atom/TangledUEFhq.zip";
 
 describe("Beeb", () => {
     afterEach(teardownDom);
@@ -49,7 +52,7 @@ describe("Beeb", () => {
                 beeb.addEventListener(ResetEvent.type, (event) => said.push(event.hard));
                 const reset = vi.spyOn(processor, "reset");
 
-                beeb.reset(hard);
+                beeb.reset({ hard });
 
                 expect(reset.mock.calls).toEqual([[hard]]);
                 expect(history.log.inputs.map(({ input }) => input.kind)).toEqual(logged);
@@ -148,19 +151,141 @@ describe("Beeb", () => {
                 },
             );
 
-            it("leaves the machine's state and history alone, and running, when a disc cannot be put back", async () => {
-                parts.loop.go();
-                const disc = withDisc();
+            it.each([
+                [
+                    "a disc that cannot be put back",
+                    (snapshot, disc) => (snapshot.media.disc1Crc32 = disc.originalImageCrc32 + 1),
+                    "has changed since this state was saved",
+                ],
+                ["another model", (snapshot) => (snapshot.model = "Master"), "Master"],
+            ])(
+                "leaves the machine's state, history and discs alone, and running, for %s",
+                async (_name, spoil, message) => {
+                    parts.loop.go();
+                    const disc = withDisc();
+                    const snapshot = parts.beeb.saveSnapshot();
+                    spoil(snapshot, disc);
+                    parts.media.slots.eject(parts.media.slots.drive(0));
+                    const seen = watched();
+
+                    await expect(parts.beeb.loadSnapshot(snapshot)).rejects.toThrow(message);
+
+                    expect(seen).toEqual([]);
+                    expect(parts.loop.isRunning()).toBe(true);
+                },
+            );
+
+            it("destroyed while putting the discs back, rejects with an AbortError and restores no state", async () => {
+                withDisc();
                 const snapshot = parts.beeb.saveSnapshot();
-                snapshot.media.disc1Crc32 = disc.originalImageCrc32 + 1;
+                parts.media.slots.eject(parts.media.slots.drive(0));
                 const seen = watched();
 
-                await expect(parts.beeb.loadSnapshot(snapshot)).rejects.toThrow(
-                    "has changed since this state was saved",
-                );
+                const loading = parts.beeb.loadSnapshot(snapshot);
+                parts.beeb.destroy();
 
-                expect(seen).toEqual([]);
-                expect(parts.loop.isRunning()).toBe(true);
+                await expect(loading).rejects.toMatchObject({ name: "AbortError" });
+                expect(seen).toEqual(["installed drive 0", "changed drive 0"]);
+            });
+        });
+
+        describe("a machine that throws while running", () => {
+            beforeEach(() => {
+                vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+                // The loop takes a time of zero to mean it has never ticked.
+                vi.advanceTimersByTime(TickMs);
+                fakeAnimationFrames();
+            });
+
+            afterEach(() => vi.useRealTimers());
+
+            it.each([
+                ["a listener", false, (receive) => receive, true, false],
+                ["a listener object", false, (receive) => ({ handleEvent: receive }), true, false],
+                ["no listener", true, (receive) => receive, false, false],
+                ["a listener since removed", true, (receive) => receive, true, true],
+            ])(
+                "with %s, dispatches error after stopping in the debugger; rethrows the exception: %s",
+                (_name, thrown, as, adds, removes) => {
+                    const { beeb, loop, processor } = parts;
+                    const received = [];
+                    const listener = as(({ error }) => received.push([error.message, loop.mode, loop.isRunning()]));
+                    if (adds) beeb.addEventListener(MachineErrorEvent.type, listener);
+                    if (removes) beeb.removeEventListener(MachineErrorEvent.type, listener);
+                    vi.spyOn(processor, "execute").mockImplementation(() => {
+                        throw new Error("bad opcode");
+                    });
+                    beeb.start();
+                    vi.advanceTimersByTime(0);
+
+                    const tick = () => vi.advanceTimersByTime(TickMs * 5);
+                    if (thrown) expect(tick).toThrow("bad opcode");
+                    else expect(tick).not.toThrow();
+
+                    expect(received).toEqual(adds && !removes ? [["bad opcode", RunMode.debugging, false]] : []);
+                    expect(loop.mode).toBe(RunMode.debugging);
+                },
+            );
+        });
+
+        it.each([
+            ["start", true, 1, (beeb) => beeb.start()],
+            ["pause", false, 0, (beeb) => beeb.pause()],
+        ])("%s leaves the machine running %s and resumes its sound %i times", (_name, running, resumes, call) => {
+            const { beeb, loop, audioHandler } = parts;
+            loop.go();
+            const resume = vi.spyOn(audioHandler, "tryResume");
+            call(beeb);
+            expect(loop.isRunning()).toBe(running);
+            expect(resume).toHaveBeenCalledTimes(resumes);
+        });
+
+        describe("once destroyed", () => {
+            it("has stopped its speech", () => {
+                const dispose = vi.spyOn(parts.speechOutput, "dispose");
+                parts.beeb.destroy();
+                expect(dispose).toHaveBeenCalledOnce();
+            });
+
+            it.each([
+                ["start", ({ beeb }) => beeb.start()],
+                ["pause", ({ beeb }) => beeb.pause()],
+                ["reset", ({ beeb }) => beeb.reset()],
+                ["a hard reset", ({ beeb }) => beeb.reset({ hard: true })],
+                ["boot", ({ beeb }) => beeb.boot(Boot.disc)],
+                ["destroy", ({ beeb }) => beeb.destroy()],
+                ["the loop's go", ({ loop }) => loop.go()],
+                ["the loop's stop", ({ loop }) => loop.stop(false)],
+                ["the loop's stop for the debugger", ({ loop }) => loop.stop(true)],
+                ["the loop's step", ({ loop }) => loop.step()],
+            ])("%s does nothing and says nothing", (_name, call) => {
+                const { beeb, loop } = parts;
+                loop.go();
+                beeb.destroy();
+                const stateNow = () => ({ ...beeb.saveSnapshot(), timestamp: undefined });
+                const state = stateNow();
+                const { mode } = loop;
+                const said = [
+                    vi.spyOn(beeb, "dispatchEvent"),
+                    vi.spyOn(loop, "dispatchEvent"),
+                    vi.spyOn(parts.audioHandler, "tryResume"),
+                ];
+                const console_ = ["log", "warn", "error"].map((level) => vi.spyOn(console, level));
+
+                call(parts);
+
+                for (const spy of [...said, ...console_]) expect(spy).not.toHaveBeenCalled();
+                expect(stateNow()).toEqual(state);
+                expect(loop.mode).toBe(mode);
+                expect(loop.isRunning()).toBe(false);
+            });
+
+            it.each([
+                ["initialise", ({ beeb }) => beeb.initialise()],
+                ["loadSnapshot", ({ beeb }) => beeb.loadSnapshot(beeb.saveSnapshot())],
+            ])("%s rejects with an AbortError", async (_name, call) => {
+                parts.beeb.destroy();
+                await expect(call(parts)).rejects.toMatchObject({ name: "AbortError" });
             });
         });
 
@@ -182,6 +307,37 @@ describe("Beeb", () => {
                 expect(said).toEqual([[Light.capsLock], []]);
                 expect(beeb.lights).toEqual(new Set());
             });
+        });
+    });
+
+    describe("destroyed while initialising", () => {
+        beforeEach(() => {
+            vi.stubGlobal("XMLHttpRequest", FileBackedXhr);
+            stubCanvasContexts();
+            stubWebAudio();
+        });
+
+        it.each([
+            ["never", "elite.ssd", ["initialised", "loaded"]],
+            ["at once", undefined, []],
+            ["while the disc is fetched", undefined, ["initialised"]],
+        ])("destroyed %s, it loads %s and says %j", async (when, loaded, says) => {
+            const { beeb, media } = built();
+            const said = [];
+            media.slots.addEventListener(MediaLoadEvent.type, ({ result }) => said.push(result));
+            beeb.addEventListener(InitialisedEvent.type, () => said.push("initialised"));
+            media.slots.addEventListener(SlotChangedEvent.type, ({ slot }) => {
+                if (when === "while the disc is fetched" && slot.busy) beeb.destroy();
+            });
+            const initialising = beeb.initialise({ discImage: "elite.ssd" });
+            if (when === "at once") beeb.destroy();
+
+            if (when === "never") await initialising;
+            else await expect(initialising).rejects.toMatchObject({ name: "AbortError" });
+
+            expect(media.slots.drive(0).media?.name).toBe(loaded);
+            expect(said).toEqual(says);
+            beeb.destroy();
         });
     });
 
@@ -210,6 +366,7 @@ describe("Beeb", () => {
                 autoBoot: { insertBasic: vi.fn().mockResolvedValue() },
                 audioHandler: { initialise: initialised("audio") },
                 onLoadFailure: vi.fn(),
+                dispose: () => {},
             };
         });
 
@@ -274,6 +431,29 @@ describe("Beeb", () => {
         it("only loads an MMC image on an Atom", async () => {
             await make().initialise({ mmcImage: "sd.img" });
             expect(deps.processor.atommc.SetMMCData).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            [false, 1],
+            [true, 0],
+        ])("on an Atom destroyed %s while its MMC image loads, puts it in %i times", async (destroyed, times) => {
+            deps.model.isAtom = true;
+            const beeb = make();
+            vi.stubGlobal(
+                "XMLHttpRequest",
+                class extends FileBackedXhr {
+                    send(...args) {
+                        if (destroyed) beeb.destroy();
+                        return super.send(...args);
+                    }
+                },
+            );
+            const initialising = beeb.initialise({ mmcImage: MmcImage });
+            if (destroyed) await expect(initialising).rejects.toMatchObject({ name: "AbortError" });
+            else await initialising;
+            // This load starts after the machine's own, so once it finishes the machine's has finished too.
+            await LoadSD(MmcImage);
+            expect(deps.processor.atommc.SetMMCData).toHaveBeenCalledTimes(times);
         });
 
         it("inserts a BASIC program to run when asked", async () => {

@@ -33,11 +33,11 @@ export class PageActions {
 
         document.getElementById("hard-reset").addEventListener("click", (event) => {
             event.preventDefault();
-            beeb.reset(true);
+            beeb.reset({ hard: true });
         });
         document.getElementById("soft-reset").addEventListener("click", (event) => {
             event.preventDefault();
-            beeb.reset(false);
+            beeb.reset({ hard: false });
         });
         if (!processor.econet) document.getElementById("fsmenuitem").style.display = "none";
         document.getElementById("download-filestore-link").addEventListener("click", () => this.downloadFilestore());

@@ -112,6 +112,16 @@ describe("MediaSlots", () => {
             expect(loader.loadDiscImage).toHaveBeenCalledTimes(1);
         });
 
+        it("announces no slot change after its load failure listener disposes it", async () => {
+            loader.loadDiscImage.mockRejectedValue(new Error("missing"));
+            slots.onLoadFailure = () => {
+                slots.dispose();
+                changes = [];
+            };
+            await slots.load(slots.drive(0), elite);
+            expect(changes).toEqual([]);
+        });
+
         it("settles a slot whose load resolved to nothing, without a failure", async () => {
             loader.loadDiscImage.mockResolvedValue(null);
             expect(await slots.load(slots.drive(0), elite)).toBe("nothing");

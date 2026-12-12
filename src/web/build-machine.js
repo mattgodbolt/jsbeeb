@@ -109,13 +109,12 @@ function resolveOptions(options) {
  * @property {AnalogueInputs} inputs which offers each click on the screen as a ScreenClickEvent
  * @property {Printer} printer
  * @property {SpeechOutput} speechOutput
- * @property {Beeb} beeb the machine as a whole: initialising and booting it, resets, saving and restoring its state,
- *   and its lights; and where the machine says what it has to say, as a NoticeEvent, LoadFailureEvent,
- *   AudioStateEvent or MicrophoneEvent
+ * @property {Beeb} beeb the whole machine, with `initialise()`, `boot()`, `start()`, `pause()`, `reset()`,
+ *   `saveSnapshot()`, `loadSnapshot()` and `destroy()`. It dispatches NoticeEvent, MachineErrorEvent, LoadFailureEvent,
+ *   AudioStateEvent, LightsEvent, ResetEvent and MicrophoneEvent
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
  *   machine's own does, to wake the sound and the microphone
- * @property {() => void} dispose stops the machine for good and lets go of what its parts hold on the page (see
- *   buildMachine); a second call does nothing
+ * @property {() => void} dispose the same as `beeb.destroy()`
  */
 
 /**
@@ -123,12 +122,12 @@ function resolveOptions(options) {
  * loop that runs it in real time, its keyboard and analogue inputs, and its drives and media. It touches no page
  * element but those it is given, and no storage but what `cmos.store` gives; what it has to say is dispatched on
  * `beeb`, what it said while being built in a microtask after it returns, so a listener added straight away hears
- * it. `beeb.initialise()` loads its ROMs and media, `beeb.boot()` boots it, and the loop's `go()` runs it.
+ * it. `beeb.initialise()` loads its ROMs and media, `beeb.boot()` boots it, and `beeb.start()` runs it.
  *
- * `dispose()` removes its listeners on the page, the keyboard target and the monitor; lets go of a pointer lock and
- * the microphone; closes its audio contexts; clears its timers, a paste being typed and the canvas's GL objects; puts
- * back the canvas if a 2D copy took its place; and falls silent, so a load or set-up still in flight puts nothing in
- * and says nothing. A build that throws part way releases what it had built before the error goes on.
+ * `dispose()` removes its listeners on the page, the keyboard target and the monitor; lets go of a pointer lock and the
+ * microphone; closes its audio contexts; clears its timers, a paste being typed and the canvas's GL objects; puts back
+ * the canvas if a 2D copy took its place; stops its speech; and falls silent, so a load or set-up still in flight puts
+ * nothing in and says nothing. A build that throws part way releases what it had built before the error goes on.
  *
  * Only `canvas` and `model` are needed. Each group's options are optional, null is the same as leaving one out, and a
  * key a group does not have throws. A canvas that takes the keys keeps the tabindex it is given.
@@ -177,12 +176,17 @@ export function buildMachine(options) {
         else reported.push(event);
     };
     try {
-        const parts = assemble({ ...resolveOptions(options), report, onDispose: (release) => releases.push(release) });
+        const parts = assemble({
+            ...resolveOptions(options),
+            report,
+            onDispose: (release) => releases.push(release),
+            dispose,
+        });
         queueMicrotask(() => {
             reportTo = parts.beeb;
             for (const event of reported.splice(0)) report(event);
         });
-        return { ...parts, dispose };
+        return { ...parts, dispose: () => parts.beeb.destroy() };
     } catch (error) {
         dispose();
         throw error;
@@ -202,6 +206,7 @@ function assemble({
     tuning,
     report,
     onDispose,
+    dispose,
 }) {
     const onNotice = (notice) => report(new NoticeEvent(notice));
     const onLoadFailure = (description, error) => report(new LoadFailureEvent({ description, error }));
@@ -256,6 +261,7 @@ function assemble({
     const printer = new Printer();
     const accessibilitySwitches = new AccessibilitySwitches();
     const speechOutput = new SpeechOutput();
+    onDispose(() => speechOutput.dispose());
     const machine = new Machine({
         model,
         fittings,
@@ -373,6 +379,7 @@ function assemble({
         autoBoot,
         audioHandler,
         onLoadFailure,
+        dispose,
     });
 
     return {

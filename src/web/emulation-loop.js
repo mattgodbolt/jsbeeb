@@ -85,14 +85,17 @@ export class TurboEvent extends Event {
     }
 }
 
-/** The machine threw while running; the loop stops in the debugger and throws it on. */
+/**
+ * The emulator threw an exception while running the machine, and the loop has stopped in the debugger. The loop then
+ * rethrows the exception, unless a listener calls `preventDefault()`.
+ */
 export class LoopErrorEvent extends Event {
     static type = "loop-error";
 
     /** @param {unknown} error */
     constructor(error) {
-        super(LoopErrorEvent.type);
-        /** @type {unknown} what the machine threw */
+        super(LoopErrorEvent.type, { cancelable: true });
+        /** @type {unknown} the exception */
         this.error = error;
     }
 }
@@ -187,6 +190,7 @@ export class EmulationLoop extends EventTarget {
         this.holds = new Set();
         this.resumeOnVisible = null;
         this.lockstep = null;
+        this.disposed = false;
 
         this.virtualSpeed = new VirtualSpeed(cpuSpeed);
         this.audioDebugLog = { start: 0, ticks: 0, cycles: 0, maxIdle: 0, maxExecute: 0, maxPaint: 0, maxSnapshot: 0 };
@@ -197,10 +201,11 @@ export class EmulationLoop extends EventTarget {
         });
     }
 
-    /** Stops the machine for good and lets go of the page. */
+    /** Stops the loop permanently and removes its page listeners. It cannot be started, stopped or stepped again. */
     dispose() {
         this.hold("disposal");
         this.pageListeners.abort();
+        this.disposed = true;
     }
 
     isRunning() {
@@ -225,6 +230,7 @@ export class EmulationLoop extends EventTarget {
     }
 
     setMode(mode) {
+        if (this.disposed) return;
         const wasPaused = this.isPaused();
         this.mode = mode;
         if (this.isPaused() !== wasPaused) this.dispatchEvent(new PauseEvent());
@@ -383,6 +389,7 @@ export class EmulationLoop extends EventTarget {
         const { processor, display, audioHandler } = this;
         if (!this.lockstep) this.gamepad.update(processor);
         this.dispatchEvent(new TickEvent());
+        if (this.disposed) return;
         if (this.emulatedTo !== 0) {
             let cycles;
             if (!speedy) {
@@ -409,9 +416,11 @@ export class EmulationLoop extends EventTarget {
                     // A tick of several frames captures once, and leaves no backlog of frames behind it.
                     this.frameCycleCounter %= this.frameCycles;
                     this.dispatchEvent(new FrameCaptureEvent());
+                    if (this.disposed) return;
                     if (rewindDue) {
                         this.rewindCycleCounter -= this.rewindCaptureCycles;
                         this.dispatchEvent(new RewindCaptureEvent());
+                        if (this.disposed) return;
                     }
                     snapshotMs = performance.now() - end;
                 }
@@ -425,9 +434,11 @@ export class EmulationLoop extends EventTarget {
                         snapshotMs,
                     );
             } catch (e) {
-                this.dispatchEvent(new LoopErrorEvent(e));
                 this.stop(true);
-                throw e;
+                const loopError = new LoopErrorEvent(e);
+                this.dispatchEvent(loopError);
+                if (!loopError.defaultPrevented) throw e;
+                return;
             }
             if (this.mode === RunMode.stepping) this.stop(false);
         }

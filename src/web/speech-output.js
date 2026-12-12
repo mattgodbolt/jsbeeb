@@ -28,6 +28,7 @@ export class SpeechOutput {
         this._buffer = "";
         this._escapeNext = false;
         this._enabled = false;
+        this._speaking = new Set();
     }
 
     get enabled() {
@@ -40,6 +41,17 @@ export class SpeechOutput {
             this._buffer = "";
             if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
         }
+    }
+
+    /**
+     * Stops speaking permanently. speechSynthesis can only cancel all of the page's speech, so this does it only when
+     * this machine still has speech unfinished.
+     */
+    dispose() {
+        this._enabled = false;
+        this._buffer = "";
+        if (this._speaking.size && typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+        this._speaking.clear();
     }
 
     /** RS-423 handler interface: called for each byte the BBC transmits. */
@@ -78,6 +90,9 @@ export class SpeechOutput {
         const text = this._buffer.trim();
         this._buffer = "";
         if (!text || typeof speechSynthesis === "undefined") return;
-        speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+        const utterance = new SpeechSynthesisUtterance(text);
+        this._speaking.add(utterance);
+        utterance.onend = utterance.onerror = () => this._speaking.delete(utterance);
+        speechSynthesis.speak(utterance);
     }
 }

@@ -1,16 +1,16 @@
 import { resetFromHost } from "../replay.js";
-import { createSnapshot, machineMismatch, restoreSnapshot, snapshotMedia } from "../snapshot.js";
+import { assertSnapshotFits, createSnapshot, machineMismatch, restoreSnapshot, snapshotMedia } from "../snapshot.js";
 import { LoadSD } from "../mmc.js";
 import { loadData } from "../loader.js";
 import { Boot } from "./autoboot.js";
 import { describeRef } from "./media-catalogue.js";
 import { reloadSnapshotMedia } from "./snapshot-media.js";
-import { TickEvent } from "./emulation-loop.js";
+import { LoopErrorEvent, TickEvent } from "./emulation-loop.js";
 import { fittedLights, litLights, LightsEvent } from "./lights.js";
 
 /** The machine was reset: `hard` for power on, after which it has no past to go back to. */
 export class ResetEvent extends Event {
-    static type = "machine-reset";
+    static type = "reset";
 
     constructor(hard) {
         super(ResetEvent.type);
@@ -26,6 +26,22 @@ export class InitialisedEvent extends Event {
         super(InitialisedEvent.type);
     }
 }
+
+/** The emulator threw an exception while running the machine, which is now stopped in the debugger. */
+export class MachineErrorEvent extends Event {
+    static type = "error";
+
+    /** @param {unknown} error */
+    constructor(error) {
+        super(MachineErrorEvent.type);
+        /** @type {unknown} the exception */
+        this.error = error;
+    }
+}
+
+// MachineErrorEvents that at least one listener received. If an event is not in this set after it is dispatched, the
+// loop rethrows its exception and the browser reports an uncaught error.
+const handledErrors = new WeakSet();
 
 const sameLights = (a, b) => a.size === b.size && [...a].every((light) => b.has(light));
 
@@ -47,8 +63,11 @@ export class LoadFailureEvent extends Event {
  * events. `lights` is the Set of lights on, of those in `fittedLights`, and a LightsEvent says when it changes.
  */
 export class Beeb extends EventTarget {
-    constructor({ machine, processor, model, loop, media, autoBoot, audioHandler, onLoadFailure }) {
+    constructor({ machine, processor, model, loop, media, autoBoot, audioHandler, onLoadFailure, dispose }) {
         super();
+        this._errorListenerWrappers = new WeakMap();
+        this._lifetime = new AbortController();
+        this._release = dispose;
         this.machine = machine;
         this.processor = processor;
         this.model = model;
@@ -60,6 +79,63 @@ export class Beeb extends EventTarget {
         this.fittedLights = fittedLights(model, processor);
         this.lights = new Set();
         loop.addEventListener(TickEvent.type, () => this._followLights());
+        loop.addEventListener(LoopErrorEvent.type, (loopError) => {
+            const event = new MachineErrorEvent(loopError.error);
+            this.dispatchEvent(event);
+            if (handledErrors.has(event)) loopError.preventDefault();
+        });
+    }
+
+    addEventListener(type, listener, options) {
+        super.addEventListener(
+            type,
+            type === MachineErrorEvent.type ? this._markingHandled(listener) : listener,
+            options,
+        );
+    }
+
+    removeEventListener(type, listener, options) {
+        super.removeEventListener(
+            type,
+            type === MachineErrorEvent.type ? this._markingHandled(listener) : listener,
+            options,
+        );
+    }
+
+    /**
+     * Wraps an `error` listener so that each event it receives is marked as handled. A listener always gets the same
+     * wrapper, so that removeEventListener can find it.
+     */
+    _markingHandled(listener) {
+        if (!listener) return listener;
+        let wrapper = this._errorListenerWrappers.get(listener);
+        if (!wrapper) {
+            wrapper = function (event) {
+                handledErrors.add(event);
+                return typeof listener === "function" ? listener.call(this, event) : listener.handleEvent(event);
+            };
+            this._errorListenerWrappers.set(listener, wrapper);
+        }
+        return wrapper;
+    }
+
+    get destroyed() {
+        return this._lifetime.signal.aborted;
+    }
+
+    /** Settles as `promise` does, or rejects with an AbortError if the machine is destroyed first. */
+    _unlessDestroyed(promise) {
+        const { signal } = this._lifetime;
+        return new Promise((resolve, reject) => {
+            signal.throwIfAborted();
+            const onAbort = () => reject(signal.reason);
+            signal.addEventListener("abort", onAbort, { once: true });
+            const settle = (then) => (value) => {
+                signal.removeEventListener("abort", onAbort);
+                then(value);
+            };
+            promise.then(settle(resolve), settle(reject));
+        });
     }
 
     /**
@@ -76,11 +152,16 @@ export class Beeb extends EventTarget {
         embedBasic,
         basicNeedsRun,
     } = {}) {
+        this._lifetime.signal.throwIfAborted();
         const { processor, onLoadFailure, autoBoot } = this;
-        await Promise.all([
-            this.audioHandler.initialise(),
-            processor.initialise().then(() => this.dispatchEvent(new InitialisedEvent())),
-        ]);
+        await this._unlessDestroyed(
+            Promise.all([
+                this.audioHandler.initialise(),
+                processor.initialise().then(() => {
+                    if (!this.destroyed) this.dispatchEvent(new InitialisedEvent());
+                }),
+            ]),
+        );
 
         // Wire up the composite RS-423 handler now that the touchscreen exists.
         this.machine.setupRs423Handler();
@@ -120,32 +201,40 @@ export class Beeb extends EventTarget {
             );
 
         if (mmcImage && this.model.isAtom) {
-            startImageLoad(`MMC image ${mmcImage}`, async () => processor.atommc.SetMMCData(await LoadSD(mmcImage)));
+            startImageLoad(`MMC image ${mmcImage}`, async () => {
+                const data = await LoadSD(mmcImage);
+                if (!this.destroyed) processor.atommc.SetMMCData(data);
+            });
         }
 
         if (loadBasic) {
-            await startImageLoad(`BASIC program ${loadBasic}`, () =>
-                autoBoot.insertBasic(
-                    (async () => {
-                        const data = await loadData(loadBasic);
-                        return String.fromCharCode.apply(null, data);
-                    })(),
-                    basicNeedsRun,
+            await this._unlessDestroyed(
+                startImageLoad(`BASIC program ${loadBasic}`, () =>
+                    autoBoot.insertBasic(
+                        (async () => {
+                            const data = await loadData(loadBasic);
+                            return String.fromCharCode.apply(null, data);
+                        })(),
+                        basicNeedsRun,
+                    ),
                 ),
             );
         }
 
         if (embedBasic) {
-            await startImageLoad("the BASIC program from the URL", () =>
-                autoBoot.insertBasic(Promise.resolve(embedBasic), true),
+            await this._unlessDestroyed(
+                startImageLoad("the BASIC program from the URL", () =>
+                    autoBoot.insertBasic(Promise.resolve(embedBasic), true),
+                ),
             );
         }
 
-        return Promise.all(imageLoads);
+        return this._unlessDestroyed(Promise.all(imageLoads));
     }
 
     /** Boots the initialised machine as `boot`, a Boot, typing `text` for Boot.type. */
     boot(boot, { text = "" } = {}) {
+        if (this.destroyed) return;
         const { autoBoot } = this;
         switch (boot) {
             case Boot.none:
@@ -178,14 +267,18 @@ export class Beeb extends EventTarget {
     }
 
     /**
-     * Puts the machine back as `snapshot` had it, the discs it names first, so that its own changes to them go over
-     * the discs they were made to. A disc that cannot be put back throws before the machine's state is touched.
+     * Restores `snapshot`. Its discs are put in the drives first, because the snapshot's changes to them are applied
+     * on top. Rejects without changing anything if the snapshot is from a different kind of machine. If a disc is
+     * missing or has changed since the snapshot was saved, it rejects before restoring any state, though an earlier
+     * drive may already have its new disc.
      */
     async loadSnapshot(snapshot) {
+        this._lifetime.signal.throwIfAborted();
+        assertSnapshotFits(this.processor, this.model, snapshot);
         const resume = this.loop.hold("restoring state");
         try {
             const { media, model, processor } = this;
-            await reloadSnapshotMedia({ media, model, fdc: processor.fdc }, snapshot.media);
+            await this._unlessDestroyed(reloadSnapshotMedia({ media, model, fdc: processor.fdc }, snapshot.media));
             await this.replaceState(() => restoreSnapshot(processor, model, snapshot));
         } finally {
             resume();
@@ -204,10 +297,36 @@ export class Beeb extends EventTarget {
         if (this.processor.debugInstruction.stopped) this.loop.stop(true);
     }
 
+    /**
+     * Runs the machine and its sound. Call this from a click or key handler: browsers block sound until the user
+     * interacts with the page.
+     */
+    start() {
+        if (this.destroyed) return;
+        this.loop.go();
+        this.audioHandler.tryResume();
+    }
+
+    pause() {
+        this.loop.stop(false);
+    }
+
     /** BREAK, or power off and on again when `hard`. */
-    reset(hard) {
+    reset({ hard = false } = {}) {
+        if (this.destroyed) return;
         resetFromHost(this.processor, hard);
         this.dispatchEvent(new ResetEvent(hard));
+    }
+
+    /**
+     * Stops the machine permanently and releases everything it uses on the page (buildMachine lists what). An
+     * unfinished `initialise` or `loadSnapshot` rejects with an AbortError, and does not go on to load media or
+     * restore state. Calling it again does nothing.
+     */
+    destroy() {
+        if (this.destroyed) return;
+        this._lifetime.abort(new DOMException("The machine was destroyed", "AbortError"));
+        this._release();
     }
 
     _followLights() {

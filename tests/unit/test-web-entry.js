@@ -16,6 +16,7 @@ const Exports = [
     "Light",
     "LightsEvent",
     "LoadFailureEvent",
+    "MachineErrorEvent",
     "MicrophoneEvent",
     "MicrophoneState",
     "MidiInterrupt",
