@@ -458,7 +458,7 @@ export class EmulationLoop extends EventTarget {
         if (aheadMs > 0) {
             if (!this.execute((aheadMs * this.clocksPerSecond) / 1000)) this.stop(true);
             this.audioHandler.flushChipEvents();
-        } else {
+        } else if (this.emulatedTo !== 0) {
             this.emulatedTo -= aheadMs;
         }
     }

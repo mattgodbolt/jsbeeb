@@ -178,7 +178,7 @@ await beeb.keyboard.type("RUN\n");
   - `peek(address, where)` and `peekRange(address, length, where)` change nothing, and see what the running program
     sees. `peek` can be passed on by itself, as `jsbeeb/basic` takes it.
   - `banks()` gives each sideways bank as `{ bank, holds }`; `bankAt(address)` is the bank paged in there; and
-    `bankPagedBy(number)` the bank that writing `number` to ROMSEL pages in.
+    `bankPagedBy(number)` the bank that writing `number` to ROMSEL pages in. Both are null on an Atom.
 - `debug`: `onInstruction(pc, opcode)`, `onWrite(address, value, pc)` and `onInterrupt(kind, returnsTo)` each take a
   listener for those, and return `{ remove }`. The machine runs more slowly while it has any. Moving `pc` from
   `onInstruction` does not stop the instruction it was told of. `disassemble(address, { bytes })` gives
