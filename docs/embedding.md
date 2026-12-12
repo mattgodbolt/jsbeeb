@@ -149,7 +149,8 @@ Each runs in Node and the browser.
 - `jsbeeb/basic`, where `peek` is a function giving the byte at an address as BASIC sees it:
   - `createTokeniser()` resolves with `{ tokenise }`, which turns a program's text into BASIC IV's tokenised form, as a
     string of bytes. It loads the Master's ROMs: in a page from the `assets` the page's machines use, or from beside the
-    page if no `createBeeb` has been called yet, and in Node from jsbeeb's own package.
+    page if no `createBeeb` has been called yet, and in Node from jsbeeb's own package, unless the working
+    directory has them too.
   - `installBasic(tokenised, { readByte, writeByte })` puts that in memory at PAGE, as if it had been typed.
   - `basicRom(rom)` takes a language ROM's bytes and gives the `keywords` that some of the others need, with
     `statementRead` and `statementStart`, the addresses where it reads and starts each statement. It is null for a ROM
@@ -163,9 +164,9 @@ Each runs in Node and the browser.
   - `LanguageRomNumber` and `ErrorBlockPointer` are addresses in the OS's workspace, and `TextPointerBase` and
     `TextPointerOffset` in BASIC's.
 - `jsbeeb/disc`: `discFor(name, bytes, onChange, layout)` makes a disc of an image, its type from the name's
-  extension. Only the first two are needed: `onChange` is called with the new bytes when an SSD or DSD is written to,
-  and `layout` is a `DiscLayout`. `toSsdOrDsd(disc, { force })` gives a disc's bytes as an SSD or DSD. It throws if
-  the disc holds something those cannot, or with `force` saves what fits.
+  extension. Only the first two are needed: `onChange` is called with the new bytes when the disc is written to,
+  except for an ADFS image, and `layout` is a `DiscLayout`. `toSsdOrDsd(disc, { force })` gives a disc's bytes as an
+  SSD or DSD. It throws if the disc holds something those cannot, or with `force` saves what fits.
 - `jsbeeb/keymap`: `keyCodes`, the host's keys; `BBC` and `ATOM`, each machine's keys as `[column, row]`; and
   `KeyLayout`.
 
