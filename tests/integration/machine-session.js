@@ -953,6 +953,11 @@ describe("MachineSession save files", () => {
             () => session.loadDiscImage(pathToFileURL(WelcomePath).href),
             { disc1Name: "Welcome.ssd" },
         ],
+        [
+            "from a path out of the built-in folder, carrying it",
+            () => session.loadDiscImage("../discs/Welcome.ssd"),
+            { disc1Name: "Welcome.ssd" },
+        ],
     ])("brings back the machine and what it wrote to a disc loaded %s", async (_, load, names) => {
         await load();
         await enter("*SAVE MARK 1900 1910");

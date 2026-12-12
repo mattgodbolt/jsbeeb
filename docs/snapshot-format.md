@@ -50,7 +50,7 @@ For locally-loaded files (via file input), the original disc image bytes are emb
 
 The headless `MachineSession` writes and reads the same file with `saveSnapshotFile()` and `loadSnapshotFile()`, or as an object with `saveSnapshot()` and `loadSnapshot()`. It supports every model, including the Atom.
 
-- A disc it loaded by reference (`loadDiscImage`, `bootDisc`) is saved as that reference. One it read from a path (`loadDisc`), from bytes (`media.loadDisc({ name, bytes })`) or a `file:` URL is embedded, as the page embeds a local file.
+- A disc it loaded by reference (`loadDiscImage`, `bootDisc`) is saved as that reference. One it read from a path (`loadDisc`), from bytes (`media.loadDisc({ name, bytes })`), from a `file:` URL or by a reference containing `..` is embedded, as the page embeds a local file.
 - It reloads references through its own `MediaResolver`. Only the page can load a `local:`, `gd:` or `session:` reference, so for those, and for a disc with no source, a matching disc must already be in the drive.
 - It refuses to load a `file:` reference or a path outside the built-in folder.
 

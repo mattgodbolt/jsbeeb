@@ -178,7 +178,7 @@ cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or 
       for the rest; site-only options move to the site, and callbacks become events (the stack from #1999)
 - [x] A `jsbeeb/web` entry with no Node imports (the stack from #2022); until the prebuilt bundle it needs Vite, with
       `jsbeeb` in `optimizeDeps.exclude`, and until `assets` the page serves the package's `public/` folders beside it
-- [ ] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, shared audio, one snapshot format,
+- [x] `createBeeb` tier 1: lifecycle, `keyboard`, `media`, events, `assets`, shared audio, one snapshot format,
       `MachineSession` on the same facets, the rest of #1956's list for tier 1 (including per-machine keymap and
       gamepads; archive sources by default; `screenshot`; a promise from `keyboard.type()`; which focused elements
       keep their keys from the machine; fittings chosen more finely than
@@ -187,8 +187,8 @@ cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or 
       Owlet's frame hook, and the design of Owlet's facets and host clock (#1958)
   - [x] In the browser: `createBeeb` and the `Beeb` it gives, with all of the above that is not `MachineSession`'s
         (the stack from #2057)
-  - [ ] `MachineSession` on the same facets, with `fittings`, `cmos: { initial }`, `session.model` and the Atom's
-        `saveSnapshot()`
+  - [x] `MachineSession` on the same facets, with `fittings`, `cmos: { initial }`, `session.model` and the Atom's
+        `saveSnapshot()` (the stack from #2066)
 - [ ] Owlet's facets and host clock built, on a `MachineSession` split into a shared part and a Node shell
 - [ ] Public exports for the helpers Owlet imports from `jsbeeb/src` (BASIC, disc, models, keymap, test machine;
       #1958), added to the kept exports

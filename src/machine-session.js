@@ -63,6 +63,13 @@ const BackstopSecondsPerFrame = 0.1;
 const BootDrive = 0;
 // The browser's storage, Google Drive and the page's session files, none of which this session's resolver reaches.
 const PageOnlyRoutes = new Set(["browser", "drive", "session"]);
+
+/** Whether a disc reference could name any file on this computer: such a disc is embedded in a save file, never named. */
+function mayNameHostFile(ref) {
+    const { schema, image } = splitImage(ref);
+    return schema === "file" || image.split(/[/\\]/).includes("..");
+}
+
 // Drive 0 starts 1 to 5 frames after a soft autoboot, and 15 (B) to 60 (Master Compact) after a power-on one;
 // two and a half times the slowest leaves room for slower boot ROMs.
 export const AutobootMaxFrames = 150;
@@ -509,8 +516,8 @@ export class MachineSession {
      * file itself, call saveSnapshotFile().
      *
      * A disc loaded by reference (loadDiscImage, bootDisc) is saved as that reference. A disc read from a path
-     * (loadDisc, `discImage`) or a `file:` URL is embedded, as the page embeds a disc from the user's own computer.
-     * Captured text and pending output are not saved.
+     * (loadDisc, `discImage`), from a `file:` URL or by a reference containing `..` is embedded, as the page embeds a
+     * disc from the user's own computer. Captured text and pending output are not saved.
      * @returns {object}
      */
     saveSnapshot() {
@@ -579,8 +586,7 @@ export class MachineSession {
         await reloadSnapshotDiscs(model, snapshot.media, {
             load: async (ref, layout) => {
                 if (PageOnlyRoutes.has(routeOf(ref))) return null;
-                const { schema, image } = splitImage(ref);
-                if (schema === "file" || image.split(/[/\\]/).includes("..")) {
+                if (mayNameHostFile(ref)) {
                     throw new Error(`A save file cannot name the disc "${ref}", which is not one it would carry`);
                 }
                 return (await this._resolveDisc(ref, layout)).disc;
@@ -1050,9 +1056,10 @@ export class MachineSession {
 
     async _resolveDisc(ref, layout) {
         const { name, data, ignored } = await this._resolveMedia("disc", ref);
-        const isHostFile = splitImage(ref).schema === "file";
         return {
-            disc: isHostFile ? embeddedDisc(name, data, layout) : fdc.discFor(name, data, undefined, layout),
+            disc: mayNameHostFile(ref)
+                ? embeddedDisc(basename(name), data, layout)
+                : fdc.discFor(name, data, undefined, layout),
             name,
             ignored,
         };
