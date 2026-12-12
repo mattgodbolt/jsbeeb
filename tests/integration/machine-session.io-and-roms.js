@@ -411,6 +411,10 @@ describe("MachineSession fittings", () => {
         expect(() => new MachineSession("B-DFS1.2", opts)).toThrow(message);
     });
 
+    it("refuses a model it does not know, by name", () => {
+        expect(() => new MachineSession("Electron")).toThrow('There is no model called "Electron"');
+    });
+
     it("says what it is: the model, the co-processor fitted, and the cycles in an emulated second", () => {
         const turbo = new MachineSession("Master", { tube: true, cpuMultiplier: 2 });
         const plain = new MachineSession("B-DFS1.2");
