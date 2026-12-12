@@ -405,7 +405,9 @@ export class AudioHandler {
         this._chipEvents = [];
     }
 
+    /** Does nothing while the page mutes the sound, so that a page may keep its context suspended then. */
     async tryResume() {
+        if (this.mutedByPage || this.disposed) return;
         await this.audio?.resume();
     }
 
@@ -428,6 +430,7 @@ export class AudioHandler {
     /** Keeps it silent, or not, whether or not the machine runs. */
     setMutedByPage(muted) {
         this.mutedByPage = muted;
+        this.tryResume();
         this._setEnabled(this._audible);
         this._setGain();
     }

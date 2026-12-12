@@ -37,6 +37,9 @@ const WholeFrame = Object.freeze({ x: 0, y: 0, width: FrameWidth, height: FrameH
 // Rows the video chip never painted are zero, which a PNG would show as transparent.
 const Opaque = 0xff000000;
 
+/** The displays on each canvas element: the next machine's may be built on one before the last's is disposed of. */
+const displaysOn = new WeakMap();
+
 /** The part of a displayed area that lies in the frame, or null if none does; a program's CRTC can put it anywhere. */
 function insideFrame(area) {
     if (!area) return null;
@@ -111,6 +114,8 @@ export class Display {
         this.canvas = makeCanvas(screenCanvas, this.filterClass);
         this.givenCanvas = screenCanvas;
         this.screenCanvas = this.canvas.element;
+        if (!displaysOn.has(this.screenCanvas)) displaysOn.set(this.screenCanvas, new Set());
+        displaysOn.get(this.screenCanvas).add(this);
         this.reportAnyFallback(this.filterClass);
         this.filterClass = this.canvas.filterClass;
 
@@ -423,14 +428,20 @@ export class Display {
     }
 
     /**
-     * Releases the canvas's GL objects and puts back the canvas it was given, so another display can be built on it;
-     * the context stays, as an element only ever hands out the one. Nothing is presented after.
+     * Releases the canvas's GL objects and puts back the canvas it was given, so another display can be built on it,
+     * or leaves that to the one already on the copy; the context stays, as an element only ever hands out the one.
+     * Nothing is presented after.
      */
     dispose() {
         this.disposed = true;
         this._frameListeners.clear();
         this.canvas.dispose();
-        if (this.screenCanvas !== this.givenCanvas) this.screenCanvas.replaceWith(this.givenCanvas);
+        const displays = displaysOn.get(this.screenCanvas);
+        displays.delete(this);
+        if (this.screenCanvas === this.givenCanvas) return;
+        const [next] = displays;
+        if (next) next.givenCanvas = this.givenCanvas;
+        else this.screenCanvas.replaceWith(this.givenCanvas);
     }
 
     /** This tick's time spent copying frames out of the emulator, and start counting afresh. */

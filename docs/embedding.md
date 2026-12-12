@@ -82,13 +82,17 @@ await beeb.keyboard.type("RUN\n");
     signal's reason, as `fetch` does; once it has resolved the page owns the `Beeb`, and the signal does nothing.
   - `display.crop`, `{ left, top, right, bottom }` in framebuffer pixels, leaves those off the picture and the canvas.
     `beeb.video.crop` changes it.
+  - `display.replaceCanvas` lets a machine put a copy of the canvas in its place when WebGL fails having already
+    claimed the element; without it `createBeeb` rejects. Find the canvas in the document again before building the
+    next machine on it. The first canvas goes back once the last machine on the copy is destroyed.
   - It rejects, having destroyed what it built, when a ROM will not load. A disc or tape that fails does not stop it;
     that is a `mediaerror`.
   - With `start: false`, a machine already drawing on the same canvas in the same display mode carries on
     undisturbed until the new one starts, so a page can build, load and reset the next machine before destroying the
     last; one that rejects leaves the old one running.
 - `beeb`:
-  - `start()` runs it and resumes its sound, so call it from a click or key; `pause()`; `reset({ hard })`.
+  - `start()` runs it and resumes its sound, so call it from a click or key; `pause()`; `reset({ hard })`. A started
+    machine waits while the page is hidden, unless a disc or tape motor was on when the page was hidden.
   - `saveSnapshot()` gives the versioned `jsbeeb-snapshot` object, the format `MachineSession` writes and reads under
     the same names; `loadSnapshot(snapshot)` rejects, changing nothing, for one that does not fit, which `fits()`
     says beforehand.
@@ -140,10 +144,12 @@ await beeb.keyboard.type("RUN\n");
   (`LoadFailureEvent`) is for media `createBeeb` was given, which cannot reject without stopping the start. What happens
   before `createBeeb` resolves is dispatched in a task after, so a listener added then hears it.
 - Audio: `createAudio()` makes a `BeebAudio`, an EventTarget that owns the audio contexts and worklets, with
-  `resume()`, `state`, `audiostate` and `close()`. Machines given the same one share its contexts, each with its own
-  sound chip and nodes, so a page that swaps machines keeps its sound running and its permission to play. The page
-  closes it once the machines on it are destroyed; a machine built on a closed one is silent. Without one, a machine
-  makes its own and closes it on `destroy()`. The microphone keeps a context of its own.
+  `resume()`, `state`, `audiostate` and `close()`; `context`, the machines' `AudioContext`, or null without one that
+  can play, which the page may suspend while its sound is off; and `reason`, why `state` is `failed`. Machines given
+  the same one share its contexts, each with its own sound chip and nodes, so a page that swaps machines keeps its
+  sound running and its permission to play. The page closes it once the machines on it are destroyed; a machine built
+  on a closed one is silent. Without one, a machine makes its own and closes it on `destroy()`. The microphone keeps a
+  context of its own.
 - Needs only the canvas: no stylesheet, markup or element ids. It sets the drawing size; the page may set the displayed
   size. The monitor picture, toasts and lights bar belong to the full site; the library reports through
   its events.
@@ -184,7 +190,9 @@ await beeb.keyboard.type("RUN\n");
   `onInstruction` does not stop the instruction it was told of. `disassemble(address, { bytes })` gives
   `{ text, next }`.
 - `sound`: on a `Beeb`, `muted`, which can be changed at any time, unless it was built with `sound.muted`, which makes
-  no sound at all; on a `MachineSession`, `state()`, the chip's registers, and `capture()`, whose `stop()` gives the
+  no sound at all. While it is set the machine does not resume the audio contexts, and clearing it does; to keep them
+  suspended from the first, build with `start: false` and set it before `start()`. On a
+  `MachineSession`, `state()`, the chip's registers, and `capture()`, whose `stop()` gives the
   bytes written to the chip since.
 
 `Beeb` and `MachineSession` build these from one module, `src/machine-facets.js`.
