@@ -99,8 +99,8 @@ await beeb.keyboard.type("RUN\n");
     `loadSnapshot` in flight and falls silent. A second call does nothing.
   - `model`, `lights` (a Set of `Light`), and `processor`, an escape hatch with no promise.
   - `running`, whether it is started; `run(cycles)`, which runs a paused machine that far at once and silently, and
-    resolves with `{ cyclesRun, completed }`, or rejects if the emulator throws; `cycles`, the emulated cycles since power-on; and `registers()` and
-    `setRegisters(values)`, for `pc`, `a`, `x`, `y`, `s` and `p`.
+    resolves with `{ cyclesRun, completed }`, or rejects if the emulator throws; `cycles`, the emulated cycles since
+    power-on; and `registers()` and `setRegisters(values)`, for `pc`, `a`, `x`, `y`, `s` and `p`.
 - Facets:
   - `keyboard`: `type(text)` resolves when the last key is up, and rejects with an `AbortError` when cancelled,
     overtaken by another `type`, cut off by a reset or `loadSnapshot`, or by `destroy()`. `keyDown(key, shift)` and
@@ -160,12 +160,12 @@ await beeb.keyboard.type("RUN\n");
 
 - Frame hook, on a `Beeb`: `beeb.video.onFrame(callback)` returns `{ remove }`. The callback is given `pixels` (the
   1024 by 625 picture as RGBA bytes, valid only during the call), `width`, `height`, the painted extent `minx`, `miny`,
-  `maxx` and `maxy` (less any `crop`), `fieldCount`, and `displayed`, where the 6845's displayed area landed (`x`, `y`, `width`,
-  `height` and `teletext`, or null). It is called once for each frame painted, whether or not that frame is presented;
-  a skipped frame calls nothing, nor does the debugger's paint of part of a frame while single-stepping, though a
-  repaint of the same frame (a change of display mode, say) calls it again. An Atom paints one field in five. Rows
-  the chip did not paint are left transparent. A callback that throws is reported as the page's uncaught error, and
-  the machine runs on. `display: null`, for a host that draws the picture itself, comes later.
+  `maxx` and `maxy` (less any `crop`), `fieldCount`, and `displayed`, where the 6845's displayed area landed (`x`, `y`,
+  `width`, `height` and `teletext`, or null). It is called once for each frame painted, whether or not that frame is
+  presented; a skipped frame calls nothing, nor does the debugger's paint of part of a frame while single-stepping,
+  though a repaint of the same frame (a change of display mode, say) calls it again. An Atom paints one field in five.
+  Rows the chip did not paint are left transparent. A callback that throws is reported as the page's uncaught error,
+  and the machine runs on. `display: null`, for a host that draws the picture itself, comes later.
 - `video` also has `state()`: `crtc`, the 6845's registers; `palette`, the video ULA's colours; `wrap`, the bytes taken
   off a screen address that passes &8000; and `shadow`, whether a Master shows shadow RAM. It is null on an Atom. On a
   `Beeb`, `paintToBeam()` shows a paused machine's frame as far as it has been drawn, and `showWholeFrame()` puts the
@@ -178,11 +178,13 @@ await beeb.keyboard.type("RUN\n");
     sees. `peek` can be passed on by itself, as `jsbeeb/basic` takes it.
   - `banks()` gives each sideways bank as `{ bank, holds }`; `bankAt(address)` is the bank paged in there; and
     `bankPagedBy(number)` the bank that writing `number` to ROMSEL pages in.
-- `debug`: `onInstruction(pc, opcode)`, `onWrite(address, value, pc)` and `onInterrupt(kind, returnsTo)` each take a listener
-  for those, and return `{ remove }`. The machine runs more slowly while it has any. `disassemble(address, { bytes })`
-  gives `{ text, next }`.
-- `sound`: on a `Beeb`, `muted`, which can be changed at any time, unless it was built with `sound.muted`, which makes no sound at all; on a `MachineSession`, `state()`, the chip's
-  registers, and `capture()`, whose `stop()` gives the bytes written to the chip since.
+- `debug`: `onInstruction(pc, opcode)`, `onWrite(address, value, pc)` and `onInterrupt(kind, returnsTo)` each take a
+  listener for those, and return `{ remove }`. The machine runs more slowly while it has any. Moving `pc` from
+  `onInstruction` does not stop the instruction it was told of. `disassemble(address, { bytes })` gives
+  `{ text, next }`.
+- `sound`: on a `Beeb`, `muted`, which can be changed at any time, unless it was built with `sound.muted`, which makes
+  no sound at all; on a `MachineSession`, `state()`, the chip's registers, and `capture()`, whose `stop()` gives the
+  bytes written to the chip since.
 
 `Beeb` and `MachineSession` build these from one module, `src/machine-facets.js`.
 
@@ -204,8 +206,8 @@ Each runs in Node and the browser.
   - `findLine(peek, page, number)` and `lineHolding(peek, page, address)` find a program line by its number or by an
     address in it, or give null; `page` is `readPointers(peek).page`. `holds(line, address)` is whether the address is
     in that line.
-  - `readWait(machine, line, keywords)` is what the program is waiting for, as `{ kind, keyword }`, or null. It takes the
-    `Beeb` or `MachineSession` itself, and the line BASIC is in, from `lineHolding`.
+  - `readWait(machine, line, keywords)` is what the program is waiting for, as `{ kind, keyword }`, or null. It takes
+    the `Beeb` or `MachineSession` itself, and the line BASIC is in, from `lineHolding`.
   - `LanguageRomNumber` and `ErrorBlockPointer` are addresses in the OS's workspace, and `TextPointerBase` and
     `TextPointerOffset` in BASIC's.
 - `jsbeeb/keymap`: `keyCodes`, the host's keys; `BBC` and `ATOM`, each machine's keys as `[column, row]`; and

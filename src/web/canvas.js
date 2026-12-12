@@ -34,8 +34,9 @@ void main() {
 }`;
 const PhosphorTextureUnit = 1;
 
-// The PAL filter mixes each row's chroma with that of the same field's row before.
-const ChromaRowsAbove = 2;
+// How many rows past the extent a filter reads: for xBR two of the picture's lines either way, each doubled; for PAL
+// the last row of the same field.
+const FilterReach = 4;
 
 export const DisplayMode = Object.freeze({ rgb: "rgb", pal: "pal", xbr: "xbr" });
 
@@ -458,17 +459,18 @@ export class GlCanvas {
             this.useFilterProgram();
         }
         // We can't specify a stride for the source, so have to use the full width.
-        const firstRow = Math.max(0, miny - ChromaRowsAbove);
+        const firstRow = Math.max(0, miny - FilterReach);
+        const endRow = Math.min(height, maxy + FilterReach);
         gl.texSubImage2D(
             gl.TEXTURE_2D,
             0,
             0,
             firstRow,
             width,
-            maxy - firstRow,
+            endRow - firstRow,
             gl.RGBA,
             gl.UNSIGNED_BYTE,
-            this.fb8.subarray(firstRow * width * 4, maxy * width * 4),
+            this.fb8.subarray(firstRow * width * 4, endRow * width * 4),
         );
         const extent = { minx, miny, maxx, maxy };
 

@@ -313,6 +313,16 @@ describe("Beeb", () => {
             beeb.pause();
         });
 
+        it("shows the frame down to the beam, then the last whole one again", async () => {
+            const { beeb, display } = parts;
+            await beeb.run(BootCycles + FrameCycles / 2);
+            const whole = display.canvas.fb32.slice();
+            beeb.video.paintToBeam();
+            expect(display.canvas.fb32).not.toEqual(whole);
+            beeb.video.showWholeFrame();
+            expect(display.canvas.fb32).toEqual(whole);
+        });
+
         it("crops the picture as asked, and refuses an unknown side", () => {
             const { screenCanvas, dispose } = built({ display: { crop: { left: 115, right: 130 } } });
             expect(screenCanvas.width).toBe(896 - 245);

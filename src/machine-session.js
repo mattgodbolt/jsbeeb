@@ -1183,7 +1183,7 @@ export class MachineSession {
      * @param {number} address
      * @param {number} [length=16]
      * @param {Object} [opts]
-     * @param {number} [opts.bank] sideways bank to read at &8000 to &BFFF
+     * @param {number | "andy"} [opts.bank] sideways bank to read at &8000 to &BFFF, or a Master's ANDY
      * @param {boolean} [opts.shadow] on a Master, read shadow RAM (true) or main RAM (false) at &3000 to &7FFF
      */
     readMemory(address, length = 16, { bank, shadow } = {}) {

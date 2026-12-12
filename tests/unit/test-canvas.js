@@ -314,6 +314,19 @@ describe("low latency canvas", () => {
 describe("phosphor persistence", () => {
     const frame = { lineGrid: new Uint8Array(0), lineBaseEven: 0, lineBaseOdd: 0, phaseBaseEven: 0, phaseBaseOdd: 0 };
 
+    it.each([
+        [45, 582, 41, 586],
+        [1, 625, 0, 629],
+    ])("uploads the rows around the extent that filters read: %i to %i", (miny, maxy, firstRow, endRow) => {
+        const gl = recordingGl();
+        const calls = recordCalls(gl, ["texSubImage2D"]);
+        const canvas = new GlCanvas(fakeCanvasElement(gl), PassthroughFilter);
+        calls.length = 0;
+        canvas.paint(0, miny, 1024, maxy, frame);
+        const [, , , , y, , rows] = calls[0];
+        expect([y, y + rows, calls[0].at(-1).length]).toEqual([firstRow, endRow, rows * 1024 * 4]);
+    });
+
     it("decays the old picture off screen, keeps the brighter of it and the frame, then shows it; with none, just draws", () => {
         const gl = recordingGl();
         const calls = recordCalls(gl, [

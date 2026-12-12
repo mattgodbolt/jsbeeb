@@ -166,7 +166,6 @@ export class AudioHandler {
         this._chipStateStale = false;
         this._channelMutes = null;
         this.silenced = false;
-        this._running = true;
         if (statsNode) {
             this._initStats(statsNode).catch((error) => {
                 console.error("Unable to initialise audio stats", error);
@@ -290,7 +289,7 @@ export class AudioHandler {
             },
         });
         this._jsAudioNode.connect(this.audioContext.destination);
-        if (!this.soundChip.enabled || this.silenced) this._setEnabled(false);
+        if (!this._heard) this._setEnabled(false);
         if (this._channelMutes) this.setChannelMutes(this._channelMutes);
         this._jsAudioNode.port.onmessage = (event) => {
             const now = Date.now();
@@ -429,12 +428,12 @@ export class AudioHandler {
     /** Keeps it silent, or not, whether or not the machine runs. */
     setSilenced(silenced) {
         this.silenced = silenced;
-        if (this.soundChip.enabled) this._setEnabled(!silenced);
+        this._setEnabled(this._heard);
         this._setGain();
     }
 
     get _heard() {
-        return this._running && !this.silenced;
+        return this.soundChip.enabled && !this.silenced;
     }
 
     _setGain() {
@@ -446,15 +445,13 @@ export class AudioHandler {
         this.soundChip.mute();
         this._setEnabled(false);
         this.flushChipEvents();
-        this._running = false;
         this._setGain();
     }
 
     unmute() {
         this.soundChip.unmute();
         this.flushChipEvents();
-        this._setEnabled(!this.silenced);
-        this._running = true;
+        this._setEnabled(this._heard);
         this._setGain();
     }
 

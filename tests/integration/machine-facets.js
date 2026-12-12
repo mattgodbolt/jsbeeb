@@ -58,7 +58,7 @@ describe.each(["B-DFS1.2", "Master"])("the facets of a %s", (model) => {
         const ids = [Program, Elsewhere].map((at) => session.addBreakpoint("execute", at));
         await callProgram(session, [0x60]);
         session.setRegisters({ pc: Elsewhere });
-        session.resetBreakpointHits?.();
+        session.resetBreakpointHits();
         await session.runFor(Stop);
         expect([session.hitBreakpoint()?.id, session.registers().pc]).toEqual([ids[1], Elsewhere]);
         ids.forEach((id) => session.removeBreakpoint(id));
