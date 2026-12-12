@@ -1,4 +1,4 @@
-import { DefaultModel, findModel } from "../models.js";
+import { DefaultModel, findModel, legacyModel } from "../models.js";
 import { guessModelFromHostname, ParamTypes } from "../url-params.js";
 import { toast } from "./toast.js";
 import { keepLocally, localStore } from "./browser-storage.js";
@@ -29,23 +29,14 @@ function resolve(name, parameter, params) {
     return fit(value === undefined ? parameter.default : value);
 }
 
-/** The URL spellings of a model plus a fitting, from before fittings had settings of their own. */
+const FittingParameters = { tube: "coProcessor", music5000: "hasMusic5000", teletextAdaptor: "hasTeletextAdaptor" };
+
+/** A legacy model name in the URL, as the model and the parameters of the fittings it brings. */
 export function mapLegacyModels(parsedQuery) {
-    if (!parsedQuery.model) return;
-    switch (parsedQuery.model.toLowerCase()) {
-        case "masterturbo":
-            parsedQuery.model = "Master";
-            parsedQuery.coProcessor = true;
-            break;
-        case "bmusic5000":
-            parsedQuery.model = "B-DFS1.2";
-            parsedQuery.hasMusic5000 = true;
-            break;
-        case "bteletext":
-            parsedQuery.model = "B-DFS1.2";
-            parsedQuery.hasTeletextAdaptor = true;
-            break;
-    }
+    const legacy = parsedQuery.model && legacyModel(parsedQuery.model);
+    if (!legacy) return;
+    parsedQuery.model = legacy.model;
+    for (const [fitting, value] of Object.entries(legacy.fittings)) parsedQuery[FittingParameters[fitting]] = value;
 }
 
 /** One setting has been set. A SettingsChangeEvent follows those for each setting in the change. */

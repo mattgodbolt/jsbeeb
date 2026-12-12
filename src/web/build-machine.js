@@ -26,7 +26,7 @@ const AudioStatusDelayMs = 1000;
 const MicrophoneSetupDelayMs = 1000;
 
 // What each group of options may hold, and what it holds when not given; an undefined default is worked out later.
-const OptionGroups = {
+export const OptionGroups = {
     fittings: {
         tube: false,
         music5000: false,
@@ -73,7 +73,7 @@ const OptionGroups = {
 };
 const EconetDefaults = { stationId: DefaultStationId };
 const MidiDefaults = { address: undefined, interrupt: undefined, output: undefined };
-const TopLevelOptions = ["canvas", "model", "archives", ...Object.keys(OptionGroups)];
+export const TopLevelOptions = ["canvas", "model", "archives", ...Object.keys(OptionGroups)];
 
 /** `given` over `defaults`, an undefined or null value taking the default; a key `defaults` lacks is an error. */
 function withDefaults(name, given, defaults) {
@@ -165,9 +165,11 @@ function resolveOptions(options) {
  * @param {boolean} [options.archives] whether `sth:`, `hfe:` and `bitshifters:` references load from the public
  *   archives (they do)
  * @param {object} [options.tuning] debugging and performance settings, not part of the kept API
- * @returns {BuiltMachine}
+ * @param {object} [hold]
+ * @param {boolean} [hold.holdReports] keeps what it says until `releaseReports()` is called, rather than a microtask
+ * @returns {BuiltMachine & { releaseReports: () => void }}
  */
-export function buildMachine(options) {
+export function buildMachine(options, { holdReports = false } = {}) {
     const releases = [];
     let disposed = false;
     const dispose = () => {
@@ -189,11 +191,12 @@ export function buildMachine(options) {
             onDispose: (release) => releases.push(release),
             dispose,
         });
-        queueMicrotask(() => {
+        const releaseReports = () => {
             reportTo = parts.beeb;
             for (const event of reported.splice(0)) report(event);
-        });
-        return { ...parts, dispose: () => parts.beeb.destroy() };
+        };
+        if (!holdReports) queueMicrotask(releaseReports);
+        return { ...parts, releaseReports, dispose: () => parts.beeb.destroy() };
     } catch (error) {
         dispose();
         throw error;

@@ -361,6 +361,7 @@ describe("Settings", () => {
                 { model: "B-DFS1.2", hasTeletextAdaptor: true },
             ],
             ["leaves a query with no model alone", { autoboot: true }, { autoboot: true }],
+            ["leaves a model no older name is alone", { model: "constructor" }, { model: "constructor" }],
         ])("%s", (_, query, mapped) => {
             mapLegacyModels(query);
             expect(query).toEqual(mapped);

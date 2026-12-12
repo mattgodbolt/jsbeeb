@@ -389,6 +389,21 @@ export function findIdleAddress(os) {
     );
 }
 
+// The site's names for a model with a fitting, from before fittings had settings of their own.
+const LegacyModels = {
+    masterturbo: { model: "Master", fittings: { tube: true } },
+    bmusic5000: { model: "B-DFS1.2", fittings: { music5000: true } },
+    bteletext: { model: "B-DFS1.2", fittings: { teletextAdaptor: true } },
+};
+
+/**
+ * One of the site's older names for a model with a fitting, as the model's name and the fittings it brings in
+ * `buildMachine`'s terms; undefined for any other name.
+ * @returns {{ model: string, fittings: object } | undefined}
+ */
+export const legacyModel = (name) =>
+    Object.hasOwn(LegacyModels, name.toLowerCase()) ? LegacyModels[name.toLowerCase()] : undefined;
+
 export const TEST_6502 = testModel(CpuModel.MOS6502, beebSwram);
 export const TEST_65C02 = testModel(CpuModel.CMOS65C02, masterSwram);
 export const TEST_65C12 = testModel(CpuModel.CMOS65C12, masterSwram);

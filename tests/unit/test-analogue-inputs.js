@@ -164,6 +164,9 @@ describe("AnalogueInputs", () => {
             Object.defineProperties(event, { movementX: { value: movementX }, movementY: { value: movementY } });
             monitor.dispatchEvent(event);
         };
+        const settled = async () => {
+            for (let i = 0; i < 10; ++i) await null;
+        };
         const lockTo = (element) =>
             Object.defineProperty(document, "pointerLockElement", { value: element, configurable: true });
 
@@ -203,7 +206,14 @@ describe("AnalogueInputs", () => {
         });
 
         it.each([
-            ["reports a pointerlockerror", () => document.dispatchEvent(new Event("pointerlockerror"))],
+            [
+                "reports a pointerlockerror, as Firefox does",
+                () => {
+                    monitor.requestPointerLock = vi.fn();
+                    send("mousedown", { buttons: 1 });
+                    document.dispatchEvent(new Event("pointerlockerror"));
+                },
+            ],
             [
                 "rejects the request",
                 () => {
@@ -216,7 +226,7 @@ describe("AnalogueInputs", () => {
             async (_, refuse) => {
                 make();
                 refuse();
-                await Promise.resolve();
+                await settled();
                 amxMouse.setButtons.mockClear();
                 monitor.requestPointerLock = vi.fn(async () => {});
                 send("mousedown", { button: 2, buttons: 2 });
@@ -275,14 +285,108 @@ describe("AnalogueInputs", () => {
             expect(deps.audioHandler.tryResume).not.toHaveBeenCalled();
         });
 
+        const lockChanges = (element) => {
+            lockTo(element);
+            document.dispatchEvent(new Event("pointerlockchange"));
+        };
         it.each([
-            ["lets go of a pointer lock it holds", () => monitor, [[]]],
-            ["leaves another element's pointer lock alone", () => document.body, []],
-        ])("%s when disposed", (_, holder, exits) => {
+            ["lets go of the pointer lock it asked for", () => send("mousedown", { buttons: 1 }), [[]]],
+            ["leaves another machine's lock on the same element alone", () => lockChanges(monitor), []],
+            ["leaves another element's pointer lock alone", () => lockChanges(document.body), []],
+        ])("%s when disposed", async (_, before, exits) => {
             const inputs = make();
-            lockTo(holder());
+            await before();
+            await settled();
             inputs.dispose();
             expect(document.exitPointerLock.mock.calls).toEqual(exits);
+        });
+
+        const refuseOne = () => document.dispatchEvent(new Event("pointerlockerror"));
+        it.each([
+            ["before", () => (refuseOne(), lockChanges(monitor))],
+            ["after", () => (lockChanges(monitor), refuseOne())],
+        ])(
+            "keeps the lock two machines asked for until both are disposed, one's refusal heard %s the other's lock",
+            (_, answer) => {
+                monitor.requestPointerLock = vi.fn();
+                const first = make();
+                const second = make();
+                send("mousedown", { buttons: 1 });
+                answer();
+                first.dispose();
+                expect(document.exitPointerLock).not.toHaveBeenCalled();
+                second.dispose();
+                expect(document.exitPointerLock).toHaveBeenCalledOnce();
+            },
+        );
+
+        it.each([
+            ["lets go of a lock granted after the machine that asked was disposed", () => {}, () => {}, 1],
+            [
+                "leaves alone a later lock when the request was refused before the machine was disposed",
+                refuseOne,
+                () => {},
+                0,
+            ],
+            [
+                "leaves alone a later lock when the request was refused after the machine was disposed",
+                () => {},
+                refuseOne,
+                0,
+            ],
+        ])("%s", (_, beforeDisposal, afterDisposal, exits) => {
+            monitor.requestPointerLock = vi.fn();
+            const inputs = make();
+            send("mousedown", { buttons: 1 });
+            beforeDisposal();
+            inputs.dispose();
+            afterDisposal();
+            lockChanges(monitor);
+            expect(document.exitPointerLock).toHaveBeenCalledTimes(exits);
+        });
+
+        it.each([
+            ["another element's lock changes", vi.fn(), () => lockChanges(document.body)],
+            [
+                "another request is refused, where the browser returns a promise",
+                vi.fn(() => Promise.resolve().then(() => lockTo(monitor))),
+                refuseOne,
+            ],
+        ])("lets go of a lock granted after disposal even if, while it waits, %s", async (_, ask, meanwhile) => {
+            monitor.requestPointerLock = ask;
+            const inputs = make();
+            send("mousedown", { buttons: 1 });
+            meanwhile();
+            inputs.dispose();
+            meanwhile();
+            await settled();
+            if (document.pointerLockElement !== monitor) lockChanges(monitor);
+            expect(document.exitPointerLock).toHaveBeenCalledOnce();
+        });
+
+        it("still takes the next click to lock the pointer after refusals that were not this machine's", () => {
+            monitor.requestPointerLock = vi.fn();
+            make();
+            refuseOne();
+            send("mousedown", { buttons: 1 });
+            expect(amxMouse.setButtons).not.toHaveBeenCalled();
+            lockChanges(monitor);
+            refuseOne();
+            lockChanges(null);
+            amxMouse.setButtons.mockClear();
+            send("mousedown", { buttons: 1 });
+            expect(monitor.requestPointerLock).toHaveBeenCalledTimes(2);
+            expect(amxMouse.setButtons).not.toHaveBeenCalled();
+        });
+
+        it("when disposed, lets go of a lock it asked for before hearing that the previous lock had ended", () => {
+            monitor.requestPointerLock = vi.fn();
+            const inputs = make();
+            send("mousedown", { buttons: 1 });
+            lockChanges(null);
+            lockChanges(monitor);
+            inputs.dispose();
+            expect(document.exitPointerLock).toHaveBeenCalledOnce();
         });
 
         it("takes nothing from the mouse where the machine has none", () => {

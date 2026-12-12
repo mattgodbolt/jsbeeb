@@ -17,6 +17,14 @@ function amxButtonsOf(domButtons) {
 }
 
 /**
+ * For each element, the undisposed machines that have asked to lock the pointer to it. A click on a screen that
+ * machines share makes each of them ask, and the browser's events do not say whose request they answer, so a lock on
+ * the element belongs to all of them, and is let go when the last is disposed.
+ * @type {WeakMap<HTMLElement, Set<AmxMouseInput>>}
+ */
+const lockAskers = new WeakMap();
+
+/**
  * The host's mouse driving the AMX mouse by how far it moves over the screen, not where it is, locked or not. A left
  * click on the screen locks the pointer to it, so the host's pointer never runs out of screen, and that click presses
  * nothing. Where the browser refuses the lock, or has none (as on phones), every click presses its button, and a left
@@ -36,30 +44,45 @@ export class AmxMouseInput {
         this.remainderX = 0;
         this.remainderY = 0;
         this.lockRefused = !target.requestPointerLock;
+        this.awaitingLock = false;
         const document = target.ownerDocument;
         this.listeners = new AbortController();
         const { signal } = this.listeners;
         target.addEventListener("contextmenu", (evt) => evt.preventDefault(), { signal });
         document.addEventListener(
-            "pointerlockerror",
-            () => {
-                this.lockRefused = true;
-            },
-            { signal },
-        );
-        document.addEventListener(
             "pointerlockchange",
             () => {
-                if (this.locked) this.lockRefused = false;
-                else this.mouse.setButtons(0);
+                if (this.locked) {
+                    this.awaitingLock = false;
+                    this.lockRefused = false;
+                } else {
+                    this.mouse.setButtons(0);
+                }
             },
             { signal },
         );
+        document.addEventListener("pointerlockerror", () => this._refused(), { signal });
     }
 
     dispose() {
         this.listeners.abort();
-        if (this.locked) this.target.ownerDocument.exitPointerLock();
+        if (!lockAskers.get(this.target)?.delete(this)) return;
+        this._exitUnusedLock();
+        if (!this.awaitingLock) return;
+        const document = this.target.ownerDocument;
+        const answered = new AbortController();
+        const { signal } = answered;
+        const onChange = () => {
+            if (!this.locked) return;
+            answered.abort();
+            this._exitUnusedLock();
+        };
+        document.addEventListener("pointerlockchange", onChange, { signal });
+        document.addEventListener("pointerlockerror", () => answered.abort(), { signal });
+    }
+
+    _exitUnusedLock() {
+        if (this.locked && !lockAskers.get(this.target).size) this.target.ownerDocument.exitPointerLock();
     }
 
     get locked() {
@@ -81,10 +104,22 @@ export class AmxMouseInput {
     }
 
     _lock() {
-        // Older browsers return nothing and report a refusal as pointerlockerror; newer ones reject as well.
-        this.target.requestPointerLock?.()?.catch(() => {
-            this.lockRefused = true;
-        });
+        if (!this.target.requestPointerLock) return;
+        if (!lockAskers.has(this.target)) lockAskers.set(this.target, new Set());
+        lockAskers.get(this.target).add(this);
+        this.awaitingLock = true;
+        // Chrome, and Safari from 18.4, return a promise, which unlike the events is for this request alone.
+        this.target.requestPointerLock()?.then(
+            () => this._exitUnusedLock(),
+            () => this._refused(),
+        );
+    }
+
+    _refused() {
+        // The event may be for another element's request, or for another machine's when this one's was granted.
+        if (!this.awaitingLock) return;
+        this.awaitingLock = false;
+        this.lockRefused = true;
     }
 
     _move(movementX, movementY) {

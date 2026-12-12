@@ -41,16 +41,18 @@ Parameters go in the query or the fragment of a `bbc.xania.org` URL. A flag may 
 ### Library: `jsbeeb/web`
 
 ```js
+import { Boot, createBeeb } from "jsbeeb/web";
+
 const beeb = await createBeeb({ canvas, model: "Master", media: { disc1: url }, boot: Boot.disc });
-await beeb.keyboard.type("RUN\r");
+await beeb.keyboard.type("RUN\n");
 ```
 
 - `createBeeb(options)` builds the machine, loads its ROMs and the media named, boots it and starts it running, then
   resolves with the `Beeb`. Only `canvas` is needed:
   - `model` (`B-DFS1.2`): a name `findModel` knows, or one of the site's older names (`MasterTurbo`, `BMusic5000`,
     `BTeletext`), which bring their fittings with them unless `fittings` says otherwise;
-  - `media`: `disc1`, `disc2` and `tape`, each a reference or `{ name, bytes }`, and `basic`, `{ text }` or `{ ref }`
-    with `run`;
+  - `media`: `disc1`, `disc2` and `tape`, each a reference or `{ name, bytes }`; `basic`, `{ text }` or `{ ref }`
+    with `run`; and on an Atom `mmc`, a reference;
   - `boot`, a `Boot` (`none`), with `text` for `Boot.type`; `start: false` leaves it built but not running;
   - `fittings`, `input`, `display`, `sound`, `drives` and `cmos` (`{ store, initial }`), grouped as now; among them
     `fittings.tube` (`true` for the co-processor sold for the model, or a `CoProcessor`), `input.keymap`,
@@ -59,8 +61,10 @@ await beeb.keyboard.type("RUN\r");
     that stop the Alt shortcuts of `input.shortcuts` from running; the page's typing fields by default);
   - `audio`, a `BeebAudio` from `createAudio()`; `assets`, the base URL of the built-in ROMs, discs and sounds;
     `archives` (`true`), whether `sth:`, `hfe:` and `bitshifters:` load from the public archives.
-  - It rejects, having destroyed what it built, when a ROM will not load or `destroy()` is called while it starts (an
-    `AbortError`). A disc or tape that fails does not stop it; that is a `mediaerror`.
+  - `signal`, an `AbortSignal`: aborting it while `createBeeb` starts destroys what it built and rejects with the
+    signal's reason, as `fetch` does; once it has resolved the page owns the `Beeb`, and the signal does nothing.
+  - It rejects, having destroyed what it built, when a ROM will not load. A disc or tape that fails does not stop it;
+    that is a `mediaerror`.
   - With `start: false`, a machine already drawing on the same canvas in the same display mode carries on
     undisturbed until the new one starts, so a page can build, load and reset the next machine before destroying the
     last; one that rejects leaves the old one running.
@@ -72,8 +76,8 @@ await beeb.keyboard.type("RUN\r");
   - `screenshot({ displayed })` resolves with a PNG `Blob` of the last whole frame, 1024 by 625, or with `displayed`
     the part of the 6845's displayed area of it inside the frame (the whole frame where there is none, as on an Atom).
     It is the picture before the display mode's filter, opaque, with black where nothing was drawn.
-  - `focus()` gives it the keys and resumes its sound; `destroy()` settles a start in flight and falls silent. A
-    second call does nothing.
+  - `focus()` gives it the keys and resumes its sound; `destroy()` settles a load, `type`, `screenshot` or
+    `loadSnapshot` in flight and falls silent. A second call does nothing.
   - `model`, `lights` (a Set of `Light`), and `processor`, an escape hatch with no promise; Owlet stops needing it
     once the facets cover what it reads.
 - Facets:
@@ -107,8 +111,9 @@ await beeb.keyboard.type("RUN\r");
 - Touches no storage, URL, service worker or analytics. Listens only on the element it is given, and on the window
   and document for focus and visibility.
 - Several machines per page; `destroy()` leaves nothing behind but an `audio` object the page passed in.
-- Assets resolve via `import.meta.url`; `assets` overrides, once per page: a machine naming another base than the
-  one in use throws, and one naming none uses it.
+- Assets resolve via `import.meta.url`, to the package's `public/`, which holds while its `src/` is served as it is
+  (as with Vite's `optimizeDeps.exclude`) and not bundled into the page's own; `assets` overrides, once per page: a
+  machine naming another base than the one in use throws, and one naming none uses it.
 - `buildMachine` is internal: the site and the tests use it, and it is not exported.
 - Ships types and a prebuilt bundle (no bundler needed). The on-screen keyboard is a separate reusable part.
 
@@ -140,7 +145,9 @@ cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or 
   documented snapshot version.
 - Not kept: `jsbeeb/src/*`, `beeb.processor`, a notice's `quietKey` (the site's storage key), tuning and debug
   parameters, cycle-exact replay across versions, the full site's look.
-- `jsbeeb/web` is experimental until `createBeeb` tier 1: what it exports may change in a minor version.
+- Kept in `jsbeeb/web` from tier 1 on: what this doc says of the `createBeeb` options built, `createAudio`, and the
+  `Beeb`'s members, facets and events, `tuning` and `processor` aside. Each stable Link parameter maps to
+  `createBeeb` options, which `LinkOptions` in src/web/create-beeb.js records and a test holds to the list above.
 - One npm package. A break takes `!` and a major. Something deprecated warns and lasts until the next major. Changes
   are announced on a pinned issue.
 - Bundling jsbeeb brings the GPL; framing it does not.
@@ -174,6 +181,10 @@ cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or 
       the model implies, such as which co-processor; and each machine's initial CMOS and EEPROM contents apart from
       the store that keeps them, the model's defaults today; a machine that throws while running says so as `error`),
       Owlet's frame hook, and the design of Owlet's facets and host clock (#1958)
+  - [x] In the browser: `createBeeb` and the `Beeb` it gives, with all of the above that is not `MachineSession`'s
+        (the stack from #2057)
+  - [ ] `MachineSession` on the same facets, with `fittings`, `cmos: { initial }`, `session.model` and the Atom's
+        `saveSnapshot()`
 - [ ] Owlet's facets and host clock built, on a `MachineSession` split into a shared part and a Node shell
 - [ ] Public exports for the helpers Owlet imports from `jsbeeb/src` (BASIC, disc, models, keymap, test machine;
       #1958), added to the kept exports
