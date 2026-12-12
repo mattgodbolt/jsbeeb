@@ -253,6 +253,15 @@
   },
   {
     "repo": "waitingforvsync/waitingforvsync.github.io",
+    "path": "beeb/inertia.ssd",
+    "title": "Inertia: Overdrive",
+    "publisher": "Rich Talbot-Watkins",
+    "authors": "D. Postlethwaite (original game, The 4th Dimension, 1990); new BBC Micro version by Rich Talbot-Watkins",
+    "year": 2026,
+    "type": "Game"
+  },
+  {
+    "repo": "waitingforvsync/waitingforvsync.github.io",
     "path": "beeb/teddy.ssd",
     "title": "Teddy Boy (work in progress)",
     "publisher": "Rich Talbot-Watkins",
