@@ -356,9 +356,12 @@ describe("AnalogueInputs", () => {
             expect(document.exitPointerLock).toHaveBeenCalledOnce();
         });
 
-        it("keeps a lock asked for just before it hears that the last one went", async () => {
+        it.each([
+            ["a promise", true],
+            ["an event, as Firefox does", false],
+        ])("keeps a lock, granted by %s, asked for before the event saying the last one went", async (_, promises) => {
             const granted = Promise.withResolvers();
-            monitor.requestPointerLock = vi.fn(() => granted.promise);
+            monitor.requestPointerLock = vi.fn(() => (promises ? granted.promise : undefined));
             const inputs = make();
             send("mousedown", { buttons: 1 });
             lockChanges(null);
