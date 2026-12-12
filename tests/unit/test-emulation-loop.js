@@ -219,8 +219,8 @@ describe("EmulationLoop", () => {
     it.each([
         ["keeping up", {}, "user-blocking"],
         ["a whole period late", { lateMs: 2 * TickMs }, "user-visible"],
-        ["going as fast as possible", { turbo: true }, "user-visible"],
-    ])("gives the next tick a priority that leaves the page its turn: %s", (_, setup, priority) => {
+        ["going as fast as possible", { lateMs: 2 * TickMs, turbo: true }, "user-blocking"],
+    ])("books the next tick behind the page's own work only when it cannot keep up: %s", (_, setup, priority) => {
         const loop = started();
         vi.advanceTimersByTime(TickMs);
         const postTask = vi.fn();
