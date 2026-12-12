@@ -87,8 +87,8 @@ await beeb.keyboard.type("RUN\r");
   options; `session.model`, `session.coProcessor`, `session.cyclesPerSecond` (the model's clock speed times
   `cpuMultiplier`) and `session.processor`, whose members may change in any release; `keepHistory()`, which by
   default keeps as much history as the page does; `saveSnapshot()` for the Atom too, with `saveSnapshotFile()`
-  and `loadSnapshotFile()` for the file itself; and `restore()` and
-  `loadSnapshot()`, which refuse a state saved with different fittings.
+  and `loadSnapshotFile()` for the file itself; and `restore()` and `loadSnapshot()`, which refuse a state saved with
+  different fittings.
 - Events: `notice`, `error`, `mediaerror`, `audiostate`, `lights` and `reset`, each an exported class whose static type
   is its name. `reset` (`ResetEvent`) was `machine-reset` before tier 1. `error` (`MachineErrorEvent`) says the machine
   threw while running and has stopped; what it threw goes on to the page as well only when nothing listens. `mediaerror`

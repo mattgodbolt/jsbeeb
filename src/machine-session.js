@@ -478,7 +478,7 @@ export class MachineSession {
      * @param {boolean} [opts.includeRoms=true] - carry the ROM contents too.
      *   Only safe to omit when restoring into a session built from the same
      *   model, which is then left with whatever ROMs it already had. The OS
-     *   is never carried, and restore() refuses a state from another one.
+     *   is never carried, so restore() refuses a state from a different OS.
      */
     snapshot({ includeRoms = true } = {}) {
         return {
@@ -493,11 +493,11 @@ export class MachineSession {
      * Put back a state from snapshot().  `elapsedCycles` rewinds with the
      * machine; breakpoints belong to the session, not the machine, so they and
      * their hit flags are left alone, and `frameCount` keeps counting the way it
-     * does across a hard reset. Throws, changing nothing, for a state from a
-     * session of another model or fitted otherwise.
+     * does across a hard reset. Throws without changing anything if the state
+     * was saved with a different model or fittings.
      */
     restore(state) {
-        this._requireFitted(state.fittings);
+        this._requireSameFittings(state.fittings);
         this._machine.restore(state.machine);
         this._restartHistory();
         this._pendingOutput = state.pendingOutput.map((element) => ({ ...element }));
@@ -524,10 +524,11 @@ export class MachineSession {
     }
 
     /**
-     * What the session is fitted with, as a state records it: the model and co-processor, the Econet station (null
-     * without Econet), whether it has a VideoNuLA, a teletext adaptor and VDFS, and the CRC-32 of its 16K OS, which
-     * no state carries. A state runs at any CPU multiplier, so that is not a fitting. Nor are the sideways ROMs: a raw
-     * state carries them, and a file, like the page's, neither carries nor checks them.
+     * The session's fittings, in the form saved with each state. `os` is the CRC-32 of the 16K OS, since a state does
+     * not include the OS itself.
+     *
+     * The CPU multiplier is left out because a state can run at any speed. Sideways ROMs are left out because
+     * snapshot() saves them in the state, and a save file, like the page's, does not check them.
      */
     _fittings() {
         const cpu = this._machine.processor;
@@ -543,11 +544,10 @@ export class MachineSession {
     }
 
     /**
-     * Throws unless each fitting this session knows of that `fittings` records, as snapshot() and saveSnapshot()
-     * record them, is as this session has it; one it does not know, from a later version, is left to that version.
-     * A save file from the page records none, and loadSnapshot checks its model and co-processor itself.
+     * Throws if any of the `fittings` saved in a state differs from this session's. Only fittings named in both are
+     * compared, so a state saved by a later version may have others.
      */
-    _requireFitted(fittings) {
+    _requireSameFittings(fittings) {
         const fitted = this._fittings();
         const differing = Object.keys(fitted).filter((name) => name in fittings && fittings[name] !== fitted[name]);
         if (!differing.length) return;
@@ -575,7 +575,7 @@ export class MachineSession {
     async loadSnapshot(snapshot) {
         const { processor, model } = this._machine;
         assertSnapshotFits(processor, model, snapshot);
-        this._requireFitted(snapshot.fittings ?? {});
+        this._requireSameFittings(snapshot.fittings ?? {});
         await reloadSnapshotDiscs(model, snapshot.media, {
             load: async (ref, layout) => {
                 if (PageOnlyRoutes.has(routeOf(ref))) return null;
