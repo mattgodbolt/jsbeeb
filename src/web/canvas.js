@@ -34,9 +34,9 @@ void main() {
 }`;
 const PhosphorTextureUnit = 1;
 
-// How many rows past the extent a filter reads: for xBR two of the picture's lines either way, each doubled; for PAL
-// the last row of the same field.
-const FilterReach = 4;
+// How many rows past the extent a filter reads, at most: xBR reads two of the picture's lines past its own, each of two
+// rows, and the extent may start on the second row of a line.
+const FilterReach = 5;
 
 export const DisplayMode = Object.freeze({ rgb: "rgb", pal: "pal", xbr: "xbr" });
 
