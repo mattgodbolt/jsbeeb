@@ -48,7 +48,11 @@ On restore, discs are reloaded from these source references before the FDC state
 
 For locally-loaded files (via file input), the original disc image bytes are embedded in `discNImageData` so the disc can be reconstructed on restore without requiring the user to reload the file manually.
 
-The headless `MachineSession` writes and reads the same file with `saveSnapshotFile()` and `loadSnapshotFile()`, or as the object with `saveSnapshot()` and `loadSnapshot()`, for every model, the Atom included. It names a disc it loaded by reference (`loadDiscImage`, `bootDisc`) by that reference, and embeds one it read from a path (`loadDisc`), from bytes (`media.loadDisc({ name, bytes })`) or a `file:` URL as the page embeds a local file. It reloads references through its own `MediaResolver`; one only the page can follow (`local:`, `gd:`, `session:`) is satisfied by a matching disc already in the drive, as a state naming no source is. It refuses a `file:` reference or a path out of the built-in folder, neither of which a save file carries.
+The headless `MachineSession` writes and reads the same file with `saveSnapshotFile()` and `loadSnapshotFile()`, or as an object with `saveSnapshot()` and `loadSnapshot()`. It supports every model, including the Atom.
+
+- A disc it loaded by reference (`loadDiscImage`, `bootDisc`) is saved as that reference. One it read from a path (`loadDisc`), from bytes (`media.loadDisc({ name, bytes })`) or a `file:` URL is embedded, as the page embeds a local file.
+- It reloads references through its own `MediaResolver`. Only the page can load a `local:`, `gd:` or `session:` reference, so for those, and for a disc with no source, a matching disc must already be in the drive.
+- It refuses to load a `file:` reference or a path outside the built-in folder. It never writes either to a save file.
 
 When `discNCrc32` is present, it is compared against the CRC32 of the reloaded disc image. The restore fails with an error if the reloaded image does not match, or if the state carries a CRC but no source and the disc already in the drive does not match; the dirty track overlays below would otherwise be laid over the wrong disc.
 
