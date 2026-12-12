@@ -5,10 +5,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { MachineSession } from "../../src/machine-session.js";
-import { findModel } from "../../src/models.js";
 import { NumRomBanks, RomBankBytes } from "../../src/6502.js";
 import { PromptSettleCycles } from "../../src/test-machine.js";
 import { BBC } from "../../src/keymap.js";
+import { CoProcessor, findModel } from "../../src/models.js";
+import { PageHistory } from "../../src/replay.js";
 import { RepoRoot } from "./helpers.js";
 import { BootTimeout, CyclesPerSecond, bootedSession } from "../helpers/machine-session.js";
 
@@ -366,6 +367,67 @@ describe("MachineSession CMOS", () => {
         expect(() => new MachineSession("Master", { cmos: { load: () => null } })).toThrow(
             "Unknown cmos options: load",
         );
+    });
+});
+
+describe("MachineSession fittings", () => {
+    async function initialised(model, opts) {
+        const session = new MachineSession(model, opts);
+        await session.initialise();
+        return session;
+    }
+
+    it.each([
+        ["Master", { tube: true }, { tube: true }],
+        ["B-DFS1.2", { tube: CoProcessor.turbo65c102 }, { tube: CoProcessor.turbo65c102 }],
+        ["B-DFS1.2", { hasTeletextAdaptor: true }, { teletextAdaptor: true }],
+        ["B-DFS1.2", { hasVideoNula: true }, { videoNula: true }],
+        ["Master", { econet: true }, { econet: {} }],
+        ["Master", { econet: true, stationId: 42 }, { econet: { stationId: 42 } }],
+        ["B-DFS1.2", { extraRoms: ["ample.rom"] }, { extraRoms: ["ample.rom"] }],
+        ["B-DFS1.2", { bankRoms: [{ bank: 7, rom: "ample.rom" }] }, { bankRoms: [{ bank: 7, rom: "ample.rom" }] }],
+    ])("a %s given %o is the same machine as one given the fittings %o", async (model, flat, fittings) => {
+        const [byFlat, byGroup] = await Promise.all([initialised(model, flat), initialised(model, { fittings })]);
+        expect(byGroup.coProcessor).toBe(byFlat.coProcessor);
+        expect(byGroup.inspectHardware()).toEqual(byFlat.inspectHardware());
+        expect(byGroup.saveSnapshot().state).toEqual(byFlat.saveSnapshot().state);
+        byFlat.destroy();
+        byGroup.destroy();
+    });
+
+    it.each([
+        [
+            { fittings: { tube: true }, hasVideoNula: true },
+            "Give the fittings in `fittings` or as hasVideoNula, not both",
+        ],
+        [{ fittings: { hasVideoNula: true } }, "Unknown fittings options: hasVideoNula"],
+        [{ fittings: { econet: { station: 3 } } }, "Unknown fittings.econet options: station"],
+        [{ fitings: { tube: true } }, "Unknown MachineSession options: fitings"],
+    ])("refuses %o", (opts, message) => {
+        expect(() => new MachineSession("B-DFS1.2", opts)).toThrow(message);
+    });
+
+    it("says what it is: the model, the co-processor fitted, and the cycles in an emulated second", () => {
+        const turbo = new MachineSession("Master", { tube: true, cpuMultiplier: 2 });
+        const plain = new MachineSession("B-DFS1.2");
+        expect([turbo.model, turbo.coProcessor, turbo.cyclesPerSecond]).toEqual([
+            findModel("Master"),
+            CoProcessor.turbo65c102,
+            2 * CyclesPerSecond,
+        ]);
+        expect([plain.model, plain.coProcessor, plain.cyclesPerSecond]).toEqual([
+            findModel("B-DFS1.2"),
+            null,
+            CyclesPerSecond,
+        ]);
+        expect(plain.processor.model).toBe(plain.model);
+    });
+
+    it("keeps the page's history when not told how much", async () => {
+        const session = await initialised("B-DFS1.2");
+        session.keepHistory();
+        expect(session.historyState()).toMatchObject(PageHistory);
+        session.destroy();
     });
 });
 
