@@ -68,8 +68,7 @@ let _assetBase = "";
 
 /**
  * Where the emulator's own files (ROMs, built-in discs and tapes, sounds, pictures) are served from: a URL or path
- * ending in a slash, or "" for paths relative to the page (in Node, to setNodeBasePath's root or else the working
- * directory).
+ * ending in a slash, or "" for paths relative to the page (in Node, to where readLocalFile looks).
  */
 export function setAssetBase(base) {
     _assetBase = base;
