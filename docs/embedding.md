@@ -87,8 +87,8 @@ await beeb.keyboard.type("RUN\r");
   options; `session.model`; and `saveSnapshot()` for the Atom too.
 - Events: `notice`, `error`, `mediaerror`, `audiostate`, `lights` and `reset`, each an exported class whose static type
   is its name. `reset` (`ResetEvent`) was `machine-reset` before tier 1. `error` (`MachineErrorEvent`) carries an
-  exception the emulator threw while running the machine, which has then stopped. With no `error` listener, the
-  exception is rethrown, so the browser reports it as an uncaught error. `mediaerror`
+  exception the emulator threw while running the machine. The machine has stopped by the time it is dispatched. With no
+  `error` listener, the exception is rethrown, so the browser reports it as an uncaught error. `mediaerror`
   (`LoadFailureEvent`) is for media `createBeeb` was given, which cannot reject without stopping the start. What happens
   before `createBeeb` resolves is dispatched in a task after, so a listener added then hears it.
 - Audio: `createAudio()` makes a `BeebAudio`, an EventTarget that owns the audio contexts and worklets, with

@@ -44,8 +44,8 @@ export class SpeechOutput {
     }
 
     /**
-     * Stops speaking permanently. speechSynthesis can only cancel all of the page's speech, so this cancels only if
-     * some of this machine's is unfinished.
+     * Stops speaking permanently. speechSynthesis can only cancel all of the page's speech, so this does it only when
+     * this machine still has speech unfinished.
      */
     dispose() {
         this._enabled = false;

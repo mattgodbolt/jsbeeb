@@ -451,7 +451,7 @@ describe("Beeb", () => {
             const initialising = beeb.initialise({ mmcImage: MmcImage });
             if (destroyed) await expect(initialising).rejects.toMatchObject({ name: "AbortError" });
             else await initialising;
-            // A second load of the same image, begun after the machine's, is done after it.
+            // This load starts after the machine's own, so once it finishes the machine's has finished too.
             await LoadSD(MmcImage);
             expect(deps.processor.atommc.SetMMCData).toHaveBeenCalledTimes(times);
         });

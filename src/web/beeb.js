@@ -39,7 +39,8 @@ export class MachineErrorEvent extends Event {
     }
 }
 
-// The MachineErrorEvents that reached a listener. The exception behind any other is rethrown, as an uncaught error.
+// MachineErrorEvents that at least one listener received. If an event is not in this set after it is dispatched, the
+// loop rethrows its exception and the browser reports an uncaught error.
 const handledErrors = new WeakSet();
 
 const sameLights = (a, b) => a.size === b.size && [...a].every((light) => b.has(light));
@@ -266,9 +267,10 @@ export class Beeb extends EventTarget {
     }
 
     /**
-     * Restores `snapshot`. The discs it names are loaded first, because the disc changes it holds are applied on top
-     * of them. Throws before changing the machine's state if the snapshot is from a different kind of machine or a
-     * disc cannot be loaded.
+     * Restores `snapshot`. Its discs are put in the drives first, because the snapshot's changes to them are applied
+     * on top. Rejects without changing anything if the snapshot is from a different kind of machine. If a disc is
+     * missing or has changed since the snapshot was saved, it rejects before restoring any state, though an earlier
+     * drive may already have its new disc.
      */
     async loadSnapshot(snapshot) {
         this._lifetime.signal.throwIfAborted();
