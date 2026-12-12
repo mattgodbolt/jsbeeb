@@ -194,6 +194,26 @@ describe("Cpu6502 ROM loading into a named bank", () => {
             expect(cpu.romBank(4).subarray(start, start + length)).toEqual(image);
     });
 
+    it("keeps a ROM of zeros from reading as an empty socket, and in a Master restored from a snapshot of it", async () => {
+        const loadData = loader.loadData;
+        vi.spyOn(loader, "loadData").mockImplementation(async (name, ...rest) =>
+            name.endsWith("zero.rom") ? new Uint8Array(16384) : loadData(name, ...rest),
+        );
+        const fitted = await load("Master", { bankRoms: [{ bank: 8, rom: "zero.rom" }] });
+        const restored = await load("Master");
+        restored.restoreState(fitted.snapshotState({ includeRoms: true }));
+        const readsEmpty = (cpu, bank) => {
+            cpu.romSelect(bank);
+            return cpu.readsEmptySocket(0x80);
+        };
+        expect([fitted, restored].flatMap((cpu) => [8, 0].map((bank) => readsEmpty(cpu, bank)))).toEqual([
+            false,
+            true,
+            false,
+            true,
+        ]);
+    });
+
     it("refuses on the Atom, which has no sideways banks", async () => {
         await expect(load("Atom", { bankRoms: [{ bank: 7, rom: "ample.rom" }] })).rejects.toThrow(
             "The Atom has no sideways ROM banks",

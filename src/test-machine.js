@@ -338,7 +338,7 @@ export class TestMachine {
      */
     loadSidewaysRam(slot, data) {
         this.processor.romBank(slot).set(data.subarray(0, RomBankBytes));
-        this.processor.findEmptyBanks();
+        this.processor.fitBank(slot);
     }
 
     writebyte(addr, val) {

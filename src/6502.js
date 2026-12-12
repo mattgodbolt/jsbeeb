@@ -990,15 +990,27 @@ export class Cpu6502 extends Base6502 {
     }
 
     /**
-     * Marks the Master's sideways ROM banks that hold nothing, every byte zero, as empty sockets. Call after anything
-     * loads a ROM bank. A Model B's empty socket is unmeasured, so it reads as zeros.
+     * Marks the Master's sideways ROM banks that hold nothing, every byte zero, as empty sockets. Only for ROMs from
+     * elsewhere, such as a b-em snapshot's, which don't say which banks were fitted. A Model B's empty socket is
+     * unmeasured, so it reads as zeros.
      */
     findEmptyBanks() {
+        this.setEmptyBanks((bank) => this.romBank(bank).some((byte) => byte !== 0));
+    }
+
+    /** Marks the Master's sideways ROM banks that aren't sideways RAM and that `isFitted` rejects as empty sockets. */
+    setEmptyBanks(isFitted) {
         this.emptyBanks = 0;
         if (!this.model.isMaster) return;
         for (let bank = 0; bank < NumRomBanks; ++bank) {
-            if (!this.model.swram[bank] && this.romBank(bank).every((byte) => byte === 0)) this.emptyBanks |= 1 << bank;
+            if (!this.model.swram[bank] && !isFitted(bank)) this.emptyBanks |= 1 << bank;
         }
+        this.romSelect(this.romsel);
+    }
+
+    /** Marks sideways `bank` as holding a ROM, whatever its bytes. */
+    fitBank(bank) {
+        this.emptyBanks &= ~(1 << bank);
         this.romSelect(this.romsel);
     }
 
@@ -1692,7 +1704,7 @@ export class Cpu6502 extends Base6502 {
         for (const rom of extraRoms)
             place(emptySockets.length ? emptySockets.shift() : nextFreeBank(isRamOrNamed), rom);
         await Promise.all(placed.map(({ bank, rom }) => this.loadRom(rom, this.romOffset + bank * RomBankBytes)));
-        this.findEmptyBanks();
+        this.setEmptyBanks((bank) => filledBy.has(bank) || placed.some((fitted) => fitted.bank === bank));
     }
 
     setReset(resetOn) {
@@ -1726,6 +1738,7 @@ export class Cpu6502 extends Base6502 {
             music5000PageSel: this.music5000PageSel,
             ram: copyInto(into?.ram, this.ramRomOs.subarray(0, this.romOffset)),
             roms: includeRoms ? this.ramRomOs.slice(this.romOffset, this.osOffset) : undefined,
+            ...(includeRoms && { emptyBanks: this.emptyBanks }),
             ...(includeRoms ? {} : this.packedSidewaysRam(into?.swram)),
             scheduler: this.scheduler.snapshotState(),
             sysvia: this.sysvia.snapshotState(),
@@ -1791,7 +1804,10 @@ export class Cpu6502 extends Base6502 {
             this.ramRomOs.set(state.roms.slice(0, NumRomBanks * RomBankBytes), this.romOffset);
         }
         if (state.swram) this.restoreSidewaysRam(state.swram, state.swramBankMask);
-        if (state.roms) this.findEmptyBanks();
+        if (state.roms) {
+            if (state.emptyBanks === undefined) this.findEmptyBanks();
+            else this.emptyBanks = state.emptyBanks;
+        }
         this.videoDisplayPage = state.videoDisplayPage;
         this.music5000PageSel = state.music5000PageSel;
 
