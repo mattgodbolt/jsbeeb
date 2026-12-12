@@ -18,8 +18,8 @@ function amxButtonsOf(domButtons) {
 
 /**
  * For each element, the undisposed machines that have asked to lock the pointer to it. A click on a screen that
- * machines share makes each of them ask, and the browser does not say whose request failed, so a lock on the element
- * belongs to all of them, and is let go when the last is disposed.
+ * machines share makes each of them ask, and the browser's events do not say whose request they answer, so a lock on
+ * the element belongs to all of them, and is let go when the last is disposed.
  * @type {WeakMap<HTMLElement, Set<AmxMouseInput>>}
  */
 const lockAskers = new WeakMap();
