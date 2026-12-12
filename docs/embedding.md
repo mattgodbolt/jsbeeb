@@ -95,8 +95,9 @@ await beeb.keyboard.type("RUN\n");
   machine until the last key is up, beside the methods it has now, which stay; `fittings` and `cmos: { initial }`
   options; `session.model`, `session.coProcessor`, `session.cyclesPerSecond` (the model's clock speed times
   `cpuMultiplier`) and `session.processor`, whose members may change in any release; `keepHistory()`, which by
-  default keeps as much history as the page does; and `saveSnapshot()` for the Atom too, with `saveSnapshotFile()`
-  and `loadSnapshotFile()` for the file itself.
+  default keeps as much history as the page does; `saveSnapshot()` for the Atom too, with `saveSnapshotFile()`
+  and `loadSnapshotFile()` for the file itself; and `restore()` and `loadSnapshot()`, which refuse a state saved with
+  different fittings.
 - Events: `notice`, `error`, `mediaerror`, `audiostate`, `lights` and `reset`, each an exported class whose static type
   is its name. `reset` (`ResetEvent`) was `machine-reset` before tier 1. `error` (`MachineErrorEvent`) carries an
   exception the emulator threw while running the machine. The machine has stopped by the time it is dispatched. With no

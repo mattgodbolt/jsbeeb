@@ -54,6 +54,20 @@ The headless `MachineSession` writes and reads the same file with `saveSnapshotF
 - It reloads references through its own `MediaResolver`. Only the page can load a `local:`, `gd:` or `session:` reference, so for those, and for a disc with no source, a matching disc must already be in the drive.
 - It refuses to load a `file:` reference or a path outside the built-in folder.
 
+A file written by `MachineSession` also has a `fittings` object, recording what the machine was fitted with:
+
+| Field             | Value                                                                       |
+| ----------------- | --------------------------------------------------------------------------- |
+| `model`           | The model's name, the same as `model` above                                 |
+| `coProcessor`     | The co-processor's model name, or null                                      |
+| `econetStation`   | The Econet station number, or null without Econet                           |
+| `videoNula`       | Whether a VideoNuLA is fitted                                               |
+| `teletextAdaptor` | Whether a teletext adaptor is fitted                                        |
+| `vdfs`            | Whether VDFS is fitted                                                      |
+| `os`              | A number, the CRC-32 of the 16K OS. The file does not include the OS itself |
+
+A session refuses to load a file if any of these differ from its own, and changes nothing. It ignores any fitting it does not know, so a later version can add more. Sideways ROMs are not included in the file or checked, by the session or the page. The page ignores `fittings` and does not write it; for a file without it, a session checks only the model and co-processor. Adding the field did not need a new format version, because older readers can safely ignore it.
+
 When `discNCrc32` is present, it is compared against the CRC32 of the reloaded disc image. The restore fails with an error if the reloaded image does not match, or if the state carries a CRC but no source and the disc already in the drive does not match; the dirty track overlays below would otherwise be laid over the wrong disc.
 
 ### Version history

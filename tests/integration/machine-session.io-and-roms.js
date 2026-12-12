@@ -429,6 +429,60 @@ describe("MachineSession fittings", () => {
         expect(session.historyState()).toMatchObject(PageHistory);
         session.destroy();
     });
+
+    const differs = (name, saved, has) => new RegExp(`saved with ${name} ${saved} but this session has ${name} ${has}`);
+
+    it.each([
+        [
+            "B-DFS1.2",
+            {},
+            "Master",
+            {},
+            /saved with model BBC B with 8271 \(DFS 1\.2\), os -?\d+ but this session has model BBC Master 128 \(DFS\), os /,
+            "Model mismatch",
+        ],
+        ["Master", { tube: true }, "Master", {}, differs("coProcessor", "Tube65C102", null), "Co-processor mismatch"],
+        ["Master", { econet: true, stationId: 42 }, "Master", { econet: true }, differs("econetStation", 42, 101)],
+        ["B-DFS1.2", { hasVideoNula: true }, "B-DFS1.2", {}, differs("videoNula", true, false)],
+        ["B-DFS1.2", { hasTeletextAdaptor: true }, "B-DFS1.2", {}, differs("teletextAdaptor", true, false)],
+        ["B-DFS1.2", { vdfsFolder: tmpdir() }, "B-DFS1.2", {}, differs("vdfs", true, false)],
+        ["B-DFS1.2", { os: "os01.rom" }, "B-DFS1.2", {}, differs("os", "-?\\d+", "-?\\d+")],
+    ])(
+        "refuses a %s's state given %o in a %s given %o, raw or from a file, changing nothing",
+        async (fromModel, from, intoModel, into, why, fileWhy = why) => {
+            const [saved, session] = await Promise.all([initialised(fromModel, from), initialised(intoModel, into)]);
+            await saved.loadDiscImage("Welcome.ssd");
+            await session.loadDiscImage("elite.ssd");
+            const before = session.snapshot();
+
+            expect(() => session.restore(saved.snapshot())).toThrow(why);
+            await expect(session.loadSnapshot(saved.saveSnapshot())).rejects.toThrow(fileWhy);
+
+            expect(session.snapshot()).toEqual(before);
+            saved.destroy();
+            session.destroy();
+        },
+    );
+
+    it("takes a state, raw or from a file, from a session fitted the same, and leaves a fitting it does not know", async () => {
+        const fitted = {
+            tube: true,
+            econet: true,
+            stationId: 42,
+            hasVideoNula: true,
+            hasTeletextAdaptor: true,
+            vdfsFolder: tmpdir(),
+        };
+        const [saved, session] = await Promise.all([initialised("Master", fitted), initialised("Master", fitted)]);
+        const file = saved.saveSnapshot();
+
+        session.restore(saved.snapshot());
+        await session.loadSnapshot({ ...file, fittings: { ...file.fittings, music5000: false } });
+
+        expect(session.saveSnapshot().state).toEqual(file.state);
+        saved.destroy();
+        session.destroy();
+    });
 });
 
 describe("MachineSession breakpoints in sideways ROM", () => {

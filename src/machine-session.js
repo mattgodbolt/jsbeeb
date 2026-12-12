@@ -20,7 +20,8 @@ import { StartSpinningEvent } from "./disc-drive.js";
 import { findModel } from "./models.js";
 import { PagedView, requireBank } from "./paging.js";
 import { hexbyte, hexword } from "./hex.js";
-import { copySnapshot } from "./6502.js";
+import { copySnapshot, RomBankBytes } from "./6502.js";
+import { crc32 } from "./archive.js";
 import { LandedEvent, PageHistory, ReplayHistory, finished, resetFromHost, snapshotCycle } from "./replay.js";
 import { recentInstructions } from "./instruction-trace.js";
 import { RewindBuffer } from "./rewind.js";
@@ -477,10 +478,11 @@ export class MachineSession {
      * @param {boolean} [opts.includeRoms=true] - carry the ROM contents too.
      *   Only safe to omit when restoring into a session built from the same
      *   model, which is then left with whatever ROMs it already had. The OS
-     *   is never carried: restore into a session with the same one.
+     *   is never carried, so restore() refuses a state from a different OS.
      */
     snapshot({ includeRoms = true } = {}) {
         return {
+            fittings: this._fittings(),
             machine: this._machine.snapshot({ includeRoms }),
             pendingOutput: this._pendingOutput.map((element) => ({ ...element })),
             capture: this._capture.snapshot(),
@@ -491,9 +493,11 @@ export class MachineSession {
      * Put back a state from snapshot().  `elapsedCycles` rewinds with the
      * machine; breakpoints belong to the session, not the machine, so they and
      * their hit flags are left alone, and `frameCount` keeps counting the way it
-     * does across a hard reset.
+     * does across a hard reset. Throws without changing anything if the state
+     * was saved with a different model or fittings.
      */
     restore(state) {
+        this._requireSameFittings(state.fittings);
         this._machine.restore(state.machine);
         this._restartHistory();
         this._pendingOutput = state.pendingOutput.map((element) => ({ ...element }));
@@ -516,7 +520,41 @@ export class MachineSession {
             media: drive.disc,
             ref: this._discRefs[index],
         }));
-        return createSnapshot(processor, model, snapshotMedia(drives));
+        return { ...createSnapshot(processor, model, snapshotMedia(drives)), fittings: this._fittings() };
+    }
+
+    /**
+     * The session's fittings, in the form saved with each state. `os` is the CRC-32 of the 16K OS, since a state does
+     * not include the OS itself.
+     *
+     * The CPU multiplier is left out because a state can run at any speed. Sideways ROMs are left out because
+     * snapshot() saves them in the state, while a save file, like the page's, neither includes nor checks them.
+     */
+    _fittings() {
+        const cpu = this._machine.processor;
+        return {
+            model: this.model.name,
+            coProcessor: this.coProcessor,
+            econetStation: cpu.econet?.stationId ?? null,
+            videoNula: !!cpu.video.ula.hasVideoNula,
+            teletextAdaptor: cpu.hasTeletextAdaptor,
+            vdfs: !!cpu.vdfs,
+            os: crc32(cpu.ramRomOs.subarray(cpu.osOffset, cpu.osOffset + RomBankBytes)),
+        };
+    }
+
+    /**
+     * Throws if any of the `fittings` saved in a state differs from this session's. Only fittings named in both are
+     * compared, so a state saved by a later version may have others.
+     */
+    _requireSameFittings(fittings) {
+        const fitted = this._fittings();
+        const differing = Object.keys(fitted).filter((name) => name in fittings && fittings[name] !== fitted[name]);
+        if (!differing.length) return;
+        const list = (from) => differing.map((name) => `${name} ${from[name]}`).join(", ");
+        throw new Error(
+            `Fittings mismatch: the state was saved with ${list(fittings)} but this session has ${list(fitted)}`,
+        );
     }
 
     /**
@@ -527,7 +565,7 @@ export class MachineSession {
      * must already be in the drive. A `file:` reference, or a path outside the built-in folder, is refused, so that a
      * save file cannot read files from this computer.
      *
-     * Throws without changing anything if the state is from a different model or co-processor. If a disc cannot be
+     * Throws without changing anything if the state was saved with a different model or fittings. If a disc cannot be
      * restored it also throws, but drives already reloaded keep their new discs.
      *
      * As with restore(), the history restarts and breakpoints are kept. Pending output is discarded, and text capture
@@ -537,6 +575,7 @@ export class MachineSession {
     async loadSnapshot(snapshot) {
         const { processor, model } = this._machine;
         assertSnapshotFits(processor, model, snapshot);
+        this._requireSameFittings(snapshot.fittings ?? {});
         await reloadSnapshotDiscs(model, snapshot.media, {
             load: async (ref, layout) => {
                 if (PageOnlyRoutes.has(routeOf(ref))) return null;
