@@ -52,9 +52,12 @@ export class AmxMouseInput {
         document.addEventListener(
             "pointerlockchange",
             () => {
-                this.awaitingLock = false;
-                if (this.locked) this.lockRefused = false;
-                else this.mouse.setButtons(0);
+                if (this.locked) {
+                    this.awaitingLock = false;
+                    this.lockRefused = false;
+                } else {
+                    this.mouse.setButtons(0);
+                }
             },
             { signal },
         );
@@ -63,17 +66,23 @@ export class AmxMouseInput {
 
     dispose() {
         this.listeners.abort();
-        const askers = lockAskers.get(this.target);
-        if (!askers?.delete(this)) return;
-        const document = this.target.ownerDocument;
-        const letGo = () => {
-            if (!askers.size && this.locked) document.exitPointerLock();
-        };
-        letGo();
+        if (!lockAskers.get(this.target)?.delete(this)) return;
+        this._exitUnusedLock();
         if (!this.awaitingLock) return;
+        const document = this.target.ownerDocument;
         const answered = new AbortController();
-        for (const type of ["pointerlockchange", "pointerlockerror"])
-            document.addEventListener(type, () => (answered.abort(), letGo()), { signal: answered.signal });
+        const { signal } = answered;
+        const onChange = () => {
+            if (!this.locked) return;
+            answered.abort();
+            this._exitUnusedLock();
+        };
+        document.addEventListener("pointerlockchange", onChange, { signal });
+        document.addEventListener("pointerlockerror", () => answered.abort(), { signal });
+    }
+
+    _exitUnusedLock() {
+        if (this.locked && !lockAskers.get(this.target).size) this.target.ownerDocument.exitPointerLock();
     }
 
     get locked() {
@@ -99,8 +108,11 @@ export class AmxMouseInput {
         if (!lockAskers.has(this.target)) lockAskers.set(this.target, new Set());
         lockAskers.get(this.target).add(this);
         this.awaitingLock = true;
-        // Chrome, and Safari from 18.4, reject as well as sending pointerlockerror; Firefox returns no promise.
-        this.target.requestPointerLock()?.catch(() => this._refused());
+        // Chrome, and Safari from 18.4, return a promise, which unlike the events is for this request alone.
+        this.target.requestPointerLock()?.then(
+            () => this._exitUnusedLock(),
+            () => this._refused(),
+        );
     }
 
     _refused() {

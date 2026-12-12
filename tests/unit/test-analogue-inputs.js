@@ -345,6 +345,25 @@ describe("AnalogueInputs", () => {
             expect(document.exitPointerLock).toHaveBeenCalledTimes(exits);
         });
 
+        it.each([
+            ["another element's lock changes", vi.fn(), () => lockChanges(document.body)],
+            [
+                "another request is refused, where the browser returns a promise",
+                vi.fn(() => Promise.resolve().then(() => lockTo(monitor))),
+                refuseOne,
+            ],
+        ])("lets go of a lock granted after disposal even if, while it waits, %s", async (_, ask, meanwhile) => {
+            monitor.requestPointerLock = ask;
+            const inputs = make();
+            send("mousedown", { buttons: 1 });
+            meanwhile();
+            inputs.dispose();
+            meanwhile();
+            await settled();
+            if (document.pointerLockElement !== monitor) lockChanges(monitor);
+            expect(document.exitPointerLock).toHaveBeenCalledOnce();
+        });
+
         it("still takes the next click to lock the pointer after refusals that were not this machine's", () => {
             monitor.requestPointerLock = vi.fn();
             make();
