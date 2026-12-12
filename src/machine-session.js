@@ -63,13 +63,6 @@ const BackstopSecondsPerFrame = 0.1;
 const BootDrive = 0;
 // The browser's storage, Google Drive and the page's session files, none of which this session's resolver reaches.
 const PageOnlyRoutes = new Set(["browser", "drive", "session"]);
-
-/** Whether a disc reference could name any file on this computer: such a disc is embedded in a save file, never named. */
-function mayNameHostFile(ref) {
-    const { schema, image } = splitImage(ref);
-    return schema === "file" || image.split(/[/\\]/).includes("..");
-}
-
 // Drive 0 starts 1 to 5 frames after a soft autoboot, and 15 (B) to 60 (Master Compact) after a power-on one;
 // two and a half times the slowest leaves room for slower boot ROMs.
 export const AutobootMaxFrames = 150;
@@ -92,6 +85,12 @@ const SessionOptions = [
     "fittings",
     ...FlatFittings,
 ];
+
+/** Whether a disc reference could name any file on this computer: such a disc is embedded in a save file, never named. */
+function mayNameHostFile(ref) {
+    const { schema, image } = splitImage(ref);
+    return schema === "file" || image.split(/[/\\]/).includes("..");
+}
 
 function requireKnown(name, given, known) {
     const unknown = Object.keys(given).filter((key) => !known.includes(key));
