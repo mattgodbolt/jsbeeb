@@ -551,7 +551,11 @@ describe("AudioHandler", () => {
             const handler = makeHandler({ audio: shared, hasMusic5000: true });
             shared.close();
             await expect(handler.ready).resolves.toBe("unavailable");
-            expect(handler.failure).toBe("The page closed its audio");
+            handler.checkStatus();
+            expect([states, handler.failure]).toEqual([
+                [["failed", "The page closed its audio"]],
+                "The page closed its audio",
+            ]);
             expect([contexts.length, worklets.length, contexts[0].close.mock.calls.length]).toEqual([1, 0, 1]);
         });
 

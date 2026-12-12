@@ -405,7 +405,7 @@ export class AudioHandler {
     }
 
     checkStatus() {
-        if (this.noAudio || !this.audioContext) return;
+        if (this.noAudio || !this.audio?.context) return;
         this.onAudioState(this.audio.state, this.audio.reason);
     }
 
