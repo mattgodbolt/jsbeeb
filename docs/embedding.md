@@ -142,11 +142,43 @@ cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or 
   read-only; `debug` (`onInstruction`, `onRead`, `onWrite`, `onInterrupt`, each returning `{ remove }`); `hardware`
   (`inspect(Device.x)`); and `sound.capture()`.
 
+### Helpers: `jsbeeb/basic`, `jsbeeb/disc` and `jsbeeb/keymap`
+
+Each runs in Node and the browser.
+
+- `jsbeeb/basic`, where `peek` is a function giving the byte at an address as BASIC sees it:
+  - `createTokeniser()` resolves with `{ tokenise }`, which turns a program's text into BASIC IV's tokenised form, as a
+    string of bytes. It loads the Master's ROMs: in a page from the `assets` the page's machines use, or from beside the
+    page if no `createBeeb` has been called yet, and in Node from jsbeeb's own package, unless the working
+    directory has them too.
+  - `installBasic(tokenised, { readByte, writeByte })` puts that in memory at PAGE, as if it had been typed.
+  - `basicRom(rom)` takes a language ROM's bytes and gives the `keywords` that some of the others need, with
+    `statementRead` and `statementStart`, the addresses where it reads and starts each statement. It is null for a ROM
+    that is not a BASIC it knows. `romTitle(rom)` is the ROM's title.
+  - `readPointers(peek)`, `readVariables(peek)` and `readResidentIntegers(peek)` read BASIC's workspace.
+    `readReportedError(peek, keywords)` is the error BASIC last reported, or null.
+  - `findLine(peek, page, number)` and `lineHolding(peek, page, address)` find a program line by its number or by an
+    address in it, or give null; `page` is `readPointers(peek).page`. `holds(line, address)` is whether the address is
+    in that line.
+  - `readWait(processor, line, keywords)` is what the program is waiting for, or null.
+  - `LanguageRomNumber` and `ErrorBlockPointer` are addresses in the OS's workspace, and `TextPointerBase` and
+    `TextPointerOffset` in BASIC's.
+- `jsbeeb/disc`: `discFor(name, bytes, onChange, layout)` makes a disc of an image, its type from the name's
+  extension. Only the first two are needed: `onChange` is called with the new bytes when the disc is written to,
+  except for an ADFS image, and `layout` is a `DiscLayout`. `toSsdOrDsd(disc, { force })` gives a disc's bytes as an
+  SSD or DSD. It throws if the disc holds something those cannot, or with `force` saves what fits.
+- `jsbeeb/keymap`: `keyCodes`, the host's keys; `BBC` and `ATOM`, each machine's keys as `[column, row]`; and
+  `KeyLayout`.
+
+`jsbeeb` itself also exports `CoProcessor`, `PageHistory` (how much history the page keeps), `TraceDepth` (the longest
+instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet station numbers.
+
 ### Guarantees
 
-- Kept, with tests: the stable parameters and media forms, the `bbc.godbolt.org` redirect, the exports of `jsbeeb`,
-  `jsbeeb/web`, `jsbeeb/player-client` and `jsbeeb/machine-session` with their types, protocol version 1, and every
-  documented snapshot version.
+- Kept, with tests: the stable parameters and media forms, the `bbc.godbolt.org` redirect, protocol version 1, every
+  documented snapshot version, and the exports, with their types, of `jsbeeb`, `jsbeeb/web`, `jsbeeb/basic`,
+  `jsbeeb/disc`, `jsbeeb/keymap`, `jsbeeb/player-client` and `jsbeeb/machine-session`. The exception is `TestMachine`,
+  which is jsbeeb's own test helper: use `MachineSession`.
 - Not kept: `jsbeeb/src/*`, `beeb.processor`, a notice's `quietKey` (the site's storage key), tuning and debug
   parameters, cycle-exact replay across versions, the full site's look.
 - Kept in `jsbeeb/web` from tier 1 on: what this doc says of the `createBeeb` options built, `createAudio`, and the
@@ -190,8 +222,8 @@ cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or 
   - [x] `MachineSession` on the same facets, with `fittings`, `cmos: { initial }`, `session.model` and the Atom's
         `saveSnapshot()` (the stack from #2066)
 - [ ] Owlet's facets and host clock built, on a `MachineSession` split into a shared part and a Node shell
-- [ ] Public exports for the helpers Owlet imports from `jsbeeb/src` (BASIC, disc, models, keymap, test machine;
-      #1958), added to the kept exports
+- [x] Public exports for the helpers Owlet and jsbeeb-mcp import from `jsbeeb/src` (BASIC, disc, models, keymap;
+      #1958 and #2062), added to the kept exports, with `MachineSession` in place of the test machine
 - [ ] Types, plus a test that snapshots the public API
 - [ ] Consumer test: `npm pack` into `examples/embed-vite`, build, boot two machines, destroy one
 - [ ] Leak test: create and destroy many times

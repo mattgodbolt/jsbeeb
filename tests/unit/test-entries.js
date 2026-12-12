@@ -1,6 +1,15 @@
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
 import { build, createLogger } from "vite";
 import { describe, expect, it } from "vitest";
 
+import * as basic from "../../src/exports/basic.js";
+import * as disc from "../../src/exports/disc.js";
+import * as keymap from "../../src/exports/keymap.js";
+import * as main from "../../src/index.js";
 import * as web from "../../src/web/index.js";
 import { BrowserRules, browserBreaches, importGraph, moduleOf } from "../helpers/import-graph.js";
 import { RepoRoot } from "../helpers/repo-files.js";
@@ -98,5 +107,68 @@ describe("jsbeeb/web", () => {
     it("bundles for the browser with no Node module stubbed out", async () => {
         expect(await nodeStubs(Entry)).toEqual([]);
         expect(await nodeStubs("src/test-machine.js")).not.toEqual([]);
+    });
+});
+
+describe("the other entries", () => {
+    it.each([
+        [
+            "jsbeeb",
+            main,
+            [
+                "CoProcessor",
+                "DefaultStationId",
+                "FileServerStationId",
+                "MachineSession",
+                "MediaResolver",
+                "PageHistory",
+                "TestMachine",
+                "TraceDepth",
+                "allModels",
+                "findModel",
+                "machineSpec",
+                "nullIo",
+            ],
+        ],
+        [
+            "jsbeeb/basic",
+            basic,
+            [
+                "ErrorBlockPointer",
+                "LanguageRomNumber",
+                "TextPointerBase",
+                "TextPointerOffset",
+                "basicRom",
+                "createTokeniser",
+                "findLine",
+                "holds",
+                "installBasic",
+                "lineHolding",
+                "readPointers",
+                "readReportedError",
+                "readResidentIntegers",
+                "readVariables",
+                "readWait",
+                "romTitle",
+            ],
+        ],
+        ["jsbeeb/disc", disc, ["DiscLayout", "discFor", "toSsdOrDsd"]],
+        ["jsbeeb/keymap", keymap, ["ATOM", "BBC", "KeyLayout", "keyCodes"]],
+    ])("%s exports what it is pinned to", (_, entry, names) => {
+        expect(Object.keys(entry).sort()).toEqual(names);
+    });
+
+    it.each(["basic", "disc", "keymap"])("jsbeeb/%s reaches nothing a browser cannot run", (name) => {
+        expect(browserBreaches(importGraph(`src/exports/${name}.js`))).toEqual([]);
+    });
+
+    it("jsbeeb/basic tokenises from any working directory, with the package's own ROMs", () => {
+        const entry = pathToFileURL(path.join(RepoRoot, "src/exports/basic.js")).href;
+        const script = `
+            const { createTokeniser } = await import(${JSON.stringify(entry)});
+            const { tokenise } = await createTokeniser();
+            console.log(JSON.stringify(tokenise("10PRINT")));`;
+        const output = execFileSync("node", ["--input-type=module", "-e", script], { cwd: tmpdir(), encoding: "utf8" });
+        expect(JSON.parse(output.trim().split("\n").at(-1))).toBe("\r\x00\x0a\x05\xf1\r\xff");
     });
 });

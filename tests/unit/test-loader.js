@@ -1,5 +1,8 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readWorkload, restoreWorkload } from "../../src/benchmark-workloads.js";
 import { DdNoise } from "../../src/ddnoise.js";
@@ -49,6 +52,38 @@ describe("loadData in node", () => {
     ])("fails %s", async (_, fetchResult, failure) => {
         vi.stubGlobal("fetch", vi.fn(fetchResult));
         await expect(loadData("https://example.com/a.ssd")).rejects.toMatchObject(failure);
+    });
+});
+
+describe("local files in Node with no base path set", () => {
+    let folder;
+
+    beforeEach(() => {
+        folder = mkdtempSync(path.join(tmpdir(), "local-files-"));
+        mkdirSync(path.join(folder, "public/roms"), { recursive: true });
+        writeFileSync(path.join(folder, "public/roms/os.rom"), "public's");
+        writeFileSync(path.join(folder, "BASIC.ROM"), "as given");
+    });
+
+    afterEach(() => rmSync(folder, { recursive: true }));
+
+    it.each([
+        ["roms/os.rom", "public's"],
+        ["BASIC.ROM", "as given"],
+        ["roms/master/mos3.20", `${readFileSync("public/roms/master/mos3.20").length} bytes`],
+        ["roms/no-such.rom", "ENOENT: no such file or directory, open 'roms/no-such.rom'"],
+    ])("reads %s from the working directory before jsbeeb's own files", (file, expected) => {
+        const module = new URL("../../src/local-files-node.js", import.meta.url).href;
+        const script = `
+            import { readLocalFile } from ${JSON.stringify(module)};
+            try {
+                const data = readLocalFile(${JSON.stringify(file)}, null);
+                console.log(data.length < 100 ? data.toString() : data.length + " bytes");
+            } catch (error) {
+                console.log(error.message);
+            }`;
+        const output = execFileSync("node", ["--input-type=module", "-e", script], { cwd: folder, encoding: "utf8" });
+        expect(output.trim()).toBe(expected);
     });
 });
 
