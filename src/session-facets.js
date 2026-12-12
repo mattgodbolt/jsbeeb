@@ -13,7 +13,7 @@ export function embeddedDisc(name, data, layout) {
 
 /**
  * `session.keyboard`: the same members as a web `Beeb`'s `keyboard`, plus `keyDownRaw`, `keyUpRaw` and `held`, which
- * only a session has. Each calls the session's own method.
+ * only a session has.
  */
 export class SessionKeyboard {
     constructor(session) {
@@ -62,7 +62,7 @@ export class SessionKeyboard {
                 "A session presses keys by code, which the natural layout does not map; use physical or gaming",
             );
         this._session._machine.processor.setKeyLayout(layout);
-        // While typing, the only key down is the typist's, which it releases itself.
+        // A key the typist has down must stay down: it toggles each key, so would press a cleared one again.
         if (!this.typing) this._session._keyboard.clearKeys();
     }
 
