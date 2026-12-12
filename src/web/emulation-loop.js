@@ -182,6 +182,7 @@ export class EmulationLoop extends EventTarget {
         this.emulatedTo = 0;
         this.lastEnd = 0;
         this.nextTickDue = 0;
+        this.overran = false;
         this.tickToken = null;
         this.vsyncToken = null;
         this.emulationLeadMs = 0;
@@ -290,6 +291,7 @@ export class EmulationLoop extends EventTarget {
 
     run() {
         this.nextTickDue = 0;
+        this.overran = false;
         this.scheduleTick(0);
         this.scheduleVsyncTick();
     }
@@ -321,8 +323,7 @@ export class EmulationLoop extends EventTarget {
     }
 
     // A user-blocking task runs ahead of rendering and ordinary timers, so a stuck
-    // compositor does not hold the tick off too. On a machine too slow to keep up that
-    // would leave the page nothing, so a tick booked while behind is not one.
+    // compositor does not hold the tick off too.
     scheduleTick(delayMs, priority = "user-blocking") {
         const token = (this.tickToken = {});
         const fire = () => {
@@ -380,9 +381,10 @@ export class EmulationLoop extends EventTarget {
         const now = performance.now();
         const speedy = this.isSpeedy();
         this.display.setSpeedy(speedy);
-        const behind = !speedy && now - this.nextTickDue > TickMs;
-        this.scheduleTick(speedy ? 0 : this.nextTickDelay(now), behind ? "user-visible" : "user-blocking");
+        // Ticks longer than their period run back to back, which would leave the page no turn of its own.
+        this.scheduleTick(speedy ? 0 : this.nextTickDelay(now), this.overran ? "user-visible" : "user-blocking");
         this.advance(now, speedy);
+        this.overran = !speedy && performance.now() - now > TickMs;
     }
 
     advance(now, speedy) {

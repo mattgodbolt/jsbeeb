@@ -217,16 +217,23 @@ describe("EmulationLoop", () => {
     });
 
     it.each([
-        ["keeping up", {}, "user-blocking"],
-        ["a whole period late", { lateMs: 2 * TickMs }, "user-visible"],
-        ["going as fast as possible", { lateMs: 2 * TickMs, turbo: true }, "user-blocking"],
-    ])("books the next tick behind the page's own work only when it cannot keep up: %s", (_, setup, priority) => {
+        ["ticks shorter than their period", { tickMs: TickMs - 1 }, "user-blocking"],
+        ["ticks longer than their period", { tickMs: TickMs + 1 }, "user-visible"],
+        ["a late tick that was itself short", { tickMs: 1, lateMs: 5 * TickMs }, "user-blocking"],
+        ["turbo", { tickMs: 2 * TickMs, turbo: true }, "user-blocking"],
+    ])("books the next tick behind the page's own work only when ticks run back to back: %s", (_, setup, priority) => {
         const loop = started();
         vi.advanceTimersByTime(TickMs);
         const postTask = vi.fn();
         vi.stubGlobal("scheduler", { postTask });
-        loop.fastAsPossible = !!setup.turbo;
-        vi.spyOn(performance, "now").mockReturnValue(performance.now() + TickMs + (setup.lateMs ?? 0));
+        if (setup.turbo) loop.toggleFastAsPossible();
+        deps.processor.execute.mockImplementation(() => {
+            vi.advanceTimersByTime(setup.tickMs);
+            return true;
+        });
+        vi.advanceTimersByTime(setup.lateMs ?? 0);
+        loop.tick();
+        vi.advanceTimersByTime(1);
         loop.tick();
         expect(postTask.mock.calls.at(-1)[1].priority).toBe(priority);
     });
