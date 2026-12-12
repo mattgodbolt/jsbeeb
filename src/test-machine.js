@@ -304,8 +304,12 @@ export class TestMachine {
      */
     async type(text) {
         const lines = text.replace(/\r\n?/g, "\n");
-        const entered = lines.endsWith("\n") ? lines : `${lines}\n`;
-        this.typist.type(this.model.stringToKeys(entered), true);
+        await this.typeKeys(lines.endsWith("\n") ? lines : `${lines}\n`);
+    }
+
+    /** Types the text as `type` does, but with no RETURN that is not in it. */
+    async typeKeys(text) {
+        this.typist.type(this.model.stringToKeys(text.replace(/\r\n?/g, "\n")), true);
         while (this.typist.isTyping) {
             const stopped = await this.runFor(MaxCyclesPerIter);
             if (stopped) break;

@@ -20,9 +20,9 @@ export class SessionKeyboard {
         this._session = session;
     }
 
-    /** Types `text`, then RETURN unless it ends with one, running the machine until the last key is up. */
+    /** Types `text`, running the machine until the last key is up. Unlike the session's own `type`, adds no RETURN. */
     type(text) {
-        return this._session.type(text);
+        return this._session._machine.typeKeys(text);
     }
 
     keyDown(code, shiftDown = false) {
@@ -90,26 +90,26 @@ export class SessionMedia {
 
     /**
      * Puts a disc in `drive`. A disc loaded from bytes is embedded in save files, as one read from a path is.
-     * @returns {Promise<{name: string, ref: string|null, ignored: string[]}>} `ref` is null for bytes
+     * @returns {Promise<{name: string, ref: string|undefined, ignored: string[]}>} `ref` is undefined for bytes
      */
     async loadDisc(source, { drive = 0 } = {}) {
         if (typeof source === "string") return { ...(await this._session.loadDiscImage(source, drive)), ref: source };
-        const { name, data, ignored } = await openIfZip(source.name, source.bytes);
+        const { name, data, ignored } = await openIfZip(source.name, new Uint8Array(source.bytes));
         this._session._putDisc(drive, embeddedDisc(name, data), undefined);
-        return { name, ref: null, ignored };
+        return { name, ref: undefined, ignored };
     }
 
     /**
      * Puts a tape in the recorder and presses PLAY.
-     * @returns {Promise<{name: string, ref: string|null, ignored: string[]}>} `ref` is null for bytes
+     * @returns {Promise<{name: string, ref: string|undefined, ignored: string[]}>} `ref` is undefined for bytes
      */
     async loadTape(source) {
         const { name, data, ignored } =
             typeof source === "string"
                 ? await this._session._resolveMedia("tape", source)
-                : await openIfZip(source.name, source.bytes);
+                : await openIfZip(source.name, new Uint8Array(source.bytes));
         await this._session.loadTape(name, data);
-        return { name, ref: typeof source === "string" ? source : null, ignored };
+        return { name, ref: typeof source === "string" ? source : undefined, ignored };
     }
 
     ejectDisc(drive = 0) {
@@ -124,14 +124,15 @@ export class SessionMedia {
 
     /**
      * Loads a BASIC program into memory and, with `run`, types RUN.
-     * @param {string | {bytes: Uint8Array}} source - where to load the program from, or an object whose `bytes` are
-     *   its text. A string is always a reference, never the program itself: an `http:`, `https:` or `file:` URL, or a
-     *   path, looked for in the repository's `public/` folder and then in its root
+     * @param {string | {ref: string} | {text: string}} source - the program's text, or a reference to it, which a
+     *   string always is: an `http:`, `https:` or `file:` URL, or a path, looked for in the repository's `public/`
+     *   folder and then in its root
      * @param {{run?: boolean}} [options]
      */
-    async loadBasic(source, { run = true } = {}) {
-        const bytes = typeof source === "string" ? await loadData(source) : source.bytes;
-        await this._session.loadBasic(String.fromCharCode(...bytes));
+    async loadBasic(source, { run = false } = {}) {
+        const ref = typeof source === "string" ? source : source.ref;
+        const text = ref === undefined ? source.text : String.fromCharCode(...(await loadData(ref)));
+        await this._session.loadBasic(text);
         if (run) await this._session.type("RUN");
     }
 }

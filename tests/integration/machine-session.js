@@ -1082,7 +1082,7 @@ describe("MachineSession keyboard and media facets", () => {
             (s) => (s.keyDownRaw(BBC.A), s.releaseAllKeys()),
             held,
         ],
-        ["keyboard.type", (s) => s.keyboard.type("PRINT 6*7"), (s) => s.type("PRINT 6*7"), screen],
+        ["keyboard.type", (s) => s.keyboard.type("PRINT 6*7\n"), (s) => s.type("PRINT 6*7"), screen],
         [
             "media.loadDisc by reference",
             (s) => s.media.loadDisc("elite.ssd", { drive: 1 }),
@@ -1108,12 +1108,9 @@ describe("MachineSession keyboard and media facets", () => {
             deck,
         ],
         [
-            "media.loadBasic from bytes, not run",
+            "media.loadBasic from text, not run",
             async (s) => {
-                await s.media.loadBasic(
-                    { name: "program.bas", bytes: new TextEncoder().encode(Program) },
-                    { run: false },
-                );
+                await s.media.loadBasic({ text: Program });
                 await s.type("LIST");
             },
             async (s) => {
@@ -1124,7 +1121,7 @@ describe("MachineSession keyboard and media facets", () => {
         ],
         [
             "media.loadBasic by reference, run",
-            (s) => s.media.loadBasic(pathToFileURL(programFile).href),
+            (s) => s.media.loadBasic({ ref: pathToFileURL(programFile).href }, { run: true }),
             async (s) => {
                 await s.loadBasic(Program);
                 await s.type("RUN");
@@ -1156,17 +1153,38 @@ describe("MachineSession keyboard and media facets", () => {
         expect(await observe(byFacet)).toEqual(await observe(byMethod));
     });
 
+    it("types no RETURN it is not given", async () => {
+        const { keyboard } = byFacet;
+        await keyboard.type("\n");
+        await byFacet.runUntilPrompt();
+        await keyboard.type("PRINT 6*7");
+        await byFacet.runFor(CyclesPerSecond);
+        expect(byFacet.drainOutput().screenText).toMatch(/PRINT 6\*7$/);
+        await keyboard.type("\n");
+        expect((await byFacet.runUntilPrompt()).screenText).toContain("42");
+    });
+
+    it("refuses a drive the machine does not have", async () => {
+        const noDrive = new RangeError("This machine has no drive 2");
+        await expect(byFacet.media.loadDisc("elite.ssd", { drive: 2 })).rejects.toThrow(noDrive);
+        expect(() => byFacet.media.ejectDisc(2)).toThrow(noDrive);
+    });
+
     it("names what it loaded, ejects it, and maps keys through the layout it is given", async () => {
         const session = byFacet;
         const zip = { name: "test-ssd.zip", bytes: readFileSync(path.join(RepoRoot, "tests/unit/zip/test-ssd.zip")) };
         const spacedTape = path.join(folder, "My Tape.uef");
         await copyFile(WelcomeTape, spacedTape);
-        expect(await session.media.loadDisc(zip, { drive: 1 })).toEqual({ name: "test.ssd", ref: null, ignored: [] });
+        expect(await session.media.loadDisc(zip, { drive: 1 })).toEqual({
+            name: "test.ssd",
+            ref: undefined,
+            ignored: [],
+        });
         expect(await session.media.loadDisc("elite.ssd")).toEqual({ name: "elite.ssd", ref: "elite.ssd", ignored: [] });
         const tapeRef = pathToFileURL(spacedTape).href;
         expect(await session.media.loadTape(tapeRef)).toEqual({ name: "My Tape.uef", ref: tapeRef, ignored: [] });
-        const tape = { name: "Welcome.uef", bytes: readFileSync(WelcomeTape) };
-        expect(await session.media.loadTape(tape)).toEqual({ name: "Welcome.uef", ref: null, ignored: [] });
+        const tape = { name: "Welcome.uef", bytes: new Uint8Array(readFileSync(WelcomeTape)).buffer };
+        expect(await session.media.loadTape(tape)).toEqual({ name: "Welcome.uef", ref: undefined, ignored: [] });
         session.media.ejectDisc();
         session.media.ejectDisc(1);
         expect(saved(session)).toBeUndefined();
@@ -1420,6 +1438,8 @@ describe("MachineSession history", () => {
 
     it.each([
         ["a soft reset, which it replays", () => session.reset(false), null],
+        ["a soft reset asked for as a web Beeb's is", () => session.reset({ hard: false }), null],
+        ["a reset({}), which is soft too", () => session.reset({}), null],
         ["keeping history afresh", () => session.keepHistory(PageHistory), /nothing to step back to/],
         ["switching history off", () => session.keepHistory({ recent: 0, seconds: 0 }), /keeps no history/],
         ["a read of RAM, which it needs no log of", () => session.readMemory(Counter, 1), null],
@@ -1435,6 +1455,7 @@ describe("MachineSession history", () => {
         ["a BASIC program", () => session.loadBasic('PRINT "HI"'), /past a BASIC program going into memory/],
         ["a disc", () => session.loadDiscImage("elite.ssd", 1), /past a disc change in drive 1/],
         ["a hard reset", () => session.reset(true), /nothing to step back to/],
+        ["a hard reset asked for as a web Beeb's is", () => session.reset({ hard: true }), /nothing to step back to/],
     ])("steps back across %s as the history allows", async (_name, act, refusal) => {
         await loopingWithHistory(PageHistory);
         await act();

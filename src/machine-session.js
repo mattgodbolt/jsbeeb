@@ -174,6 +174,7 @@ export class MachineSession {
 
         // Create a real Video instance so we get pixel output
         const modelObj = findModel(modelName);
+        if (!modelObj) throw new Error(`There is no model called "${modelName}"`);
         this._isAtom = modelObj.isAtom;
         this._keyboardBufferOffsets = modelObj.isMaster ? MasterKeyboardBufferOffsets : KeyboardBufferOffsets;
         const session = this;
@@ -381,9 +382,11 @@ export class MachineSession {
 
     /**
      * Reset the machine.
-     * @param {boolean} [hard=true] - true for power-on reset, false for soft reset
+     * @param {boolean | {hard?: boolean}} [options=true] - true for a power-on reset, false for a soft one; or, as a
+     *   web `Beeb` takes it, `{ hard }`, which is soft unless `hard` is true
      */
-    reset(hard = true) {
+    reset(options = true) {
+        const { hard = false } = typeof options === "object" ? options : { hard: options };
         resetFromHost(this._machine.processor, hard);
         if (hard) this._restartHistory();
         this._pendingOutput = [];
@@ -1073,7 +1076,9 @@ export class MachineSession {
     }
 
     _putDisc(drive, disc, ref) {
-        this._machine.processor.fdc.loadDisc(drive, disc);
+        const { fdc, model } = this._machine.processor;
+        if (!model.hasDiscDrives || !fdc.drives[drive]) throw new RangeError(`This machine has no drive ${drive}`);
+        fdc.loadDisc(drive, disc);
         this._discRefs[drive] = ref;
         this._machine.processor.inputLog?.refuse(`a disc change in drive ${drive}`);
     }
