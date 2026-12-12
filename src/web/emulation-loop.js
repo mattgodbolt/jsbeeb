@@ -85,14 +85,17 @@ export class TurboEvent extends Event {
     }
 }
 
-/** The machine threw while running; the loop stops in the debugger and throws it on, unless the event is cancelled. */
+/**
+ * The emulator threw an exception while running the machine, and the loop has stopped in the debugger. The loop then
+ * rethrows the exception, unless a listener calls `preventDefault()`.
+ */
 export class LoopErrorEvent extends Event {
     static type = "loop-error";
 
     /** @param {unknown} error */
     constructor(error) {
         super(LoopErrorEvent.type, { cancelable: true });
-        /** @type {unknown} what the machine threw */
+        /** @type {unknown} the exception */
         this.error = error;
     }
 }
@@ -198,7 +201,7 @@ export class EmulationLoop extends EventTarget {
         });
     }
 
-    /** Stops the machine for good and lets go of the page; from then on nothing starts, stops or steps it. */
+    /** Stops the loop permanently and removes its page listeners. It cannot be started, stopped or stepped again. */
     dispose() {
         this.hold("disposal");
         this.pageListeners.abort();
@@ -432,9 +435,9 @@ export class EmulationLoop extends EventTarget {
                     );
             } catch (e) {
                 this.stop(true);
-                const said = new LoopErrorEvent(e);
-                this.dispatchEvent(said);
-                if (!said.defaultPrevented) throw e;
+                const loopError = new LoopErrorEvent(e);
+                this.dispatchEvent(loopError);
+                if (!loopError.defaultPrevented) throw e;
                 return;
             }
             if (this.mode === RunMode.stepping) this.stop(false);

@@ -266,6 +266,7 @@ export class MediaSlots extends EventTarget {
     }
 
     changed(slot) {
+        if (this.disposed) return;
         this.dispatchEvent(new SlotChangedEvent(slot));
     }
 }

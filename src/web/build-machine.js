@@ -109,13 +109,12 @@ function resolveOptions(options) {
  * @property {AnalogueInputs} inputs which offers each click on the screen as a ScreenClickEvent
  * @property {Printer} printer
  * @property {SpeechOutput} speechOutput
- * @property {Beeb} beeb the machine as a whole: initialising, booting, starting and pausing it, resets, saving and
- *   restoring its state, its lights, and destroying it; and where the machine says what it has to say, as a
- *   NoticeEvent, MachineErrorEvent, LoadFailureEvent, AudioStateEvent, LightsEvent, ResetEvent or MicrophoneEvent
+ * @property {Beeb} beeb the whole machine: its methods initialise, boot, start, pause, reset, save, restore and destroy
+ *   it. It dispatches NoticeEvent, MachineErrorEvent, LoadFailureEvent, AudioStateEvent, LightsEvent, ResetEvent and
+ *   MicrophoneEvent
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
  *   machine's own does, to wake the sound and the microphone
- * @property {() => void} dispose `beeb.destroy()`: stops the machine for good and lets go of what its parts hold on
- *   the page (see buildMachine); a second call does nothing
+ * @property {() => void} dispose the same as `beeb.destroy()`
  */
 
 /**

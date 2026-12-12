@@ -200,16 +200,16 @@ describe("Beeb", () => {
             afterEach(() => vi.useRealTimers());
 
             it.each([
-                ["a listener", false, (hear) => hear, true, false],
-                ["a listener object", false, (hear) => ({ handleEvent: hear }), true, false],
-                ["no listener", true, (hear) => hear, false, false],
-                ["a listener since removed", true, (hear) => hear, true, true],
+                ["a listener", false, (receive) => receive, true, false],
+                ["a listener object", false, (receive) => ({ handleEvent: receive }), true, false],
+                ["no listener", true, (receive) => receive, false, false],
+                ["a listener since removed", true, (receive) => receive, true, true],
             ])(
-                "with %s, says error once it has stopped in the debugger, and throws on: %s",
+                "with %s, dispatches error after stopping in the debugger; rethrows the exception: %s",
                 (_name, thrown, as, adds, removes) => {
                     const { beeb, loop, processor } = parts;
-                    const heard = [];
-                    const listener = as(({ error }) => heard.push([error.message, loop.mode, loop.isRunning()]));
+                    const received = [];
+                    const listener = as(({ error }) => received.push([error.message, loop.mode, loop.isRunning()]));
                     if (adds) beeb.addEventListener(MachineErrorEvent.type, listener);
                     if (removes) beeb.removeEventListener(MachineErrorEvent.type, listener);
                     vi.spyOn(processor, "execute").mockImplementation(() => {
@@ -222,7 +222,7 @@ describe("Beeb", () => {
                     if (thrown) expect(tick).toThrow("bad opcode");
                     else expect(tick).not.toThrow();
 
-                    expect(heard).toEqual(adds && !removes ? [["bad opcode", RunMode.debugging, false]] : []);
+                    expect(received).toEqual(adds && !removes ? [["bad opcode", RunMode.debugging, false]] : []);
                     expect(loop.mode).toBe(RunMode.debugging);
                 },
             );

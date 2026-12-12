@@ -27,20 +27,20 @@ export class InitialisedEvent extends Event {
     }
 }
 
-/** The machine threw while running, and has stopped in the debugger. */
+/** The emulator threw an exception while running the machine, which is now stopped in the debugger. */
 export class MachineErrorEvent extends Event {
     static type = "error";
 
     /** @param {unknown} error */
     constructor(error) {
         super(MachineErrorEvent.type);
-        /** @type {unknown} what the machine threw */
+        /** @type {unknown} the exception */
         this.error = error;
     }
 }
 
-// MachineErrorEvents a listener was called for, so that what the machine threw goes on to the page only unheard.
-const heardErrors = new WeakSet();
+// The MachineErrorEvents that reached a listener. The exception behind any other is rethrown, as an uncaught error.
+const handledErrors = new WeakSet();
 
 const sameLights = (a, b) => a.size === b.size && [...a].every((light) => b.has(light));
 
@@ -64,7 +64,7 @@ export class LoadFailureEvent extends Event {
 export class Beeb extends EventTarget {
     constructor({ machine, processor, model, loop, media, autoBoot, audioHandler, onLoadFailure, dispose }) {
         super();
-        this._errorListeners = new WeakMap();
+        this._errorListenerWrappers = new WeakMap();
         this._lifetime = new AbortController();
         this._release = dispose;
         this.machine = machine;
@@ -81,37 +81,48 @@ export class Beeb extends EventTarget {
         loop.addEventListener(LoopErrorEvent.type, (loopError) => {
             const event = new MachineErrorEvent(loopError.error);
             this.dispatchEvent(event);
-            if (heardErrors.has(event)) loopError.preventDefault();
+            if (handledErrors.has(event)) loopError.preventDefault();
         });
     }
 
     addEventListener(type, listener, options) {
-        super.addEventListener(type, type === MachineErrorEvent.type ? this._hearing(listener) : listener, options);
+        super.addEventListener(
+            type,
+            type === MachineErrorEvent.type ? this._markingHandled(listener) : listener,
+            options,
+        );
     }
 
     removeEventListener(type, listener, options) {
-        super.removeEventListener(type, type === MachineErrorEvent.type ? this._hearing(listener) : listener, options);
+        super.removeEventListener(
+            type,
+            type === MachineErrorEvent.type ? this._markingHandled(listener) : listener,
+            options,
+        );
     }
 
-    /** `listener`, as the one stand-in that notes each event it is called for as heard. */
-    _hearing(listener) {
+    /**
+     * Wraps an `error` listener so that each event it receives is marked as handled. A listener always gets the same
+     * wrapper, so that removeEventListener can find it.
+     */
+    _markingHandled(listener) {
         if (!listener) return listener;
-        let standIn = this._errorListeners.get(listener);
-        if (!standIn) {
-            standIn = function (event) {
-                heardErrors.add(event);
+        let wrapper = this._errorListenerWrappers.get(listener);
+        if (!wrapper) {
+            wrapper = function (event) {
+                handledErrors.add(event);
                 return typeof listener === "function" ? listener.call(this, event) : listener.handleEvent(event);
             };
-            this._errorListeners.set(listener, standIn);
+            this._errorListenerWrappers.set(listener, wrapper);
         }
-        return standIn;
+        return wrapper;
     }
 
     get destroyed() {
         return this._lifetime.signal.aborted;
     }
 
-    /** `promise`, or a rejection with an AbortError if the machine is destroyed first. */
+    /** Settles as `promise` does, or rejects with an AbortError if the machine is destroyed first. */
     _unlessDestroyed(promise) {
         const { signal } = this._lifetime;
         return new Promise((resolve, reject) => {
@@ -255,9 +266,9 @@ export class Beeb extends EventTarget {
     }
 
     /**
-     * Puts the machine back as `snapshot` had it, the discs it names first, so that its own changes to them go over
-     * the discs they were made to. A snapshot of another kind of machine, or a disc that cannot be put back, throws
-     * before the machine's state is touched.
+     * Restores `snapshot`. The discs it names are loaded first, because the disc changes it holds are applied on top
+     * of them. Throws before changing the machine's state if the snapshot is from a different kind of machine or a
+     * disc cannot be loaded.
      */
     async loadSnapshot(snapshot) {
         this._lifetime.signal.throwIfAborted();
@@ -284,7 +295,7 @@ export class Beeb extends EventTarget {
         if (this.processor.debugInstruction.stopped) this.loop.stop(true);
     }
 
-    /** Runs the machine, and resumes its sound: call it from a click or a key, which the browser asks for. */
+    /** Runs the machine and its sound. Browsers block sound until a click or key press, so call it from one. */
     start() {
         if (this.destroyed) return;
         this.loop.go();
@@ -303,9 +314,9 @@ export class Beeb extends EventTarget {
     }
 
     /**
-     * Stops the machine for good and lets go of what it holds on the page, as buildMachine's `dispose` says. An
-     * `initialise` or `loadSnapshot` in flight rejects with an AbortError, loading nothing more and restoring no
-     * state. A second call does nothing.
+     * Stops the machine permanently and releases everything it uses on the page (buildMachine lists what). An
+     * unfinished `initialise` or `loadSnapshot` rejects with an AbortError, and does not go on to load media or
+     * restore state. Calling it again does nothing.
      */
     destroy() {
         if (this.destroyed) return;
