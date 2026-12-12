@@ -115,17 +115,19 @@ describe("Display", () => {
         expect(fakeCanvas.paint).not.toHaveBeenCalled();
     });
 
-    // An element that has handed out a WebGL context, here one that fails to set up, never hands out a 2D one.
+    // An element only ever hands out the first kind of context asked of it; here a WebGL one then fails to set up.
     const failWebGl = () => {
         const spent = new WeakSet();
+        const drawnIn2d = new WeakSet();
         vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function (type) {
             if (type !== "2d") {
+                if (drawnIn2d.has(this)) return null;
                 spent.add(this);
                 return {};
             }
-            return spent.has(this)
-                ? null
-                : { fillRect() {}, createImageData: () => ({ data: new Uint8ClampedArray(4) }) };
+            if (spent.has(this)) return null;
+            drawnIn2d.add(this);
+            return { fillRect() {}, createImageData: () => ({ data: new Uint8ClampedArray(4) }) };
         });
         vi.spyOn(console, "log").mockImplementation(() => {});
         const holder = document.body.appendChild(document.createElement("div"));
@@ -162,10 +164,11 @@ describe("Display", () => {
         const next = onFailedWebGl({ screenCanvas: copy, replaceCanvas: true });
 
         last.dispose();
-        expect([...holder.childNodes]).toEqual([copy]);
+        expect(holder.firstChild).toBe(copy);
 
         next.dispose();
-        expect([...holder.childNodes]).toEqual([screenCanvas]);
+        expect(holder.firstChild).toBe(screenCanvas);
+        expect(holder.childNodes).toHaveLength(1);
     });
 
     it("leaves the canvas in place and fails, where WebGL failed and it may not put a copy there", () => {
