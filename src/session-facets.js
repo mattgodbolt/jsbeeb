@@ -123,9 +123,11 @@ export class SessionMedia {
     }
 
     /**
-     * Loads a BASIC program into memory and, with `run`, types RUN. The source is either `{ bytes }`, the program's
-     * text, or a reference: an `http:`, `https:` or `file:` URL, or a path, looked for in the repository's `public/`
-     * folder and then in its root.
+     * Loads a BASIC program into memory and, with `run`, types RUN.
+     * @param {string | {bytes: Uint8Array}} source - where to load the program from, or an object whose `bytes` are
+     *   its text. A string is always a reference, never the program itself: an `http:`, `https:` or `file:` URL, or a
+     *   path, looked for in the repository's `public/` folder and then in its root
+     * @param {{run?: boolean}} [options]
      */
     async loadBasic(source, { run = true } = {}) {
         const bytes = typeof source === "string" ? await loadData(source) : source.bytes;
