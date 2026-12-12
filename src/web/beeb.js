@@ -250,11 +250,11 @@ class BeebSound {
      * is always muted.
      */
     get muted() {
-        return this._audioHandler.silenced || !this._audioHandler.audio;
+        return this._audioHandler.mutedByPage || !this._audioHandler.audio;
     }
 
     set muted(muted) {
-        this._audioHandler.setSilenced(muted);
+        this._audioHandler.setMutedByPage(muted);
     }
 }
 

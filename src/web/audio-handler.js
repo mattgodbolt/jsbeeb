@@ -165,7 +165,7 @@ export class AudioHandler {
         this._chipEvents = [];
         this._chipStateStale = false;
         this._channelMutes = null;
-        this.silenced = false;
+        this.mutedByPage = false;
         if (statsNode) {
             this._initStats(statsNode).catch((error) => {
                 console.error("Unable to initialise audio stats", error);
@@ -289,7 +289,7 @@ export class AudioHandler {
             },
         });
         this._jsAudioNode.connect(this.audioContext.destination);
-        if (!this._heard) this._setEnabled(false);
+        if (!this._audible) this._setEnabled(false);
         if (this._channelMutes) this.setChannelMutes(this._channelMutes);
         this._jsAudioNode.port.onmessage = (event) => {
             const now = Date.now();
@@ -410,7 +410,7 @@ export class AudioHandler {
     }
 
     _onBufferMusic5000(buffer) {
-        if (this.audioContextM5000?.state !== "running" || !this._heard) return;
+        if (this.audioContextM5000?.state !== "running" || !this._audible) return;
         if (this._music5000workletnode)
             this._music5000workletnode.port.postMessage({ command: "samples", samples: buffer });
     }
@@ -426,18 +426,18 @@ export class AudioHandler {
     }
 
     /** Keeps it silent, or not, whether or not the machine runs. */
-    setSilenced(silenced) {
-        this.silenced = silenced;
-        this._setEnabled(this._heard);
+    setMutedByPage(muted) {
+        this.mutedByPage = muted;
+        this._setEnabled(this._audible);
         this._setGain();
     }
 
-    get _heard() {
-        return this.soundChip.enabled && !this.silenced;
+    get _audible() {
+        return this.soundChip.enabled && !this.mutedByPage;
     }
 
     _setGain() {
-        if (this.masterGain) this.masterGain.gain.value = this._heard ? 1 : 0;
+        if (this.masterGain) this.masterGain.gain.value = this._audible ? 1 : 0;
     }
 
     // The emulator is stopping, so no tick will ship its last writes; send them now.
@@ -451,7 +451,7 @@ export class AudioHandler {
     unmute() {
         this.soundChip.unmute();
         this.flushChipEvents();
-        this._setEnabled(this._heard);
+        this._setEnabled(this._audible);
         this._setGain();
     }
 

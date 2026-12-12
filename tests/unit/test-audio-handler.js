@@ -179,31 +179,31 @@ describe("AudioHandler", () => {
             ]);
         });
 
-        it("stays silent while silenced, whatever the machine does, and is heard again after", async () => {
+        it("stays silent while the page mutes it, whatever the machine does, and is audible again after", async () => {
             const handler = makeHandler({ hasMusic5000: true });
             const posted = await chipPosts();
             const music5000 = await worklet("music5000");
             for (const context of contexts) context.state = "running";
-            const heard = [];
+            const audible = [];
             for (const change of [
                 () => handler.unmute(),
-                () => handler.setSilenced(true),
+                () => handler.setMutedByPage(true),
                 () => handler.mute(),
                 () => handler.unmute(),
-                () => handler.setSilenced(false),
+                () => handler.setMutedByPage(false),
                 () => handler.mute(),
-                () => handler.setSilenced(false),
+                () => handler.setMutedByPage(false),
             ]) {
                 change();
                 const before = music5000.port.posted.length;
                 handler._onBufferMusic5000(new Float32Array(2));
-                heard.push([
+                audible.push([
                     handler.masterGain.gain.value === 1,
                     posted.findLast(({ command }) => command === "setEnabled").enabled,
                     music5000.port.posted.length > before,
                 ]);
             }
-            expect(heard).toEqual([true, false, false, false, true, false, false].map((on) => [on, on, on]));
+            expect(audible).toEqual([true, false, false, false, true, false, false].map((on) => [on, on, on]));
         });
 
         it("tells a worklet built after a mute that it starts muted", async () => {
