@@ -217,6 +217,21 @@ describe("EmulationLoop", () => {
     });
 
     it.each([
+        ["keeping up", {}, "user-blocking"],
+        ["a whole period late", { lateMs: 2 * TickMs }, "user-visible"],
+        ["going as fast as possible", { turbo: true }, "user-visible"],
+    ])("gives the next tick a priority that leaves the page its turn: %s", (_, setup, priority) => {
+        const loop = started();
+        vi.advanceTimersByTime(TickMs);
+        const postTask = vi.fn();
+        vi.stubGlobal("scheduler", { postTask });
+        loop.fastAsPossible = !!setup.turbo;
+        vi.spyOn(performance, "now").mockReturnValue(performance.now() + TickMs + (setup.lateMs ?? 0));
+        loop.tick();
+        expect(postTask.mock.calls.at(-1)[1].priority).toBe(priority);
+    });
+
+    it.each([
         ["going as fast as possible", { turbo: true }, true],
         ["fast tape with the cassette motor running", { fastTape: true, motorOn: true }, true],
         ["the cassette motor running without fast tape", { motorOn: true }, false],
