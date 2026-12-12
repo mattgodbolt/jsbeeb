@@ -62,6 +62,7 @@ describe("Display", () => {
         lineBaseEven: 1,
         lineBaseOdd: 2,
         frameSkipCount,
+        displayedArea: () => ({ x: 80, y: 12, width: 640, height: 512, teletext: false }),
     });
     const lastPainted = () => fakeCanvas.paint.mock.calls.at(-1)[4];
 
@@ -317,6 +318,127 @@ describe("Display", () => {
         expect(animationFrames.pending).toBe(1);
     });
 
+    describe("the frame hook", () => {
+        it("is told each whole frame painted, its pixels the frame's alone, and nothing once removed", () => {
+            const display = make();
+            const told = [];
+            const hook = display.onFrame(({ pixels, ...frame }) =>
+                told.push({ bytes: pixels.length, first: pixels[0], ...frame }),
+            );
+            const video = paintedFrom(0, 7);
+            video.fb32 = new Uint32Array(FbWidth * FbWidth);
+            video.fb32[0] = 0xff000042;
+            display.onPaint(video, 0, 10, FbWidth, 100);
+            hook.remove();
+            display.onPaint(video, 0, 10, FbWidth, 100);
+            expect(told).toEqual([
+                {
+                    bytes: FbWidth * 625 * 4,
+                    first: 0x42,
+                    width: FbWidth,
+                    height: 625,
+                    minx: 0,
+                    miny: 10,
+                    maxx: FbWidth,
+                    maxy: 100,
+                    fieldCount: 7,
+                    displayed: video.displayedArea(),
+                },
+            ]);
+        });
+
+        it.each([
+            ["a frame the display skips", { frameSkip: 2 }, undefined],
+            ["the debugger's paint of part of a frame", {}, 40],
+        ])("is not told of %s", (_what, options, paintedTo) => {
+            const display = make(options);
+            const hook = vi.fn();
+            display.onFrame(hook);
+            display.onPaint(paintedFrom(), 0, 0, FbWidth, 100, paintedTo);
+            display.onPaint(paintedFrom(), 0, 0, FbWidth, 100);
+            expect(hook).toHaveBeenCalledOnce();
+        });
+
+        it("reports a hook that throws as the page's error, tells the others, and presents the frame", () => {
+            const display = make();
+            const reported = vi.fn();
+            vi.stubGlobal("reportError", reported);
+            const later = vi.fn();
+            display.onFrame(() => {
+                throw new Error("the page's bug");
+            });
+            display.onFrame(later);
+            display.onPaint(paintedFrom(), 0, 0, FbWidth, 100);
+            expect([reported.mock.calls[0][0].message, later.mock.calls.length, animationFrames.pending]).toEqual([
+                "the page's bug",
+                1,
+                1,
+            ]);
+        });
+    });
+
+    describe("the last whole frame's image", () => {
+        const Area = { x: 80, y: 12, width: 640, height: 512, teletext: false };
+        const paintFilled = (display, value, { paintedTo, area = Area } = {}) => {
+            const video = { ...paintedFrom(), displayedArea: () => area };
+            video.fb32.fill(value);
+            video.fb32[Math.max(area?.y ?? 0, 0) * FbWidth + Math.max(area?.x ?? 0, 0)] = value + 1;
+            display.onPaint(video, 0, 0, FbWidth, 625, paintedTo);
+        };
+        const opaque = (value) => (0xff000000 | value) >>> 0;
+
+        it.each([
+            ["the whole frame", false, Area, [FbWidth, 625, opaque(3)]],
+            ["the displayed area", true, Area, [640, 512, opaque(4)]],
+            ["the whole frame, where there is no displayed area", true, null, [FbWidth, 625, opaque(4)]],
+            [
+                "the part in the frame, of an area past its right edge",
+                true,
+                { x: 900, y: 12, width: 200, height: 512 },
+                [124, 512, opaque(4)],
+            ],
+            [
+                "the part in the frame, of an area starting left of it",
+                true,
+                { x: -4, y: 12, width: 640, height: 512 },
+                [636, 512, opaque(4)],
+            ],
+            [
+                "the part in the frame, of an area past its bottom",
+                true,
+                { x: 80, y: 600, width: 640, height: 50 },
+                [640, 25, opaque(4)],
+            ],
+            [
+                "the whole frame, where the area is empty",
+                true,
+                { x: 80, y: 12, width: 0, height: 512 },
+                [FbWidth, 625, opaque(3)],
+            ],
+        ])("is %s, opaque", (_what, displayed, area, expected) => {
+            const display = make();
+            paintFilled(display, 3, { area });
+            const { width, height, data } = display.frameImage({ displayed });
+            expect([width, height, new Uint32Array(data.buffer)[0]]).toEqual(expected);
+        });
+
+        it("stays the last whole frame and its displayed area while the debugger paints part of the next", () => {
+            const display = make();
+            const image = () => {
+                const { width, data } = display.frameImage({ displayed: true });
+                return [width, new Uint32Array(data.buffer)[0]];
+            };
+            paintFilled(display, 3);
+            paintFilled(display, 7, { paintedTo: 40, area: { x: 0, y: 0, width: 320, height: 256 } });
+            const whileStepping = image();
+            paintFilled(display, 9);
+            expect([whileStepping, image()]).toEqual([
+                [640, opaque(4)],
+                [640, opaque(10)],
+            ]);
+        });
+    });
+
     describe("running fast", () => {
         it("moves the skip into the video chip and back out again", () => {
             const display = make();
@@ -349,6 +471,7 @@ describe("Display", () => {
             lineBaseOdd: 6,
             phaseBaseEven: 0.25,
             phaseBaseOdd: 0.75,
+            displayedArea: () => null,
         };
         display.onPaint(from, 0, 0, FbWidth, 8);
         Object.assign(from, {

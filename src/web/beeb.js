@@ -220,6 +220,7 @@ export class Beeb extends EventTarget {
         audioHandler,
         keyboard,
         keyTarget,
+        display,
         onLoadFailure,
         dispose,
     }) {
@@ -230,6 +231,9 @@ export class Beeb extends EventTarget {
         this._keyTarget = keyTarget;
         this.keyboard = new BeebKeyboard({ keyboard, autoBoot, lifetime: this._lifetime });
         this.media = new BeebMedia({ loader, autoBoot, lifetime: this._lifetime });
+        this._display = display;
+        /** The picture: `onFrame(callback)`, the frame hook docs/embedding.md describes. */
+        this.video = { onFrame: (callback) => this._display.onFrame(callback) };
         this.machine = machine;
         this.processor = processor;
         this.model = model;
@@ -458,6 +462,15 @@ export class Beeb extends EventTarget {
 
     pause() {
         this.loop.stop(false);
+    }
+
+    /**
+     * A PNG Blob of the last whole frame, 1024 by 625, or with `displayed` the 6845's displayed area of it (the whole
+     * frame on a machine or frame without one).
+     */
+    async screenshot({ displayed = false } = {}) {
+        this._lifetime.signal.throwIfAborted();
+        return this._unlessDestroyed(this._display.screenshot({ displayed }));
     }
 
     /** Gives the machine the keys as a click on its screen does, and resumes its sound. */

@@ -391,6 +391,7 @@ function assemble({
         audioHandler,
         keyboard,
         keyTarget,
+        display,
         onLoadFailure,
         dispose,
     });

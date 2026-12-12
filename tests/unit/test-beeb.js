@@ -31,6 +31,8 @@ const Text = { text: "PRINT 1\n" };
 const ZippedImage = "tapes/atom/TangledUEFhq.zip";
 // Long enough after a reset for the MOS to have read the ADC.
 const ReadsTheAdcCycles = 4_000_000;
+const FrameCycles = 40_000;
+const BootCycles = 4_000_000;
 
 describe("Beeb", () => {
     afterEach(teardownDom);
@@ -245,6 +247,20 @@ describe("Beeb", () => {
             call(beeb);
             expect(loop.isRunning()).toBe(running);
             expect(resume).toHaveBeenCalledTimes(resumes);
+        });
+
+        it("tells a frame hook of each whole frame the machine paints", async () => {
+            const { beeb, processor } = parts;
+            await beeb.initialise();
+            processor.execute(BootCycles);
+            const fields = [];
+            beeb.video.onFrame(({ fieldCount, width, height }) => fields.push([fieldCount, width, height]));
+            processor.execute(FrameCycles * 2);
+            const [first] = fields[0];
+            expect(fields).toEqual([
+                [first, 1024, 625],
+                [first + 1, 1024, 625],
+            ]);
         });
 
         describe("the keyboard", () => {
@@ -630,9 +646,17 @@ describe("Beeb", () => {
                 ["loading a disc's bytes", ({ beeb }) => beeb.media.loadDisc({ name: "a.ssd", bytes: ssdImage() })],
                 ["loading a tape", ({ beeb }) => beeb.media.loadTape("Welcome.uef")],
                 ["loading BASIC", ({ beeb }) => beeb.media.loadBasic({ text: "PRINT 1" })],
+                ["a screenshot", ({ beeb }) => beeb.screenshot()],
             ])("%s rejects with an AbortError", async (_name, call) => {
                 parts.beeb.destroy();
                 await expect(call(parts)).rejects.toMatchObject({ name: "AbortError" });
+            });
+
+            it("rejects a screenshot still being encoded with an AbortError", async () => {
+                vi.spyOn(parts.display, "screenshot").mockReturnValue(new Promise(() => {}));
+                const screenshot = parts.beeb.screenshot();
+                parts.beeb.destroy();
+                await expect(screenshot).rejects.toMatchObject({ name: "AbortError" });
             });
         });
 
