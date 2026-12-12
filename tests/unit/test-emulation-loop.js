@@ -217,6 +217,28 @@ describe("EmulationLoop", () => {
     });
 
     it.each([
+        ["ticks shorter than their period", { tickMs: TickMs - 1 }, "user-blocking"],
+        ["ticks longer than their period", { tickMs: TickMs + 1 }, "user-visible"],
+        ["a late tick that was itself short", { tickMs: 1, lateMs: 5 * TickMs }, "user-blocking"],
+        ["turbo", { tickMs: 2 * TickMs, turbo: true }, "user-blocking"],
+    ])("books the next tick behind the page's own work only when ticks run back to back: %s", (_, setup, priority) => {
+        const loop = started();
+        vi.advanceTimersByTime(TickMs);
+        const postTask = vi.fn();
+        vi.stubGlobal("scheduler", { postTask });
+        if (setup.turbo) loop.toggleFastAsPossible();
+        deps.processor.execute.mockImplementation(() => {
+            vi.advanceTimersByTime(setup.tickMs);
+            return true;
+        });
+        vi.advanceTimersByTime(setup.lateMs ?? 0);
+        loop.tick();
+        vi.advanceTimersByTime(1);
+        loop.tick();
+        expect(postTask.mock.calls.at(-1)[1].priority).toBe(priority);
+    });
+
+    it.each([
         ["going as fast as possible", { turbo: true }, true],
         ["fast tape with the cassette motor running", { fastTape: true, motorOn: true }, true],
         ["the cassette motor running without fast tape", { motorOn: true }, false],
