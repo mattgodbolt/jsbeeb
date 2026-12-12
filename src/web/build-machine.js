@@ -129,8 +129,9 @@ function resolveOptions(options) {
  *
  * `dispose()` removes its listeners on the page, the keyboard target and the monitor; lets go of a pointer lock and the
  * microphone; closes its audio contexts, unless they are a shared `sound.audio`'s, which the page closes; clears its
- * timers, a paste being typed and the canvas's GL objects; puts back the canvas if a 2D copy took its place; stops its
- * speech; and falls silent, so a load or set-up still in flight puts nothing in and says nothing. A build that throws
+ * timers, a paste being typed and the canvas's GL objects; puts back the canvas if a 2D copy took its place and no
+ * other machine is on that; stops its speech; and falls silent, so a load or set-up still in flight puts nothing in
+ * and says nothing. A build that throws
  * part way releases what it had built before the error goes on.
  *
  * Only `canvas` and `model` are needed. Each group's options are optional, null is the same as leaving one out, and a

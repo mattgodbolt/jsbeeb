@@ -82,6 +82,9 @@ await beeb.keyboard.type("RUN\n");
     signal's reason, as `fetch` does; once it has resolved the page owns the `Beeb`, and the signal does nothing.
   - `display.crop`, `{ left, top, right, bottom }` in framebuffer pixels, leaves those off the picture and the canvas.
     `beeb.video.crop` changes it.
+  - `display.replaceCanvas` lets a machine put a copy of the canvas in its place when WebGL fails having already
+    claimed the element; without it `createBeeb` rejects. Find the canvas in the document again before building the
+    next machine on it. The first canvas goes back once the last machine on the copy is destroyed.
   - It rejects, having destroyed what it built, when a ROM will not load. A disc or tape that fails does not stop it;
     that is a `mediaerror`.
   - With `start: false`, a machine already drawing on the same canvas in the same display mode carries on

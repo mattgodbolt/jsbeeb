@@ -663,6 +663,10 @@ describe("AudioHandler", () => {
 
         handler.setMutedByPage(false);
         expect(resume).toHaveBeenCalledTimes(2);
+
+        handler.dispose();
+        handler.setMutedByPage(false);
+        expect(resume).toHaveBeenCalledTimes(2);
     });
 
     it("says no state when there is no audio at all, gives why as its failure, and is ready as unavailable", async () => {
