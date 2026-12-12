@@ -28,6 +28,7 @@ import { cycleCount } from "./lockstep.js";
 import { FramesPerSecond } from "./emulation-tick.js";
 import { FsStore } from "./vdfs-fs-store.js";
 import { assertSnapshotFits, createSnapshot, reloadSnapshotDiscs, restoreSnapshot, snapshotMedia } from "./snapshot.js";
+import { SessionKeyboard, SessionMedia, embeddedDisc } from "./session-facets.js";
 
 // BBC framebuffer is 1024×625 pixels
 const FB_WIDTH = 1024;
@@ -166,6 +167,9 @@ export class MachineSession {
         this._history = null;
         this._historySizes = { recent: 0, seconds: 0 };
         this._historyRings = [];
+
+        this.keyboard = new SessionKeyboard(this);
+        this.media = new SessionMedia(this);
     }
 
     /** Load ROMs and hardware; call once before anything else */
@@ -908,17 +912,21 @@ export class MachineSession {
     }
 
     async _resolveDisc(ref, layout) {
-        const resolved = await this.mediaResolver().resolve("disc", ref);
-        const { data, ignored } = resolved;
+        const { name, data, ignored } = await this._resolveMedia("disc", ref);
         const isHostFile = splitImage(ref).schema === "file";
+        return {
+            disc: isHostFile ? embeddedDisc(name, data, layout) : fdc.discFor(name, data, undefined, layout),
+            name,
+            ignored,
+        };
+    }
+
+    /** Resolves `ref` to `{ name, data, ignored }`. A `file:` URL's name is decoded, to match the name on disk. */
+    async _resolveMedia(kind, ref) {
+        const resolved = await this.mediaResolver().resolve(kind, ref);
         // The resolver names a file by its URL's last segment, still percent-encoded; a zip's image keeps its own name.
-        const urlNamed = isHostFile && resolved.name === new URL(ref).pathname.split("/").pop();
-        const name = urlNamed ? basename(fileURLToPath(ref)) : resolved.name;
-        const disc = fdc.discFor(name, data, undefined, layout);
-        // A file on this computer means nothing to the page, so a save file carries its bytes, copied out of the
-        // Buffer the resolver gives, whose own toJSON would win over snapshotToJSON's encoding.
-        if (isHostFile) disc.setOriginalImage(new Uint8Array(data));
-        return { disc, name, ignored };
+        const urlNamed = splitImage(ref).schema === "file" && resolved.name === new URL(ref).pathname.split("/").pop();
+        return urlNamed ? { ...resolved, name: basename(fileURLToPath(ref)) } : resolved;
     }
 
     _putDisc(drive, disc, ref) {
