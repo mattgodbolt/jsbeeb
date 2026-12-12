@@ -545,17 +545,14 @@ describe("AudioHandler", () => {
             ]);
         });
 
-        it("builds a silent machine on one the page has closed, the Music 5000 included", async () => {
+        it("builds a silent machine on one that the page has closed, the Music 5000 included", async () => {
             const shared = createAudio();
             shared.close();
             const handler = makeHandler({ audio: shared, hasMusic5000: true });
             shared.close();
-            await handler.ready;
-            expect([contexts.length, contexts[0].close.mock.calls.length, handler.audioContextM5000]).toEqual([
-                1,
-                1,
-                null,
-            ]);
+            await expect(handler.ready).resolves.toBe("unavailable");
+            expect(handler.failure).toBe("The page closed its audio");
+            expect([contexts.length, worklets.length, contexts[0].close.mock.calls.length]).toEqual([1, 0, 1]);
         });
 
         it("asks again for a module that failed to load for an earlier machine", async () => {
@@ -583,7 +580,7 @@ describe("AudioHandler", () => {
             resume(contexts[1]);
             shared.close();
 
-            const closed = ["failed", "the page closed its audio"];
+            const closed = ["failed", "The page closed its audio"];
             const expected = [["running", undefined], ["suspended", undefined], ["running", undefined], closed, closed];
             expect([said, withoutBoard]).toEqual([expected, expected]);
         });
@@ -609,7 +606,7 @@ describe("AudioHandler", () => {
         expect(states).toEqual([]);
         expect(handler.failure).toBe("This browser has no Web Audio");
         const { state, reason } = createAudio();
-        expect([state, reason]).toEqual(["failed", "this browser has no Web Audio"]);
+        expect([state, reason]).toEqual(["failed", "This browser has no Web Audio"]);
         await expect(handler.ready).resolves.toBe("unavailable");
     });
 

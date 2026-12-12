@@ -29,7 +29,7 @@ export function stubAudioContext() {
 /**
  * Stubs Web Audio with contexts that decode only RIFF and ID3 data, and worklet nodes that keep what is posted to
  * them. `addModule` stands in for each context's worklet's; without `hasWorklet` there is no worklet API at all.
- * Contexts start in `state`, as a browser's do before a click allows them to run.
+ * Contexts start in `state`, as browser contexts do before a click allows them to run.
  * @returns {{ contexts: object[], worklets: object[] }} every context and worklet node made from here on
  */
 export function stubWebAudio({ hasWorklet = true, addModule = async () => {}, state = "running" } = {}) {

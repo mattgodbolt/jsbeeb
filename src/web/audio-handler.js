@@ -71,9 +71,9 @@ export class BeebAudio extends EventTarget {
 
     /** Why the state is `failed`. */
     get reason() {
-        if (this._closed) return "the page closed its audio";
-        if (!this.context && !this.noWorklet) return "this browser has no Web Audio";
-        return this.state === AudioState.failed ? "its audio context was closed" : undefined;
+        if (this._closed) return "The page closed its audio";
+        if (!this.context && !this.noWorklet) return "This browser has no Web Audio";
+        return this.state === AudioState.failed ? "Its audio context was closed" : undefined;
     }
 
     /** The Music 5000's context, at the board's own sample rate, made when a machine first fits one. */
@@ -174,7 +174,7 @@ export class AudioHandler {
         }
         this._ownsAudio = !muted && !audio;
         this.audio = muted ? null : (audio ?? new BeebAudio());
-        this.audioContext = this.audio?.context ?? null;
+        this.audioContext = this.audio && this.audio.state !== AudioState.failed ? this.audio.context : null;
         this._checkStatus = () => this.checkStatus();
         this._jsAudioNode = null;
         let setup = Promise.resolve();
@@ -198,7 +198,7 @@ export class AudioHandler {
                 this._audioUnavailable(error),
             );
         } else {
-            if (this.audio && !this.audio.noWorklet) this.failure = "This browser has no Web Audio";
+            if (this.audio && !this.audio.noWorklet) this.failure = this.audio.reason;
             if (this.audio?.noWorklet) {
                 this.noAudio = true;
                 console.log("Unable to initialise audio: no audio worklet API");
