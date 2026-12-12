@@ -371,6 +371,10 @@ describe("MachineSession CMOS", () => {
 });
 
 describe("MachineSession fittings", () => {
+    // Two Masters compared must read the same time from the host's clock, which theirs follow.
+    beforeEach(() => vi.spyOn(Date, "now").mockReturnValue(Date.UTC(1986, 0, 1)));
+    afterEach(() => vi.restoreAllMocks());
+
     async function initialised(model, opts) {
         const session = new MachineSession(model, opts);
         await session.initialise();

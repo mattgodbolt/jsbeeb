@@ -1464,6 +1464,11 @@ describe("MachineSession history", () => {
 
 describe("MachineSession inspectHardware", () => {
     const BbcDevices = ["sysvia", "uservia", "crtc", "ula", "sound", "fdc", "acia", "serial", "adc", "paging"];
+    const WallClockMs = Date.UTC(1986, 0, 1);
+
+    // The Master's clock chip follows the host's clock, which must not tick between two reads a test compares.
+    beforeEach(() => vi.spyOn(Date, "now").mockReturnValue(WallClockMs));
+    afterEach(() => vi.restoreAllMocks());
 
     it.each([
         ["B-DFS1.2", {}, BbcDevices],
@@ -1511,11 +1516,6 @@ describe("MachineSession inspectHardware", () => {
     describe("changes nothing the machine does", () => {
         const RunCycles = 3 * CyclesPerSecond;
         const InspectEveryCycles = 9973;
-        const WallClockMs = Date.UTC(1986, 0, 1);
-
-        // Both runs read the Master's clock at the same time of day.
-        beforeEach(() => vi.spyOn(Date, "now").mockReturnValue(WallClockMs));
-        afterEach(() => vi.restoreAllMocks());
 
         async function runWithKeyHeld(model, opts, inspect) {
             const session = await bootedSession(model, opts);
