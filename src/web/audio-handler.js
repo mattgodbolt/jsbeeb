@@ -407,7 +407,7 @@ export class AudioHandler {
 
     /** Does nothing while the page mutes the sound, so that a page may keep its context suspended then. */
     async tryResume() {
-        if (this.mutedByPage) return;
+        if (this.mutedByPage || this.disposed) return;
         await this.audio?.resume();
     }
 

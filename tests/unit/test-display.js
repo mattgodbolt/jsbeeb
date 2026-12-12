@@ -155,15 +155,17 @@ describe("Display", () => {
         expect(holder.childNodes).toHaveLength(1);
     });
 
-    it("leaves the copy in place when disposed, where the next display is already on it", () => {
+    it("leaves the copy in place while the next display is on it, which puts the first canvas back", () => {
         const holder = failWebGl();
         const last = onFailedWebGl({ replaceCanvas: true });
         const copy = last.screenCanvas;
-        onFailedWebGl({ screenCanvas: copy, replaceCanvas: true });
+        const next = onFailedWebGl({ screenCanvas: copy, replaceCanvas: true });
 
         last.dispose();
-
         expect([...holder.childNodes]).toEqual([copy]);
+
+        next.dispose();
+        expect([...holder.childNodes]).toEqual([screenCanvas]);
     });
 
     it("leaves the canvas in place and fails, where WebGL failed and it may not put a copy there", () => {
