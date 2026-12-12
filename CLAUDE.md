@@ -178,10 +178,14 @@ nobody asked.
 ### Git Workflow
 
 - When creating branches with Claude, use the `claude/` prefix (e.g., `claude/fix-esm-import-error`)
-- Every comment, review, issue and pull request description Claude writes starts with a first line saying it is from
-  Claude, before anything else: `*Claude here, writing on behalf of real-life human Matt.*`. Whether the author is a
-  person or a bot is context a reader needs before reading on (see mattgodbolt/owlet-editor#423). Commit messages are
-  not covered
+- This bullet is for Claude Code (and any subagent it starts) when it posts to GitHub through Matt's own login, with
+  `gh` or a token in the session. Such a post looks like Matt wrote it, so every comment, review, issue and pull
+  request description starts with a first line saying otherwise, before anything else:
+  `*Claude here, writing on behalf of real-life human Matt.*` (see mattgodbolt/owlet-editor#423). Commit messages are
+  not covered.
+- That line is not for anyone else. Other tools that read this file (Copilot's code review, other bots, CI helpers)
+  post under their own account, which already says who they are. They are not Claude and are not writing on Matt's
+  behalf, so they must not use this line, and must not sign as Claude or as Matt.
 
 ### Local Review
 
