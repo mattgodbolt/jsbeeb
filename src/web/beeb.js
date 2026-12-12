@@ -295,7 +295,10 @@ export class Beeb extends EventTarget {
         if (this.processor.debugInstruction.stopped) this.loop.stop(true);
     }
 
-    /** Runs the machine and its sound. Browsers block sound until a click or key press, so call it from one. */
+    /**
+     * Runs the machine and its sound. Call this from a click or key handler: browsers block sound until the user
+     * interacts with the page.
+     */
     start() {
         if (this.destroyed) return;
         this.loop.go();
