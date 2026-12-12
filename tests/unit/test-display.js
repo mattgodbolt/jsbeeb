@@ -395,6 +395,20 @@ describe("Display", () => {
             expect([minx, miny, maxx, maxy]).toEqual(expected);
         });
 
+        it("places a point on the canvas where it would be without the crop", () => {
+            const display = make({ crop });
+            display.onPaint({ ...paintedFrom(), teletextMode: false }, 80, 12, 976, 612);
+            expect(display.uncroppedPoint({ x: 0, y: 1 })).toEqual({ x: 115 / 896, y: 570 / 600 });
+        });
+
+        it.each([
+            [{ left: -1 }, "whole number of pixels"],
+            [{ left: "10" }, "whole number of pixels"],
+            [{ left: 500, right: 500 }, "leaves no picture"],
+        ])("refuses %j", (crop, message) => {
+            expect(() => make({ crop })).toThrow(message);
+        });
+
         it("makes the canvas smaller by as much", () => {
             const { canvasWidth, canvasHeight } = make({ crop }).filterClass.getDisplayConfig();
             expect([screenCanvas.width, screenCanvas.height]).toEqual([canvasWidth - 245, canvasHeight - 75]);
@@ -404,16 +418,18 @@ describe("Display", () => {
     it("puts the last whole frame back over a paint down to the beam", () => {
         const display = make();
         const paint = (value, paintedTo) => {
-            const video = paintedFrom();
+            const video = { ...paintedFrom(), lineBaseEven: value };
             video.fb32.fill(value);
+            video.lineGrid.fill(value);
             display.onPaint(video, 0, 0, FbWidth, 625, paintedTo);
         };
         paint(3);
         paint(7, 40);
         expect(fakeCanvas.fb32[0]).toBe(7);
         display.showWholeFrame();
-        expect(fakeCanvas.fb32[0]).toBe(3);
-        expect(animationFrames.pending).toBe(1);
+        display.present();
+        const { lineGrid, lineBaseEven } = lastPainted();
+        expect([fakeCanvas.fb32[0], lineGrid[0], lineBaseEven]).toEqual([3, 3, 3]);
     });
 
     describe("the last whole frame's image", () => {

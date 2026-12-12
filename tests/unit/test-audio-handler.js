@@ -179,10 +179,12 @@ describe("AudioHandler", () => {
             ]);
         });
 
-        it("stays silent while silenced, whatever the machine does, and is heard again after", () => {
-            const handler = makeHandler();
-            const gains = [];
-            const note = () => gains.push(handler.masterGain.gain.value);
+        it("stays silent while silenced, whatever the machine does, and is heard again after", async () => {
+            const handler = makeHandler({ hasMusic5000: true });
+            const posted = await chipPosts();
+            const music5000 = await worklet("music5000");
+            for (const context of contexts) context.state = "running";
+            const heard = [];
             for (const change of [
                 () => handler.unmute(),
                 () => handler.setSilenced(true),
@@ -193,9 +195,15 @@ describe("AudioHandler", () => {
                 () => handler.setSilenced(false),
             ]) {
                 change();
-                note();
+                const before = music5000.port.posted.length;
+                handler._onBufferMusic5000(new Float32Array(2));
+                heard.push([
+                    handler.masterGain.gain.value === 1,
+                    posted.findLast(({ command }) => command === "setEnabled").enabled,
+                    music5000.port.posted.length > before,
+                ]);
             }
-            expect(gains).toEqual([1, 0, 0, 0, 1, 0, 0]);
+            expect(heard).toEqual([true, false, false, false, true, false, false].map((on) => [on, on, on]));
         });
 
         it("tells a worklet built after a mute that it starts muted", async () => {

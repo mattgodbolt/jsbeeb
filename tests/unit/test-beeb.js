@@ -272,11 +272,60 @@ describe("Beeb", () => {
             expect(beeb.memory.peek(0x7c00 + 41)).toBe("B".charCodeAt(0));
         });
 
+        it.each([
+            ["pause", false],
+            ["start", true],
+            ["destroy", false],
+        ])("cuts run() short when a frame hook calls %s()", async (method, runsOn) => {
+            const { beeb } = parts;
+            let cutAt;
+            const hook = beeb.video.onFrame(() => {
+                hook.remove();
+                cutAt = beeb.cycles;
+                beeb[method]();
+            });
+            const { completed } = await beeb.run(FrameCycles * 100);
+            expect([completed, beeb.running]).toEqual([false, runsOn]);
+            expect(beeb.cycles - cutAt).toBeLessThan(2 * FrameCycles);
+        });
+
+        it("rejects run() if the emulator throws", async () => {
+            const { beeb } = parts;
+            const hook = beeb.debug.onInstruction(() => {
+                throw new Error("a fault");
+            });
+            await expect(beeb.run(FrameCycles)).rejects.toThrow("a fault");
+            hook.remove();
+            expect((await beeb.run(100)).cyclesRun).toBeLessThan(200);
+        });
+
+        it("runs silently even before it is first started, and mutes and unmutes", async () => {
+            const { beeb, audioHandler } = parts;
+            const { gain } = audioHandler.masterGain;
+            await beeb.run(FrameCycles);
+            const whileRun = gain.value;
+            beeb.start();
+            const started = gain.value;
+            beeb.sound.muted = true;
+            expect([whileRun, started, gain.value, beeb.sound.muted]).toEqual([0, 1, 0, true]);
+            beeb.sound.muted = false;
+            expect(gain.value).toBe(1);
+            beeb.pause();
+        });
+
+        it("crops the picture as asked, and refuses an unknown side", () => {
+            const { screenCanvas, dispose } = built({ display: { crop: { left: 115, right: 130 } } });
+            expect(screenCanvas.width).toBe(896 - 245);
+            dispose();
+            expect(() => built({ display: { crop: { x: 1 } } })).toThrow("Unknown display.crop options: x");
+        });
+
         it("stops run() short at a breakpoint, and refuses it while running", async () => {
             const { beeb, processor } = parts;
             const hook = processor.debugInstruction.add(() => true);
             expect((await beeb.run(FrameCycles)).completed).toBe(false);
             hook.remove();
+            expect((await beeb.run(100)).cyclesRun).toBeLessThan(200);
             beeb.start();
             expect(beeb.running).toBe(true);
             await expect(beeb.run(FrameCycles)).rejects.toThrow("run() needs the machine paused");

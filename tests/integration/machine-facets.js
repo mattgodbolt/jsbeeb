@@ -6,6 +6,7 @@ import { BootTimeout, bootedSession } from "../helpers/machine-session.js";
 const Program = 0x2000;
 const Andy = { bank: "andy" };
 const Stop = 2_000_000;
+const Screen = 0x7f00;
 
 const callProgram = async (session, code) => {
     session.memory.write(Program, code);
@@ -49,6 +50,19 @@ describe.each(["B-DFS1.2", "Master"])("the facets of a %s", (model) => {
         const { a, x, y, pc, p } = session.registers();
         expect({ a, x, y, pc, p }).toEqual({ a: 0x42, x: 7, y: before.y, pc: before.pc, p: before.p });
         expect(() => session.setRegisters({ sp: 1 })).toThrow("Unknown registers: sp");
+    });
+
+    it("stops at a breakpoint set on the address `pc` is moved to", async () => {
+        const Elsewhere = Program + 0x100;
+        session.memory.write(Elsewhere, [0x60]);
+        const ids = [Program, Elsewhere].map((at) => session.addBreakpoint("execute", at));
+        await callProgram(session, [0x60]);
+        session.setRegisters({ pc: Elsewhere });
+        session.resetBreakpointHits?.();
+        await session.runFor(Stop);
+        expect([session.hitBreakpoint()?.id, session.registers().pc]).toEqual([ids[1], Elsewhere]);
+        ids.forEach((id) => session.removeBreakpoint(id));
+        await session.runFor(Stop);
     });
 
     it("tells of instructions, writes and interrupts until removed", async () => {
@@ -119,6 +133,28 @@ describe("a Master's paged memory", () => {
         expect(session.pagingState()).toEqual(before);
     });
 
+    it("reaches the RAM asked for even when stopped in the VDU driver, which sees the screen", async () => {
+        const { memory } = session;
+        await session.type("MODE 129");
+        await session.runFor(Stop);
+        memory.write(Screen, [0x11], { shadow: false });
+        memory.write(Screen, [0x22], { shadow: true });
+        const inVduDriver = session.addBreakpoint("execute", 0xc000, { end: 0xdfff });
+        await session.type('PRINT "X"');
+        if (!session.hitBreakpoint()) await session.runFor(Stop);
+        expect(session.registers().pc >>> 13).toBe(6);
+        for (const [shadow, value] of [
+            [false, 0x11],
+            [true, 0x22],
+        ]) {
+            expect([memory.read(Screen, 1, { shadow })[0], memory.peek(Screen, { shadow })]).toEqual([value, value]);
+            memory.write(Screen, [value + 1], { shadow });
+            expect(memory.peek(Screen, { shadow })).toBe(value + 1);
+        }
+        session.removeBreakpoint(inVduDriver);
+        await session.runFor(Stop);
+    });
+
     it("shows shadow RAM in a shadow mode, with the mode's screen size and palette", async () => {
         await session.type("MODE 129");
         await session.runFor(Stop);
@@ -169,6 +205,8 @@ describe("an Atom's facets", () => {
                 session.sound.state(),
             ]).toEqual([[], null, null, null]);
             expect(() => session.sound.capture()).toThrow("An Atom has no sound chip");
+            expect(() => session.memory.peek(0x8000, { bank: 3 })).toThrow("An Atom has no sideways banks");
+            expect(() => session.memory.write(0x8000, [1], { bank: 3 })).toThrow("An Atom has no sideways banks");
             session.destroy();
         },
         BootTimeout,

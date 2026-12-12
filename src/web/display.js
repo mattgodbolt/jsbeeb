@@ -34,6 +34,7 @@ const FrameWidth = 1024;
 const FrameHeight = 625;
 // How far right of a bitmap mode's picture teletext's lands.
 const TeletextShift = 16;
+const NoCrop = Object.freeze({ left: 0, top: 0, right: 0, bottom: 0 });
 const WholeFrame = Object.freeze({ x: 0, y: 0, width: FrameWidth, height: FrameHeight });
 // Rows the video chip never painted are zero, which a PNG would show as transparent.
 const Opaque = 0xff000000;
@@ -52,9 +53,21 @@ function insideFrame(area) {
  * What is left of the painted `extent` once the framebuffer pixels `crop` gives are taken off each side. In teletext
  * it moves right with the picture, as far as there is picture to move into.
  */
-function cropped({ minx, miny, maxx, maxy }, { left = 0, top = 0, right = 0, bottom = 0 }, teletext) {
+function cropped({ minx, miny, maxx, maxy }, { left, top, right, bottom }, teletext) {
     const shift = teletext ? Math.min(TeletextShift, right) : 0;
     return { minx: minx + left + shift, miny: miny + top, maxx: maxx - right + shift, maxy: maxy - bottom };
+}
+
+/** `crop` with each side given, having checked them. */
+function checkedCrop(crop, { canvasWidth, canvasHeight }) {
+    const { left = 0, top = 0, right = 0, bottom = 0, ...unknown } = crop;
+    if (Object.keys(unknown).length)
+        throw new Error(`Unknown display.crop options: ${Object.keys(unknown).join(", ")}`);
+    const sides = { left, top, right, bottom };
+    if (!Object.values(sides).every((side) => Number.isInteger(side) && side >= 0))
+        throw new Error("Each side of display.crop must be a whole number of pixels, 0 or more");
+    if (left + right >= canvasWidth || top + bottom >= canvasHeight) throw new Error("display.crop leaves no picture");
+    return sides;
 }
 
 /**
@@ -87,12 +100,12 @@ export class Display {
         this.fieldMs = 1000 / (model.isAtom ? 60 : 50);
         this.frames = 0;
         this.frameSkip = frameSkip;
-        this.crop = crop;
         this._frameListeners = new Set();
         // The last whole frame, kept while the debugger paints part of the next over it, and where its displayed area
         // landed, which the chip has moved on from by the time it paints that part.
         this._heldFrame = null;
         this._frameArea = null;
+        this._uncropped = null;
         this.paintMsThisTick = 0;
         this.presentMsMax = 0;
         this.presentScheduled = false;
@@ -106,6 +119,7 @@ export class Display {
         this.filterClass = canvasLib.getFilterForMode(mode);
         // Each mode says how many pixels it wants to draw into. Set this before
         // creating the context, which fixes its initial viewport.
+        this.crop = crop && checkedCrop(crop, this.filterClass.getDisplayConfig());
         this.sizeCanvasFor(this.filterClass);
         this.canvas = makeCanvas(screenCanvas, this.filterClass);
         this.givenCanvas = screenCanvas;
@@ -189,10 +203,12 @@ export class Display {
             this._heldFrame = null;
             this._frameArea = Object.freeze(video.displayedArea());
         } else {
-            this._heldFrame ??= this.canvas.fb32.slice();
+            const { lineGrid, ...drawn } = this.pendingFrame;
+            this._heldFrame ??= { pixels: this.canvas.fb32.slice(), lineGrid: lineGrid.slice(), drawn };
         }
         this.canvas.fb32.set(video.fb32.subarray(miny * FrameWidth, paintedTo * FrameWidth), miny * FrameWidth);
         this.pendingFrame.lineGrid.set(video.lineGrid.subarray(miny, paintedTo), miny);
+        this._uncropped = { minx, miny, maxx, maxy };
         const shown = this.crop ? cropped({ minx, miny, maxx, maxy }, this.crop, video.teletextMode) : null;
         Object.assign(this.pendingFrame, {
             minx,
@@ -242,10 +258,24 @@ export class Display {
         return { remove: () => this._frameListeners.delete(callback) };
     }
 
+    /** Where a point on the canvas would be on one without the crop, each being fractions of the way across and down. */
+    uncroppedPoint({ x, y }) {
+        if (!this.crop || !this._uncropped) return { x, y };
+        const shown = this.pendingFrame;
+        const { minx, miny, maxx, maxy } = this._uncropped;
+        return {
+            x: (shown.minx + x * (shown.maxx - shown.minx) - minx) / (maxx - minx),
+            y: (shown.miny + y * (shown.maxy - shown.miny) - miny) / (maxy - miny),
+        };
+    }
+
     /** Puts back the last whole frame, if a paint down to the beam is over it. */
     showWholeFrame() {
         if (!this._heldFrame) return;
-        this.canvas.fb32.set(this._heldFrame);
+        const { pixels, lineGrid, drawn } = this._heldFrame;
+        this.canvas.fb32.set(pixels);
+        this.pendingFrame.lineGrid.set(lineGrid);
+        Object.assign(this.pendingFrame, drawn);
         this._heldFrame = null;
         this.pendingFrame.fields = this.fieldsSincePresent = MaxDecayFields;
         this._presentSoon();
@@ -279,7 +309,7 @@ export class Display {
      * inside the frame, the whole frame where there is none.
      */
     frameImage({ displayed = false } = {}) {
-        const pixels = this._heldFrame ?? this.canvas.fb32;
+        const pixels = this._heldFrame?.pixels ?? this.canvas.fb32;
         const { x, y, width, height } = (displayed && insideFrame(this._frameArea)) || WholeFrame;
         const data = new Uint8ClampedArray(width * height * 4);
         const words = new Uint32Array(data.buffer);
@@ -359,7 +389,7 @@ export class Display {
 
     sizeCanvasFor(filterClass) {
         const { canvasWidth, canvasHeight } = filterClass.getDisplayConfig();
-        const { left = 0, top = 0, right = 0, bottom = 0 } = this.crop ?? {};
+        const { left, top, right, bottom } = this.crop ?? NoCrop;
         const width = canvasWidth - left - right;
         const height = canvasHeight - top - bottom;
         if (this.screenCanvas.width === width && this.screenCanvas.height === height) return;

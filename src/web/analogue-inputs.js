@@ -55,6 +55,7 @@ export class AnalogueInputs extends EventTarget {
      * @param {object} options
      * @param {object} options.processor - the machine whose ADC and touchscreen the inputs feed
      * @param {HTMLCanvasElement} options.screenCanvas - the screen, which mouse positions are measured across
+     * @param {(point: {x: number, y: number}) => {x: number, y: number}} [options.uncroppedPoint] - as Display's
      * @param {HTMLElement} options.monitor - the element whose mouse events reach the machine, the screen or around it
      * @param {HTMLElement | Document} options.keyTarget - where keys are listened for. Given the document or the body,
      *   every mouse event on the monitor blurs any focused field; given another element, a press focuses it and blurs
@@ -65,7 +66,17 @@ export class AnalogueInputs extends EventTarget {
      * @param {(state: string, reason?: string) => void} options.onMicrophone - told how turning the microphone on went,
      *   a MicrophoneState
      */
-    constructor({ processor, screenCanvas, monitor, keyTarget, getGamepads, audioHandler, onNotice, onMicrophone }) {
+    constructor({
+        processor,
+        screenCanvas,
+        uncroppedPoint = (point) => point,
+        monitor,
+        keyTarget,
+        getGamepads,
+        audioHandler,
+        onNotice,
+        onMicrophone,
+    }) {
         super();
         this.processor = processor;
         this.onNotice = onNotice;
@@ -86,7 +97,8 @@ export class AnalogueInputs extends EventTarget {
         this.listeners = new AbortController();
         const { signal } = this.listeners;
         const amxMouseInput = (this.amxMouseInput =
-            processor.amxMouse && new AmxMouseInput({ mouse: processor.amxMouse, target: monitor, screenCanvas }));
+            processor.amxMouse &&
+            new AmxMouseInput({ mouse: processor.amxMouse, target: monitor, screenCanvas, uncroppedPoint }));
         const screenPoint = (evt) => calculateMouseCoordinates(evt, screenCanvas.getBoundingClientRect());
         const taken = (mouseEvent, { x, y }) => !this.dispatchEvent(new ScreenClickEvent({ x, y, mouseEvent }));
         const keysAreOnPage = keysOnPage(keyTarget);
@@ -104,7 +116,10 @@ export class AnalogueInputs extends EventTarget {
             amxMouseInput?.onMouseEvent(evt);
 
             // Handle touchscreen
-            if (processor.touchScreen) processor.touchScreen.onMouse(x, y, evt.buttons);
+            if (processor.touchScreen) {
+                const touched = uncroppedPoint({ x, y });
+                processor.touchScreen.onMouse(touched.x, touched.y, evt.buttons);
+            }
 
             // Handle mouse joystick if enabled
             if (this.mouseJoystick && this.mouseJoystickSource.isEnabled()) {

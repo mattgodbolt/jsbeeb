@@ -99,7 +99,7 @@ await beeb.keyboard.type("RUN\n");
     `loadSnapshot` in flight and falls silent. A second call does nothing.
   - `model`, `lights` (a Set of `Light`), and `processor`, an escape hatch with no promise.
   - `running`, whether it is started; `run(cycles)`, which runs a paused machine that far at once and silently, and
-    resolves with `{ cyclesRun, completed }`; `cycles`, the emulated cycles since power-on; and `registers()` and
+    resolves with `{ cyclesRun, completed }`, or rejects if the emulator throws; `cycles`, the emulated cycles since power-on; and `registers()` and
     `setRegisters(values)`, for `pc`, `a`, `x`, `y`, `s` and `p`.
 - Facets:
   - `keyboard`: `type(text)` resolves when the last key is up, and rejects with an `AbortError` when cancelled,
@@ -178,10 +178,10 @@ await beeb.keyboard.type("RUN\n");
     sees. `peek` can be passed on by itself, as `jsbeeb/basic` takes it.
   - `banks()` gives each sideways bank as `{ bank, holds }`; `bankAt(address)` is the bank paged in there; and
     `bankPagedBy(number)` the bank that writing `number` to ROMSEL pages in.
-- `debug`: `onInstruction(pc)`, `onWrite(address, value, pc)` and `onInterrupt(kind, returnsTo)` each take a listener
+- `debug`: `onInstruction(pc, opcode)`, `onWrite(address, value, pc)` and `onInterrupt(kind, returnsTo)` each take a listener
   for those, and return `{ remove }`. The machine runs more slowly while it has any. `disassemble(address, { bytes })`
   gives `{ text, next }`.
-- `sound`: on a `Beeb`, `muted`, which can be changed at any time; on a `MachineSession`, `state()`, the chip's
+- `sound`: on a `Beeb`, `muted`, which can be changed at any time, unless it was built with `sound.muted`, which makes no sound at all; on a `MachineSession`, `state()`, the chip's
   registers, and `capture()`, whose `stop()` gives the bytes written to the chip since.
 
 `Beeb` and `MachineSession` build these from one module, `src/machine-facets.js`.

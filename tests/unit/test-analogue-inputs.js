@@ -184,6 +184,22 @@ describe("AnalogueInputs", () => {
             delete document.exitPointerLock;
         });
 
+        it("moves the mouse and places touches as on an uncropped screen", () => {
+            const rect = { left: 0, top: 0, width: ScreenWidth, height: ScreenWidth };
+            vi.spyOn(deps.screenCanvas, "getBoundingClientRect").mockReturnValue(rect);
+            const moved = (uncroppedPoint) => {
+                deps.uncroppedPoint = uncroppedPoint;
+                const inputs = make();
+                amxMouse.move.mockClear();
+                deps.processor.touchScreen.onMouse.mockClear();
+                send("mousemove", { movementX: 200, clientX: 0 });
+                inputs.dispose();
+                return [amxMouse.move.mock.calls[0][0], deps.processor.touchScreen.onMouse.mock.calls[0][0]];
+            };
+            const [whole] = moved(undefined);
+            expect(moved(({ x, y }) => ({ x: 0.25 + x / 2, y }))).toEqual([whole / 2, 0.25]);
+        });
+
         it("locks the pointer with the first click, which presses nothing, and presses buttons after", () => {
             make();
             send("mousedown", { buttons: 1 });

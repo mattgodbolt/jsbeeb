@@ -36,11 +36,13 @@ export class AmxMouseInput {
      * @param {import("../amx-mouse.js").AmxMouse} options.mouse
      * @param {HTMLElement} options.target - the element the pointer locks to, whose mouse events these are
      * @param {HTMLCanvasElement} options.screenCanvas - the screen, which movements are measured across
+     * @param {(point: {x: number, y: number}) => {x: number, y: number}} [options.uncroppedPoint] - as Display's
      */
-    constructor({ mouse, target, screenCanvas }) {
+    constructor({ mouse, target, screenCanvas, uncroppedPoint = (point) => point }) {
         this.mouse = mouse;
         this.target = target;
         this.screenCanvas = screenCanvas;
+        this.uncroppedPoint = uncroppedPoint;
         this.remainderX = 0;
         this.remainderY = 0;
         this.lockRefused = !target.requestPointerLock;
@@ -125,7 +127,8 @@ export class AmxMouseInput {
     _move(movementX, movementY) {
         const { width } = this.screenCanvas.getBoundingClientRect();
         if (!width) return;
-        const stepsPerPixel = StepsAcrossScreen / width;
+        const shown = this.uncroppedPoint({ x: 1, y: 0 }).x - this.uncroppedPoint({ x: 0, y: 0 }).x;
+        const stepsPerPixel = (StepsAcrossScreen * shown) / width;
         const x = this.remainderX + movementX * stepsPerPixel;
         const y = this.remainderY - movementY * stepsPerPixel;
         const dx = Math.trunc(x);

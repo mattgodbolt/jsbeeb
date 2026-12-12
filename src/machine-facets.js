@@ -1,4 +1,3 @@
-import { cycleCount } from "./lockstep.js";
 import {
     AndyView,
     bankView,
@@ -11,7 +10,7 @@ import {
     SidewaysEnd,
     SidewaysStart,
 } from "./paging.js";
-import { AndyEnd, RomselAndy } from "./6502.js";
+import { RomselAndy } from "./6502.js";
 
 // Bit X of ACCCON: shadow RAM in place of main at &3000 to &7FFF.
 const AccconShadowBit = 4;
@@ -31,8 +30,9 @@ export const Andy = "andy";
 const AsPaged = Object.freeze({});
 
 function requireWhere({ bank, shadow }, model) {
+    if (bank === Andy && !model.isMaster) throw new Error("Only a Master has ANDY");
+    if (bank !== undefined && model.isAtom) throw new Error("An Atom has no sideways banks");
     if (bank !== Andy) requireBank(bank, model);
-    else if (!model.isMaster) throw new Error("Only a Master has ANDY");
     if (shadow && !model.isMaster) throw new Error("Only a Master has shadow RAM");
 }
 
@@ -40,14 +40,19 @@ function requireWhere({ bank, shadow }, model) {
 function withPaging(cpu, { bank, shadow }, run) {
     requireWhere({ bank, shadow }, cpu.model);
     const pagesShadow = shadow !== undefined && cpu.model.isMaster;
-    const { romsel, acccon } = cpu;
+    const { romsel, acccon, memStatOffset } = cpu;
     try {
         if (bank !== undefined) cpu.romSelect(bank === Andy ? romsel | RomselAndy : bank);
-        if (pagesShadow) cpu.writeAcccon(shadow ? acccon | AccconShadowBit : acccon & ~AccconShadowBit);
+        if (pagesShadow) {
+            cpu.writeAcccon(shadow ? acccon | AccconShadowBit : acccon & ~AccconShadowBit);
+            // A Master stopped in its VDU driver sees &3000 to &7FFF by bit E, not X.
+            cpu.memStatOffset = 0;
+        }
         return run();
     } finally {
         if (bank !== undefined) cpu.romSelect(romsel);
         if (pagesShadow) cpu.writeAcccon(acccon);
+        cpu.memStatOffset = memStatOffset;
     }
 }
 
@@ -122,7 +127,7 @@ export class MachineMemory {
     bankAt(address) {
         const cpu = this._cpu;
         if (address < SidewaysStart || address >= SidewaysEnd || cpu.model.isAtom) return null;
-        return cpu.model.isMaster && address < AndyEnd && cpu.romsel & RomselAndy ? Andy : cpu.pagedBank;
+        return cpu.isBankPagedAt(cpu.pagedBank, address) ? cpu.pagedBank : Andy;
     }
 
     /** The bank a program pages in by writing `number` to ROMSEL, as &F4 holds: a Model B may have only four. */
@@ -165,9 +170,9 @@ export class MachineDebug {
         };
     }
 
-    /** Calls `listener(pc)` before each instruction. */
+    /** Calls `listener(pc, opcode)` before each instruction. */
     onInstruction(listener) {
-        return this._listen(this._cpu.debugInstruction, (pc) => listener(pc));
+        return this._listen(this._cpu.debugInstruction, listener);
     }
 
     /**
@@ -181,7 +186,7 @@ export class MachineDebug {
 
     /** Calls `listener(kind, returnsTo)` as each interrupt is taken, `kind` being "irq" or "nmi". */
     onInterrupt(listener) {
-        return this._listen(this._cpu.debugInterrupt, (kind, returnsTo) => listener(kind, returnsTo));
+        return this._listen(this._cpu.debugInterrupt, listener);
     }
 
     /**
@@ -214,8 +219,11 @@ export function setRegistersOf(cpu, values) {
     if (unknown.length) throw new Error(`Unknown registers: ${unknown.join(", ")}`);
     cpu.inputLog?.refuse("the registers being set");
     const { pc, p, ...bytes } = values;
-    for (const [name, value] of Object.entries(bytes)) cpu[name] = value & 0xff;
-    if (pc !== undefined) cpu.pc = pc & 0xffff;
+    for (const [name, value] of Object.entries(bytes)) if (value !== undefined) cpu[name] = value & 0xff;
+    if (pc !== undefined) {
+        cpu.pc = pc & 0xffff;
+        cpu.debugInstruction.forgetStop();
+    }
     if (p !== undefined) cpu.p.setFromByte(p);
 }
 
@@ -236,5 +244,3 @@ export function videoStateOf(cpu) {
         shadow: !!cpu.videoDisplayPage,
     };
 }
-
-export { cycleCount as cyclesOf };

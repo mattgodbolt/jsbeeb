@@ -975,7 +975,7 @@ export class MachineSession {
      * @returns {function(): void} removes the watcher
      */
     onExecute(fn) {
-        return this.debug.onInstruction((pc) => fn(pc)).remove;
+        return this.debug.onInstruction(fn).remove;
     }
 
     /**

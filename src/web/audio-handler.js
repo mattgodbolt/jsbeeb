@@ -411,7 +411,7 @@ export class AudioHandler {
     }
 
     _onBufferMusic5000(buffer) {
-        if (this.audioContextM5000?.state !== "running") return;
+        if (this.audioContextM5000?.state !== "running" || !this._heard) return;
         if (this._music5000workletnode)
             this._music5000workletnode.port.postMessage({ command: "samples", samples: buffer });
     }
@@ -433,8 +433,12 @@ export class AudioHandler {
         this._setGain();
     }
 
+    get _heard() {
+        return this._running && !this.silenced;
+    }
+
     _setGain() {
-        if (this.masterGain) this.masterGain.gain.value = this._running && !this.silenced ? 1 : 0;
+        if (this.masterGain) this.masterGain.gain.value = this._heard ? 1 : 0;
     }
 
     // The emulator is stopping, so no tick will ship its last writes; send them now.
