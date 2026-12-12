@@ -528,7 +528,7 @@ export class MachineSession {
      * not include the OS itself.
      *
      * The CPU multiplier is left out because a state can run at any speed. Sideways ROMs are left out because
-     * snapshot() saves them in the state, and a save file, like the page's, does not check them.
+     * snapshot() saves them in the state, while a save file, like the page's, neither includes nor checks them.
      */
     _fittings() {
         const cpu = this._machine.processor;
