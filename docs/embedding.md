@@ -142,10 +142,31 @@ cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or 
   read-only; `debug` (`onInstruction`, `onRead`, `onWrite`, `onInterrupt`, each returning `{ remove }`); `hardware`
   (`inspect(Device.x)`); and `sound.capture()`.
 
+### Helpers: `jsbeeb/basic`, `jsbeeb/disc` and `jsbeeb/keymap`
+
+Each runs in Node and the browser.
+
+- `jsbeeb/basic`:
+  - `createTokeniser()` resolves with `{ tokenise }`, which turns a program's text into BASIC IV's tokenised form, as a
+    string of bytes. It loads the Master's ROMs: in a page from the `assets` of the last `createBeeb`, or beside the
+    page before one.
+  - `installBasic(tokenised, { readByte, writeByte })` puts that in memory at PAGE, as if it had been typed.
+  - The rest read a running BASIC through `peek`, a function giving the byte at an address as BASIC sees it:
+    `readPointers`, `readVariables`, `readResidentIntegers` and `readReportedError`; `findLine` and `lineHolding`, a
+    program line by its number or by an address in it, and `holds`; and `readWait(processor, line, keywords)`, what the
+    program is waiting for. `basicRom` and `romTitle` read a language ROM's bytes, `basicRom` giving the `keywords` the
+    others take. `LanguageRomNumber`, `ErrorBlockPointer`, `TextPointerBase` and `TextPointerOffset` are addresses in
+    the workspace.
+- `jsbeeb/disc`: `discFor(name, bytes)` makes a disc of an image, its type from the name; `toSsdOrDsd(disc, { force })`
+  gives a disc's bytes as an SSD or DSD; and `DiscLayout`.
+- `jsbeeb/keymap`: `keyCodes`, the host's keys; `BBC` and `ATOM`, each machine's keys as `[column, row]`; and
+  `KeyLayout`.
+
 ### Guarantees
 
-- Kept, with tests: the stable parameters and media forms, the `bbc.godbolt.org` redirect, the exports of `jsbeeb`,
-  `jsbeeb/web`, `jsbeeb/player-client` and `jsbeeb/machine-session` with their types, protocol version 1, and every
+- Kept, with tests: the stable parameters and media forms, the `bbc.godbolt.org` redirect, the exports of `jsbeeb`
+  (but `TestMachine`, which is jsbeeb's own test helper: use `MachineSession`), `jsbeeb/web`, `jsbeeb/basic`,
+  `jsbeeb/disc`, `jsbeeb/keymap`, `jsbeeb/player-client` and `jsbeeb/machine-session` with their types, protocol version 1, and every
   documented snapshot version.
 - Not kept: `jsbeeb/src/*`, `beeb.processor`, a notice's `quietKey` (the site's storage key), tuning and debug
   parameters, cycle-exact replay across versions, the full site's look.
@@ -190,8 +211,8 @@ cyclesRun, stopped }`, where `stopped` is a `StopReason` (a breakpoint, say) or 
   - [x] `MachineSession` on the same facets, with `fittings`, `cmos: { initial }`, `session.model` and the Atom's
         `saveSnapshot()` (the stack from #2066)
 - [ ] Owlet's facets and host clock built, on a `MachineSession` split into a shared part and a Node shell
-- [ ] Public exports for the helpers Owlet imports from `jsbeeb/src` (BASIC, disc, models, keymap, test machine;
-      #1958), added to the kept exports
+- [x] Public exports for the helpers Owlet and jsbeeb-mcp import from `jsbeeb/src` (BASIC, disc, models, keymap;
+      #1958 and #2062), added to the kept exports, with `MachineSession` in place of the test machine
 - [ ] Types, plus a test that snapshots the public API
 - [ ] Consumer test: `npm pack` into `examples/embed-vite`, build, boot two machines, destroy one
 - [ ] Leak test: create and destroy many times

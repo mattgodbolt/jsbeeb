@@ -21,6 +21,9 @@
     ".": "./src/index.js",
     "./machine-session": "./src/machine-session.js",
     "./web": "./src/web/index.js",
+    "./basic": "./src/exports/basic.js",
+    "./disc": "./src/exports/disc.js",
+    "./keymap": "./src/exports/keymap.js",
     "./src/*": "./src/*"
   },
   "imports": {
