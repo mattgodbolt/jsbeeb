@@ -52,7 +52,7 @@ The headless `MachineSession` writes and reads the same file with `saveSnapshotF
 
 - A disc it loaded by reference (`loadDiscImage`, `bootDisc`) is saved as that reference. One it read from a path (`loadDisc`), from bytes (`media.loadDisc({ name, bytes })`) or a `file:` URL is embedded, as the page embeds a local file.
 - It reloads references through its own `MediaResolver`. Only the page can load a `local:`, `gd:` or `session:` reference, so for those, and for a disc with no source, a matching disc must already be in the drive.
-- It refuses to load a `file:` reference or a path outside the built-in folder. It never writes either to a save file.
+- It refuses to load a `file:` reference or a path outside the built-in folder.
 
 When `discNCrc32` is present, it is compared against the CRC32 of the reloaded disc image. The restore fails with an error if the reloaded image does not match, or if the state carries a CRC but no source and the disc already in the drive does not match; the dirty track overlays below would otherwise be laid over the wrong disc.
 
