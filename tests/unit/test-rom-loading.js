@@ -176,6 +176,24 @@ describe("Cpu6502 ROM loading into a named bank", () => {
         );
     });
 
+    it("refuses a ROM longer than its bank, leaving the next bank as it was", async () => {
+        vi.spyOn(loader, "loadData").mockResolvedValue(new Uint8Array(16384 + 3616).fill(0xea));
+        const cpu = fake6502(TEST_6502);
+        await expect(cpu.loadRom("long13.rom", cpu.romOffset + 13 * 16384)).rejects.toThrow(
+            new Error("Broken ROM file roms/long13.rom (length=20000)"),
+        );
+        expect(cpu.romBank(14).every((byte) => byte === 0)).toBe(true);
+    });
+
+    it.each([4096, 8192])("repeats a %i-byte ROM through its 16K bank", async (length) => {
+        const image = Uint8Array.from({ length }, (_, i) => (i & 0xff) ^ (i >> 8));
+        vi.spyOn(loader, "loadData").mockResolvedValue(image);
+        const cpu = fake6502(TEST_6502);
+        await cpu.loadRom("small.rom", cpu.romOffset + 4 * 16384);
+        for (let start = 0; start < 16384; start += length)
+            expect(cpu.romBank(4).subarray(start, start + length)).toEqual(image);
+    });
+
     it("refuses on the Atom, which has no sideways banks", async () => {
         await expect(load("Atom", { bankRoms: [{ bank: 7, rom: "ample.rom" }] })).rejects.toThrow(
             "The Atom has no sideways ROM banks",

@@ -1605,8 +1605,10 @@ export class Cpu6502 extends Base6502 {
     async loadRom(name, offset) {
         console.log(`Loading ROM from ${name}`);
         const data = await romImage(name);
-        if (looksLikeHtml(data)) throw brokenRomError("ROM", romSource(name), data);
-        this.ramRomOs.set(data, offset);
+        if (looksLikeHtml(data) || data.length > RomBankBytes) throw brokenRomError("ROM", romSource(name), data);
+        // A 4K or 8K chip in a 16K socket leaves the top address lines undecoded, so it repeats through the bank.
+        const copies = data.length === 4096 || data.length === 8192 ? RomBankBytes / data.length : 1;
+        for (let copy = 0; copy < copies; ++copy) this.ramRomOs.set(data, offset + copy * data.length);
     }
 
     /**
