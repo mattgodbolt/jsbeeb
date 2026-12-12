@@ -389,6 +389,7 @@ export class Beeb extends EventTarget {
     focus() {
         if (this.destroyed) return;
         const target = this._keyTarget;
+        window.focus();
         if (!keysOnPage(target)) target.focus({ preventScroll: true, focusVisible: false });
         clearFocusForKeys(target);
         this.audioHandler.tryResume();

@@ -336,16 +336,21 @@ describe("Beeb", () => {
             ["the canvas", null, (machine) => machine.screenCanvas],
             ["the document", document, () => document.body],
             ["a wrapper that takes no focus", "wrapper", () => document.body],
-        ])("focus with the keys on %s takes focus from a field and resumes the sound", (_name, target, focused) => {
-            const wrapper = document.body.appendChild(document.createElement("div"));
-            const machine = built({ input: { target: target === "wrapper" ? wrapper : target } });
-            const resume = vi.spyOn(machine.audioHandler, "tryResume");
-            document.body.appendChild(document.createElement("input")).focus();
-            machine.beeb.focus();
-            expect(document.activeElement).toBe(focused(machine));
-            expect(resume).toHaveBeenCalledOnce();
-            machine.dispose();
-        });
+        ])(
+            "focus with the keys on %s activates the window, takes focus from a field and resumes the sound",
+            (_name, target, focused) => {
+                const wrapper = document.body.appendChild(document.createElement("div"));
+                const machine = built({ input: { target: target === "wrapper" ? wrapper : target } });
+                const resume = vi.spyOn(machine.audioHandler, "tryResume");
+                const activate = vi.spyOn(window, "focus").mockImplementation(() => {});
+                document.body.appendChild(document.createElement("input")).focus();
+                machine.beeb.focus();
+                expect(activate).toHaveBeenCalledOnce();
+                expect(document.activeElement).toBe(focused(machine));
+                expect(resume).toHaveBeenCalledOnce();
+                machine.dispose();
+            },
+        );
 
         it("reads each machine's own gamepads, and not the browser's", async () => {
             const browsers = vi.fn(() => []);
