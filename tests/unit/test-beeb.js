@@ -324,8 +324,12 @@ describe("Beeb", () => {
         });
 
         it("crops the picture as asked, and refuses an unknown side", () => {
-            const { screenCanvas, dispose } = built({ display: { crop: { left: 115, right: 130 } } });
+            const { beeb, screenCanvas, dispose } = built({ display: { crop: { left: 115, right: 130 } } });
             expect(screenCanvas.width).toBe(896 - 245);
+            beeb.video.crop = { left: 10 };
+            expect(screenCanvas.width).toBe(896 - 10);
+            expect(beeb.video.crop).toEqual({ left: 10, top: 0, right: 0, bottom: 0 });
+            expect(() => (beeb.video.crop.left = 20)).toThrow(TypeError);
             dispose();
             expect(() => built({ display: { crop: { x: 1 } } })).toThrow("Unknown crop options: x");
         });

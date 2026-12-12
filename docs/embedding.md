@@ -158,14 +158,14 @@ await beeb.keyboard.type("RUN\n");
 
 #### Reading and steering the machine
 
-- Frame hook, on a `Beeb`: `beeb.video.onFrame(callback)` returns `{ remove }`. The callback is given `pixels` (the
-  1024 by 625 picture as RGBA bytes, valid only during the call), `width`, `height`, the painted extent `minx`, `miny`,
-  `maxx` and `maxy` (whatever the `crop`), `fieldCount`, and `displayed`, where the 6845's displayed area landed (`x`, `y`,
-  `width`, `height` and `teletext`, or null). It is called once for each frame painted, whether or not that frame is
-  presented; a skipped frame calls nothing, nor does the debugger's paint of part of a frame while single-stepping,
+- Frame hook, on a `Beeb`: `beeb.video.onFrame(callback)` returns `{ remove }`. The callback is given `pixels` (the 1024
+  by 625 picture as RGBA bytes, valid only during the call), `width`, `height`, the painted extent `minx`, `miny`,
+  `maxx` and `maxy` (whatever the `crop`), `fieldCount`, and `displayed`, where the 6845's displayed area landed (`x`,
+  `y`, `width`, `height` and `teletext`, or null). It is called once for each frame painted, whether or not that frame
+  is presented; a skipped frame calls nothing, nor does the debugger's paint of part of a frame while single-stepping,
   though a repaint of the same frame (a change of display mode, say) calls it again. An Atom paints one field in five.
-  Rows the chip did not paint are left transparent. A callback that throws is reported as the page's uncaught error,
-  and the machine runs on. `display: null`, for a host that draws the picture itself, comes later.
+  Rows the chip did not paint are left transparent. A callback that throws is reported as the page's uncaught error, and
+  the machine runs on. `display: null`, for a host that draws the picture itself, comes later.
 - `video` also has `state()`: `crtc`, the 6845's registers; `palette`, the video ULA's colours; `wrap`, the bytes taken
   off a screen address that passes &8000; and `shadow`, whether a Master shows shadow RAM. It is null on an Atom. On a
   `Beeb`, `paintToBeam()` shows a paused machine's frame as far as it has been drawn, and `showWholeFrame()` puts the

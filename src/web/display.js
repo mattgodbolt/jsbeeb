@@ -51,7 +51,7 @@ function insideFrame(area) {
 function checkedCrop(crop, { canvasWidth, canvasHeight }) {
     const { left = 0, top = 0, right = 0, bottom = 0, ...unknown } = crop;
     if (Object.keys(unknown).length) throw new Error(`Unknown crop options: ${Object.keys(unknown).join(", ")}`);
-    const sides = { left, top, right, bottom };
+    const sides = Object.freeze({ left, top, right, bottom });
     if (!Object.values(sides).every((side) => Number.isInteger(side) && side >= 0))
         throw new Error("Each side of a crop must be a whole number of pixels, 0 or more");
     if (left + right >= canvasWidth || top + bottom >= canvasHeight) throw new Error("The crop leaves no picture");

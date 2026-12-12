@@ -410,6 +410,7 @@ describe("Display", () => {
 
             display.crop = null;
             display.present();
+            expect(lastPainted().fields).toBe(250);
             expect(shown()).toEqual([80, 12, 976, 612]);
             expect([screenCanvas.width, screenCanvas.height]).toEqual([896, 600]);
             expect(() => (display.crop = { top: -1 })).toThrow("whole number of pixels");
