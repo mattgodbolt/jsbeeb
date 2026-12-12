@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Beeb, InitialisedEvent, MachineErrorEvent, ResetEvent } from "../../src/web/beeb.js";
+import { Beeb, InitialisedEvent, LoadFailureEvent, MachineErrorEvent, ResetEvent } from "../../src/web/beeb.js";
+import { describeRef } from "../../src/web/media-catalogue.js";
+import { findModel } from "../../src/models.js";
 import { Boot } from "../../src/web/autoboot.js";
 import { ReplacingStateEvent, RunMode, TickEvent } from "../../src/web/emulation-loop.js";
 import { TickMs } from "../../src/emulation-tick.js";
@@ -23,7 +27,7 @@ const ShiftLockLatch = 7;
 const TypingDelayMs = 1000;
 const ShiftHoldMs = 1000;
 const Text = { text: "PRINT 1\n" };
-const MmcImage = "tapes/atom/TangledUEFhq.zip";
+const ZippedImage = "tapes/atom/TangledUEFhq.zip";
 // Long enough after a reset for the MOS to have read the ADC.
 const ReadsTheAdcCycles = 4_000_000;
 
@@ -356,6 +360,174 @@ describe("Beeb", () => {
             });
         });
 
+        describe("the media", () => {
+            const ReadMeText = "discs/README.Irq-Timing";
+            const slotFor = (kind) => (kind === "tape" ? parts.media.slots.deck : parts.media.slots.drive(1));
+            const load = (kind, source) =>
+                kind === "tape" ? parts.beeb.media.loadTape(source) : parts.beeb.media.loadDisc(source, { drive: 1 });
+            const session = expect.stringMatching(/^session:/);
+
+            it.each([
+                ["disc", "a bare name", "elite.ssd", { name: "elite.ssd", ref: "elite.ssd" }],
+                ["disc", "a Uint8Array", { name: "blank.ssd", bytes: ssdImage() }, { name: "blank.ssd", ref: session }],
+                [
+                    "disc",
+                    "an ArrayBuffer",
+                    { name: "blank.ssd", bytes: ssdImage().buffer },
+                    { name: "blank.ssd", ref: session },
+                ],
+                ["tape", "a bare name", "Welcome.uef", { name: "Welcome.uef", ref: "Welcome.uef" }],
+                [
+                    "tape",
+                    "a zip's bytes",
+                    { name: "Tangled.zip", bytes: readFileSync(`public/${ZippedImage}`) },
+                    { name: "TangledUEFhq.uef", ref: session },
+                ],
+            ])(
+                "loads a %s from %s, resolving its name and reference, and says so",
+                async (kind, _shape, source, expected) => {
+                    const said = [];
+                    parts.media.slots.addEventListener(MediaLoadEvent.type, ({ entry, result }) =>
+                        said.push({ entry, result }),
+                    );
+                    const loaded = await load(kind, source);
+                    expect(loaded).toEqual(expected);
+                    expect(slotFor(kind)).toMatchObject({ ref: loaded.ref, media: expect.anything() });
+                    expect(said).toEqual([{ entry: "api", result: "loaded" }]);
+                },
+            );
+
+            it.each([
+                ["an awaited loadDisc", true, false, "api", ({ beeb }) => beeb.media.loadDisc("missing.ssd")],
+                [
+                    "the site's slots",
+                    false,
+                    true,
+                    "url",
+                    ({ media }) =>
+                        media.slots.load(media.slots.drive(0), describeRef("missing.ssd", "disc"), { entry: "url" }),
+                ],
+            ])(
+                "a failed load from %s rejects: %s, and is a mediaerror: %s",
+                async (_who, rejects, heard, entry, call) => {
+                    const mediaErrors = [];
+                    const said = [];
+                    parts.beeb.addEventListener(LoadFailureEvent.type, (event) => mediaErrors.push(event));
+                    parts.media.slots.addEventListener(MediaLoadEvent.type, ({ entry, ref, result }) =>
+                        said.push({ entry, ref, result }),
+                    );
+                    const outcome = await call(parts).then(
+                        () => false,
+                        () => true,
+                    );
+                    expect([outcome, mediaErrors.length > 0]).toEqual([rejects, heard]);
+                    expect(said).toEqual([{ entry, ref: "missing.ssd", result: "failed" }]);
+                },
+            );
+
+            it.each([
+                ["a Uint8Array", (bytes) => bytes],
+                ["an ArrayBuffer", (bytes) => bytes.buffer],
+            ])("keeps its own copy of the bytes it is given as %s", async (_type, given) => {
+                const bytes = ssdImage();
+                const original = bytes.slice();
+                await parts.beeb.media.loadDisc({ name: "blank.ssd", bytes: given(bytes) });
+                bytes.fill(0xff);
+                expect(parts.media.slots.drive(0).media.originalImageData).toEqual(original);
+            });
+
+            const Reference = "elite.ssd";
+            const Bytes = { name: "blank.ssd", bytes: ssdImage() };
+            const loadNeverFetched = (source) => {
+                if (source === Reference)
+                    vi.spyOn(parts.media, "loadDiscImage").mockReturnValueOnce(new Promise(() => {}));
+                return parts.beeb.media.loadDisc(source);
+            };
+            it.each([
+                ["a reference", "a reference", Reference, "Protection.ssd", "Protection.ssd"],
+                ["bytes", "a reference", Bytes, "Protection.ssd", "Protection.ssd"],
+                ["a reference", "bytes", Reference, Bytes, session],
+                ["bytes", "bytes", { name: "first.ssd", bytes: ssdImage() }, Bytes, session],
+            ])(
+                "rejects a load from %s that a later load from %s overtakes, keeping the later",
+                async (_a, _b, first, second, ref) => {
+                    const { media } = parts.beeb;
+                    const loads = [loadNeverFetched(first), media.loadDisc(second)];
+                    await expect(loads[0]).rejects.toMatchObject({ name: "AbortError" });
+                    const kept = await loads[1];
+                    expect([kept.ref, parts.media.slots.drive(0).ref]).toEqual([ref, kept.ref]);
+                },
+            );
+
+            it.each([
+                ["a reference", Reference],
+                ["bytes", Bytes],
+            ])("rejects a load from %s that an eject overtakes, leaving the drive empty", async (_shape, source) => {
+                const loading = loadNeverFetched(source);
+                parts.beeb.media.ejectDisc(0);
+                await expect(loading).rejects.toMatchObject({ name: "AbortError" });
+                expect(parts.media.slots.drive(0).media).toBeFalsy();
+            });
+
+            it.each([
+                ["a reference", Reference],
+                ["bytes", Bytes],
+            ])("rejects a load from %s the machine is destroyed during with an AbortError", async (_shape, source) => {
+                const loading = loadNeverFetched(source);
+                parts.beeb.destroy();
+                await expect(loading).rejects.toMatchObject({ name: "AbortError" });
+            });
+
+            it.each([
+                ["a third drive", undefined, 2],
+                ["a drive on a model without them", "Acorn Atom (Tape)", 0],
+            ])("rejects %s, and ejecting from it", async (_what, model, drive) => {
+                const { beeb } = model ? built({ model: findModel(model) }) : parts;
+                await expect(beeb.media.loadDisc(Reference, { drive })).rejects.toThrow(RangeError);
+                expect(() => beeb.media.ejectDisc(drive)).toThrow(RangeError);
+                if (model) beeb.destroy();
+            });
+
+            it.each([
+                ["a disc", "disc", "elite.ssd", ({ media }) => media.ejectDisc(1)],
+                ["the tape", "tape", "Welcome.uef", ({ media }) => media.ejectTape()],
+            ])("ejects %s", async (_what, kind, source, eject) => {
+                await load(kind, source);
+                eject(parts.beeb);
+                expect(slotFor(kind).media).toBeFalsy();
+            });
+
+            it.each([
+                ["its text", { text: "PRINT 1" }, true, "PRINT 1"],
+                ["a reference", { ref: ReadMeText }, false, readFileSync(`public/${ReadMeText}`, "latin1")],
+                ["a bare reference", ReadMeText, false, readFileSync(`public/${ReadMeText}`, "latin1")],
+            ])("puts a BASIC program in from %s, running it: %s", async (_shape, source, run, expected) => {
+                const insert = vi.spyOn(parts.beeb.autoBoot, "insertBasic").mockResolvedValue();
+                await parts.beeb.media.loadBasic(source, { run });
+                const [program, runs] = insert.mock.lastCall;
+                expect([await program, runs]).toEqual([expected, run]);
+            });
+
+            const NeverAnsweredXhr = class {
+                open() {}
+                overrideMimeType() {}
+                send() {}
+            };
+            it.each([
+                ["fetched", { ref: ReadMeText }, () => vi.stubGlobal("XMLHttpRequest", NeverAnsweredXhr)],
+                ["put in", { text: "PRINT 1" }, () => {}],
+            ])(
+                "rejects BASIC the machine is destroyed while it is %s with an AbortError",
+                async (_when, source, hang) => {
+                    hang();
+                    vi.spyOn(parts.beeb.autoBoot, "insertBasic").mockReturnValue(new Promise(() => {}));
+                    const loading = parts.beeb.media.loadBasic(source);
+                    parts.beeb.destroy();
+                    await expect(loading).rejects.toMatchObject({ name: "AbortError" });
+                },
+            );
+        });
+
         it.each([
             ["the canvas", null, (machine) => machine.screenCanvas],
             ["the document", document, () => document.body],
@@ -415,6 +587,8 @@ describe("Beeb", () => {
                 ["cancelTyping", ({ beeb }) => beeb.keyboard.cancelTyping()],
                 ["a layout", ({ beeb }) => (beeb.keyboard.layout = KeyLayout.natural)],
                 ["focus", ({ beeb }) => beeb.focus()],
+                ["ejecting a disc", ({ beeb }) => beeb.media.ejectDisc(0)],
+                ["ejecting the tape", ({ beeb }) => beeb.media.ejectTape()],
             ])("%s does nothing and says nothing", (_name, call) => {
                 const { beeb, loop } = parts;
                 loop.go();
@@ -441,6 +615,10 @@ describe("Beeb", () => {
                 ["initialise", ({ beeb }) => beeb.initialise()],
                 ["loadSnapshot", ({ beeb }) => beeb.loadSnapshot(beeb.saveSnapshot())],
                 ["typing", ({ beeb }) => beeb.keyboard.type("A")],
+                ["loading a disc", ({ beeb }) => beeb.media.loadDisc("elite.ssd")],
+                ["loading a disc's bytes", ({ beeb }) => beeb.media.loadDisc({ name: "a.ssd", bytes: ssdImage() })],
+                ["loading a tape", ({ beeb }) => beeb.media.loadTape("Welcome.uef")],
+                ["loading BASIC", ({ beeb }) => beeb.media.loadBasic({ text: "PRINT 1" })],
             ])("%s rejects with an AbortError", async (_name, call) => {
                 parts.beeb.destroy();
                 await expect(call(parts)).rejects.toMatchObject({ name: "AbortError" });
@@ -514,7 +692,7 @@ describe("Beeb", () => {
                 processor: { atommc: { SetMMCData: vi.fn() }, initialise: initialised("processor") },
                 model: { isAtom: false, hasDiscDrives: true },
                 loop: new EventTarget(),
-                media: {
+                loader: {
                     slots: {
                         drive: (index) => `drive ${index}`,
                         deck: "the deck",
@@ -537,7 +715,7 @@ describe("Beeb", () => {
                 await new Promise((resolve) => setTimeout(resolve));
                 deps.log.push("audio");
             };
-            deps.media.slots.load.mockImplementation(async () => (deps.log.push("load"), "loaded"));
+            deps.loader.slots.load.mockImplementation(async () => (deps.log.push("load"), "loaded"));
             await beeb.initialise({ discImage: "elite.ssd" });
             expect(deps.log).toEqual(["processor", "initialised", "audio", "rs423", "load"]);
         });
@@ -549,7 +727,7 @@ describe("Beeb", () => {
                 secondDiscImage: "sth:B.zip",
                 tape: "t.uef",
             });
-            const { load } = deps.media.slots;
+            const { load } = deps.loader.slots;
             expect(load).toHaveBeenCalledWith(
                 "drive 0",
                 expect.objectContaining({ ref: "elite.ssd", kind: "disc", title: "elite.ssd" }),
@@ -567,7 +745,7 @@ describe("Beeb", () => {
 
         it("counts nothing a page starts with as loaded recently, even what the URL names", async () => {
             await make().initialise({ discImage: "chuckie.ssd", discImageInUrl: true });
-            expect(deps.media.slots.load).toHaveBeenCalledWith("drive 0", expect.anything(), {
+            expect(deps.loader.slots.load).toHaveBeenCalledWith("drive 0", expect.anything(), {
                 inUrl: true,
                 recent: false,
                 entry: "url",
@@ -575,13 +753,13 @@ describe("Beeb", () => {
         });
 
         it("finishes initialising whatever became of an image", async () => {
-            deps.media.slots.load.mockResolvedValue("failed");
+            deps.loader.slots.load.mockResolvedValue("failed");
             await expect(make().initialise({ discImage: "gone.ssd", tape: "t.uef" })).resolves.toBeDefined();
         });
 
         it("reports an image that fails to load", async () => {
             const error = new Error("404");
-            deps.media.slots.load.mockRejectedValue(error);
+            deps.loader.slots.load.mockRejectedValue(error);
             await make().initialise({ discImage: "gone.ssd" });
             expect(deps.onLoadFailure).toHaveBeenCalledWith("disc gone.ssd", error);
         });
@@ -606,11 +784,11 @@ describe("Beeb", () => {
                     }
                 },
             );
-            const initialising = beeb.initialise({ mmcImage: MmcImage });
+            const initialising = beeb.initialise({ mmcImage: ZippedImage });
             if (destroyed) await expect(initialising).rejects.toMatchObject({ name: "AbortError" });
             else await initialising;
             // This load starts after the machine's own, so once it finishes the machine's has finished too.
-            await LoadSD(MmcImage);
+            await LoadSD(ZippedImage);
             expect(deps.processor.atommc.SetMMCData).toHaveBeenCalledTimes(times);
         });
 

@@ -152,15 +152,37 @@ export class MediaLoader extends EventTarget {
      *   what happened, with words for a toast
      */
     async openFile(fileName, bytes, driveIndex = 0, entry) {
+        const { kind, name, media, ref } = await this.mediaFromFile(fileName, bytes, driveIndex);
+        if (kind === "tape") {
+            this.slots.put(this.slots.deck, media, ref, { inUrl: false, entry });
+            return { kind, name, ref, words: `Loaded ${name} as the tape.` };
+        }
+        this.slots.put(this.slots.drive(driveIndex), media, ref, { inUrl: false, entry });
+        return { kind, name, ref, driveIndex, words: `Loaded ${name} into drive ${driveIndex}.` };
+    }
+
+    /**
+     * Makes media of a file's bytes, or of the one image in a zip of them, and keeps the file for this session: a
+     * tape for a UEF and a disc for `driveIndex` otherwise, unless `kind` says which.
+     * @returns {Promise<{ kind: string, name: string, media: object, ref: string }>} with the `session:` reference
+     */
+    async mediaFromFile(fileName, bytes, driveIndex, kind = undefined) {
         // What a zip holds decides whether it is a tape or a disc, so it is opened first.
         const { name, data, ignored } = await openIfZip(fileName, bytes);
         this.noteIgnoredFiles(name, ignored);
-        if (isTapeName(name)) {
-            const ref = await this.loadTapeFile(name, data, entry);
-            return { kind: "tape", name, ref, words: `Loaded ${name} as the tape.` };
-        }
-        const ref = this.loadDiscFile(name, data, driveIndex, entry);
-        return { kind: "disc", name, ref, driveIndex, words: `Loaded ${name} into drive ${driveIndex}.` };
+        kind ??= isTapeName(name) ? "tape" : "disc";
+        const media =
+            kind === "tape"
+                ? await loadTapeFromData(name, data, this.model)
+                : this.discFromFile(name, data, driveIndex);
+        return { kind, name, media, ref: this.rememberFile(name, data, kind) };
+    }
+
+    discFromFile(name, data, driveIndex) {
+        const loadedDisc = disc.discFor(name, data, undefined, this.drives.layoutForDrive(driveIndex));
+        // Local file: retain the image bytes for embedding in save-to-file snapshots.
+        loadedDisc.setOriginalImage(data);
+        return loadedDisc;
     }
 
     /**
@@ -181,19 +203,9 @@ export class MediaLoader extends EventTarget {
 
     /** A disc image from this computer, into a drive; the URL cannot name it, so it is unnamed there. */
     loadDiscFile(name, data, driveIndex, entry) {
-        const loadedDisc = disc.discFor(name, data, undefined, this.drives.layoutForDrive(driveIndex));
-        // Local file: retain the image bytes for embedding in save-to-file snapshots.
-        loadedDisc.setOriginalImage(data);
+        const loadedDisc = this.discFromFile(name, data, driveIndex);
         const ref = this.rememberFile(name, data, "disc");
         this.slots.put(this.slots.drive(driveIndex), loadedDisc, ref, { inUrl: false, entry });
-        return ref;
-    }
-
-    /** A tape image from this computer, into the deck; likewise unnamed in the URL. */
-    async loadTapeFile(name, data, entry) {
-        const tape = await loadTapeFromData(name, data, this.model);
-        const ref = this.rememberFile(name, data, "tape");
-        this.slots.put(this.slots.deck, tape, ref, { inUrl: false, entry });
         return ref;
     }
 

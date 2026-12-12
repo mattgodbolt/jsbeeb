@@ -4,6 +4,7 @@ import { LoadSD } from "../mmc.js";
 import { loadData } from "../loader.js";
 import { Boot } from "./autoboot.js";
 import { describeRef } from "./media-catalogue.js";
+import { LoadResult, unlessAborted } from "./media-slots.js";
 import { reloadSnapshotMedia } from "./snapshot-media.js";
 import { LoopErrorEvent, TickEvent } from "./emulation-loop.js";
 import { clearFocusForKeys, keysOnPage } from "./keyboard-setup.js";
@@ -102,6 +103,93 @@ class BeebKeyboard {
     }
 }
 
+const ApiEntry = "api";
+
+/** What is in the machine's drives and deck, as docs/embedding.md describes the `media` facet. */
+class BeebMedia {
+    constructor({ loader, autoBoot, lifetime }) {
+        this._loader = loader;
+        this._autoBoot = autoBoot;
+        this._lifetime = lifetime;
+    }
+
+    /**
+     * Loads a disc from a reference a link takes, or `{ name, bytes }` with the bytes an ArrayBuffer or Uint8Array.
+     * Rejects when it fails, with an AbortError when a later load into the drive or `destroy()` overtakes it, and
+     * tells no `mediaerror` listener.
+     * @returns {Promise<{ name: string, ref: string }>}
+     */
+    async loadDisc(source, { drive = 0 } = {}) {
+        this._lifetime.signal.throwIfAborted();
+        return this._load(this._drive(drive), "disc", source);
+    }
+
+    /** As `loadDisc`, into the deck. */
+    async loadTape(source) {
+        return this._load(this._loader.slots.deck, "tape", source);
+    }
+
+    ejectDisc(drive = 0) {
+        if (!this._lifetime.signal.aborted) this._loader.slots.eject(this._drive(drive));
+    }
+
+    _drive(index) {
+        const slot = this._loader.slots.drive(index);
+        if (!slot || !this._loader.model.hasDiscDrives) throw new RangeError(`This machine has no drive ${index}`);
+        return slot;
+    }
+
+    ejectTape() {
+        if (!this._lifetime.signal.aborted) this._loader.slots.eject(this._loader.slots.deck);
+    }
+
+    /**
+     * Puts a BASIC program, `{ text }` or a reference (`{ ref }` or the bare string), into memory once the OS is
+     * idle, and with `run` runs it.
+     */
+    async loadBasic(source, { run = false } = {}) {
+        const { signal } = this._lifetime;
+        signal.throwIfAborted();
+        const ref = typeof source === "string" ? source : source.ref;
+        const text =
+            ref === undefined
+                ? source.text
+                : String.fromCharCode.apply(null, await unlessAborted(loadData(ref), signal));
+        await unlessAborted(this._autoBoot.insertBasic(Promise.resolve(text), run), signal);
+    }
+
+    async _load(slot, kind, source) {
+        const { signal } = this._lifetime;
+        signal.throwIfAborted();
+        const loader = this._loader;
+        const { slots } = loader;
+        const fromBytes = typeof source !== "string";
+        const descriptor = fromBytes
+            ? { ...describeRef(source.name, kind), ref: undefined, source: "session" }
+            : describeRef(source, kind);
+        let name = descriptor.title;
+        // A copy, so that a caller who reuses its buffer leaves this disc, and the file kept for it, as they were.
+        const bytes = fromBytes
+            ? new Uint8Array(source.bytes instanceof ArrayBuffer ? source.bytes.slice(0) : source.bytes)
+            : null;
+        const fetch = !fromBytes
+            ? undefined
+            : async () => {
+                  const made = await loader.mediaFromFile(source.name, bytes, slot.index, kind);
+                  name = made.name;
+                  return made;
+              };
+        const { result, ref = descriptor.ref, error } = await slots.attempt(slot, descriptor, { fetch, awaited: true });
+        slots.reportLoad({ slot, entry: ApiEntry, ref, source: descriptor.source, result, error });
+        signal.throwIfAborted();
+        if (result === LoadResult.failed) throw error;
+        if (result === LoadResult.overtaken)
+            throw new DOMException(`${slot.name} was changed while ${name} was loading`, "AbortError");
+        if (result === LoadResult.nothing) throw new Error(`${name} gave nothing to load`);
+        return { name, ref };
+    }
+}
+
 const sameLights = (a, b) => a.size === b.size && [...a].every((light) => b.has(light));
 
 /** Media named to the machine that could not be loaded; a failed load into a slot is also a MediaLoadEvent. */
@@ -127,7 +215,7 @@ export class Beeb extends EventTarget {
         processor,
         model,
         loop,
-        media,
+        loader,
         autoBoot,
         audioHandler,
         keyboard,
@@ -141,10 +229,11 @@ export class Beeb extends EventTarget {
         this._release = dispose;
         this._keyTarget = keyTarget;
         this.keyboard = new BeebKeyboard({ keyboard, autoBoot, lifetime: this._lifetime });
+        this.media = new BeebMedia({ loader, autoBoot, lifetime: this._lifetime });
         this.machine = machine;
         this.processor = processor;
         this.model = model;
-        this.media = media;
+        this.loader = loader;
         this.loop = loop;
         this.autoBoot = autoBoot;
         this.audioHandler = audioHandler;
@@ -198,17 +287,7 @@ export class Beeb extends EventTarget {
 
     /** Settles as `promise` does, or rejects with an AbortError if the machine is destroyed first. */
     _unlessDestroyed(promise) {
-        const { signal } = this._lifetime;
-        return new Promise((resolve, reject) => {
-            signal.throwIfAborted();
-            const onAbort = () => reject(signal.reason);
-            signal.addEventListener("abort", onAbort, { once: true });
-            const settle = (then) => (value) => {
-                signal.removeEventListener("abort", onAbort);
-                then(value);
-            };
-            promise.then(settle(resolve), settle(reject));
-        });
+        return unlessAborted(promise, this._lifetime.signal);
     }
 
     /**
@@ -226,7 +305,7 @@ export class Beeb extends EventTarget {
         basicNeedsRun,
     } = {}) {
         this._lifetime.signal.throwIfAborted();
-        const { processor, onLoadFailure, autoBoot } = this;
+        const { processor, onLoadFailure } = this;
         await this._unlessDestroyed(
             Promise.all([
                 this.audioHandler.initialise(),
@@ -255,7 +334,7 @@ export class Beeb extends EventTarget {
         }
 
         // The slots report their own failures; the page's default disc is not named in the URL.
-        const { slots } = this.media;
+        const { slots } = this.loader;
         if (discImage)
             startImageLoad(`disc ${discImage}`, () =>
                 slots.load(slots.drive(0), describeRef(discImage, "disc"), {
@@ -283,13 +362,7 @@ export class Beeb extends EventTarget {
         if (loadBasic) {
             await this._unlessDestroyed(
                 startImageLoad(`BASIC program ${loadBasic}`, () =>
-                    autoBoot.insertBasic(
-                        (async () => {
-                            const data = await loadData(loadBasic);
-                            return String.fromCharCode.apply(null, data);
-                        })(),
-                        basicNeedsRun,
-                    ),
+                    this.media.loadBasic(loadBasic, { run: basicNeedsRun }),
                 ),
             );
         }
@@ -297,7 +370,7 @@ export class Beeb extends EventTarget {
         if (embedBasic) {
             await this._unlessDestroyed(
                 startImageLoad("the BASIC program from the URL", () =>
-                    autoBoot.insertBasic(Promise.resolve(embedBasic), true),
+                    this.media.loadBasic({ text: embedBasic }, { run: true }),
                 ),
             );
         }
@@ -331,7 +404,7 @@ export class Beeb extends EventTarget {
 
     /** The machine's state now, with what puts its discs back, as `createSnapshot` gives it. */
     saveSnapshot() {
-        return createSnapshot(this.processor, this.model, snapshotMedia(this.media.slots.driveSlots));
+        return createSnapshot(this.processor, this.model, snapshotMedia(this.loader.slots.driveSlots));
     }
 
     /** Whether `snapshot` was taken of a machine like this one; one that is not needs the page built for it. */
@@ -350,8 +423,10 @@ export class Beeb extends EventTarget {
         assertSnapshotFits(this.processor, this.model, snapshot);
         const resume = this.loop.hold("restoring state");
         try {
-            const { media, model, processor } = this;
-            await this._unlessDestroyed(reloadSnapshotMedia({ media, model, fdc: processor.fdc }, snapshot.media));
+            const { loader, model, processor } = this;
+            await this._unlessDestroyed(
+                reloadSnapshotMedia({ media: loader, model, fdc: processor.fdc }, snapshot.media),
+            );
             await this.replaceState(() => restoreSnapshot(processor, model, snapshot));
         } finally {
             resume();
@@ -367,7 +442,7 @@ export class Beeb extends EventTarget {
         this.keyboard.cancelTyping();
         this.loop.replacingState();
         await apply();
-        this.media.slots.restored();
+        this.loader.slots.restored();
         if (this.processor.debugInstruction.stopped) this.loop.stop(true);
     }
 

@@ -102,7 +102,7 @@ describe("the media window against a real machine", () => {
     const withBeeb = ({ machine, urlState, media }, modals) => {
         const { processor, model } = machine;
         const loop = Object.assign(new EventTarget(), { hold: () => () => {}, replacingState: () => {} });
-        const beeb = new Beeb({ processor, model, loop, media, keyboard: { cancelPaste: () => {} } });
+        const beeb = new Beeb({ processor, model, loop, loader: media, keyboard: { cancelPaste: () => {} } });
         const ui = new SnapshotUI({ beeb, processor, model, video: { paint: vi.fn() }, urlState, modals, loop });
         return { beeb, ui };
     };

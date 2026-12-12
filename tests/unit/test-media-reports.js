@@ -167,7 +167,7 @@ describe("followMedia", () => {
             await slots.load(slots.drive(0), { ...elite, ref: "sth:B.zip" }, { entry: "list" });
             first.reject(new Error("late"));
             await firstLoad;
-            expect(sent("media_load").map(({ result }) => result)).toEqual(["loaded", "overtaken"]);
+            expect(sent("media_load").map(({ result }) => result)).toEqual(["overtaken", "loaded"]);
             expect(sent("load_failed")).toEqual([]);
         });
 

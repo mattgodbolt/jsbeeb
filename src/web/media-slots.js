@@ -114,6 +114,20 @@ class Slot {
     }
 }
 
+/** `promise`, or a rejection with `signal`'s reason as soon as it aborts. */
+export function unlessAborted(promise, signal) {
+    return new Promise((resolve, reject) => {
+        signal.throwIfAborted();
+        const onAbort = () => reject(signal.reason);
+        signal.addEventListener("abort", onAbort, { once: true });
+        const settle = (then) => (value) => {
+            signal.removeEventListener("abort", onAbort);
+            then(value);
+        };
+        promise.then(settle(resolve), settle(reject));
+    });
+}
+
 /**
  * The three slots media goes in: drive 0, drive 1 and the cassette deck. Each slot is the one
  * owner of what it holds, how it is known, the load in flight and the last failure, so every
@@ -142,6 +156,13 @@ export class MediaSlots extends EventTarget {
     /** Loads in flight, and any asked for after, put nothing in the machine. */
     dispose() {
         this.disposed = true;
+        for (const slot of this.all) slot.claim?.abort();
+    }
+
+    /** Makes `slot` the next load's, or media put straight in's, overtaking a load in flight however long it takes. */
+    _claim(slot) {
+        slot.claim?.abort();
+        return (slot.claim = new AbortController());
     }
 
     get all() {
@@ -167,7 +188,7 @@ export class MediaSlots extends EventTarget {
      * @param {boolean} [options.inUrl] whether the URL names what was loaded; a file opened this session never is
      * @param {boolean} [options.recent] whether it counts as loaded recently; what a page starts with does not
      * @param {string} [options.entry] how the load was asked for: `list`, `recent`, `retry`, `create`, `url`,
-     *   `default` or `menu`
+     *   `default` or `menu`, or `api` from `Beeb`'s media facet, which reports through `attempt`
      * @returns {Promise<string>} a LoadResult
      */
     async load(slot, descriptor, { entry, ...options } = {}) {
@@ -176,15 +197,22 @@ export class MediaSlots extends EventTarget {
         return result;
     }
 
-    async attempt(slot, descriptor, { fetch, inUrl, recent = true }) {
+    /**
+     * Loads as `load` does, but leaves the report to the caller.
+     * @param {object} [options] as `load`'s, and `awaited`, whether whoever asked hears a failure, so that
+     *   `onLoadFailure` need not; the caller reports the load, `Beeb`'s media facet with the entry `api`
+     * @returns {Promise<{ result: string, ref?: string, error?: unknown }>}
+     */
+    async attempt(slot, descriptor, { fetch, inUrl, recent = true, awaited = false } = {}) {
         if (this.disposed) return { result: LoadResult.overtaken };
-        const claim = (slot.claim = {});
+        const claim = this._claim(slot);
         const overtaken = () => slot.claim !== claim || this.disposed;
         slot.busy = descriptor;
         slot.failed = null;
         this.changed(slot);
         try {
-            const { media, ref = descriptor.ref } = await (fetch ?? (() => this.fetchDefault(slot, descriptor)))();
+            const fetching = (fetch ?? (() => this.fetchDefault(slot, descriptor)))();
+            const { media, ref = descriptor.ref } = await unlessAborted(fetching, claim.signal);
             if (overtaken()) return { result: LoadResult.overtaken, ref };
             if (!media) {
                 slot.busy = null;
@@ -197,7 +225,7 @@ export class MediaSlots extends EventTarget {
             if (overtaken()) return { result: LoadResult.overtaken };
             slot.busy = null;
             if (!fetch) slot.failed = { descriptor, error };
-            this.onLoadFailure(`${descriptor.title} from ${sourceName(descriptor.source)}`, error);
+            if (!awaited) this.onLoadFailure(`${descriptor.title} from ${sourceName(descriptor.source)}`, error);
             this.changed(slot);
             return { result: LoadResult.failed, error };
         }
@@ -219,7 +247,7 @@ export class MediaSlots extends EventTarget {
      */
     put(slot, media, ref, { inUrl = true, recent = true, entry } = {}) {
         if (this.disposed) return;
-        slot.claim = {};
+        this._claim(slot);
         this.install(slot, media, ref, inUrl, recent);
         this.reportLoad({ slot, entry, ref, result: LoadResult.loaded });
     }
@@ -229,7 +257,7 @@ export class MediaSlots extends EventTarget {
      * overtakes a load in flight as `put` does, so that the change is not lost under the disc that load brings.
      */
     rewrite(slot, change) {
-        slot.claim = {};
+        this._claim(slot);
         slot.busy = null;
         this.processor.inputLog?.refuse(`a disc change in drive ${slot.index}`);
         change();
@@ -237,7 +265,7 @@ export class MediaSlots extends EventTarget {
     }
 
     eject(slot) {
-        slot.claim = {};
+        this._claim(slot);
         this.install(slot, undefined, undefined, true);
     }
 

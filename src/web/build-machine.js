@@ -108,13 +108,13 @@ function resolveOptions(options) {
  * @property {EmulationLoop} loop
  * @property {import("./keyboard.js").Keyboard} keyboard
  * @property {Drives} drives
- * @property {MediaLoader} media with its `slots`
+ * @property {MediaLoader} media with its `slots`, which is `beeb.loader`
  * @property {AnalogueInputs} inputs which offers each click on the screen as a ScreenClickEvent
  * @property {Printer} printer
  * @property {SpeechOutput} speechOutput
  * @property {Beeb} beeb the whole machine, with `initialise()`, `boot()`, `start()`, `pause()`, `reset()`,
- *   `saveSnapshot()`, `loadSnapshot()` and `destroy()`. It dispatches NoticeEvent, MachineErrorEvent, LoadFailureEvent,
- *   AudioStateEvent, LightsEvent, ResetEvent and MicrophoneEvent
+ *   `saveSnapshot()`, `loadSnapshot()` and `destroy()`, and its `keyboard` and `media` facets. It dispatches
+ *   NoticeEvent, MachineErrorEvent, LoadFailureEvent, AudioStateEvent, LightsEvent, ResetEvent and MicrophoneEvent
  * @property {() => void} onAnyKeyDown for another keyboard (the on-screen one) to call on each key down, as the
  *   machine's own does, to wake the sound and the microphone
  * @property {() => void} dispose the same as `beeb.destroy()`
@@ -384,7 +384,7 @@ function assemble({
         processor,
         model,
         loop,
-        media,
+        loader: media,
         autoBoot,
         audioHandler,
         keyboard,
