@@ -215,7 +215,7 @@ export class AudioHandler {
         /** How the sound came up, `ok`, `unavailable` or `muted`, once its output is set up or known never to be. */
         this.ready = setup.then(() => {
             if (muted) return "muted";
-            return this.noAudio || !this.audioContext ? "unavailable" : "ok";
+            return this.failure ? "unavailable" : "ok";
         });
 
         this.audioContextM5000 = null;
@@ -356,12 +356,13 @@ export class AudioHandler {
 
     _audioUnavailable(error) {
         if (this.disposed) return;
-        this.noAudio = true;
         if (this._stopped) {
+            // The audio's own event reports this, and may be still to come.
             this.failure = this.audio.reason;
             return;
         }
         console.error("Unable to initialise audio", error);
+        this.noAudio = true;
         const reason = error?.message ?? error;
         this.failure = `The audio system could not be started (${reason})`;
         this.onAudioState(AudioState.failed, reason);
@@ -379,7 +380,7 @@ export class AudioHandler {
     flushChipEvents() {
         if (!this._jsAudioNode) {
             // Until the worklet is built its events wait for it, but one that could not be built never takes them.
-            if (this.noAudio) this._chipEvents = [];
+            if (this.noAudio || this.failure) this._chipEvents = [];
             return;
         }
         // A suspended worklet does not drain its port, so nothing is sent to it; the chip's registers go across whole

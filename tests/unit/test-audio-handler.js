@@ -563,18 +563,21 @@ describe("AudioHandler", () => {
             ["load", (modules) => modules.resolve()],
             ["fail to load", (modules) => modules.reject(new Error("closed"))],
         ])(
-            "makes nothing, and says nothing after the close, when the page closes it before its modules %s",
+            "makes nothing, and reports only the close, when the page closes it before its modules %s",
             async (_, settle) => {
                 const modules = deferred();
                 stubAudio({ addModule: () => modules.promise });
                 const shared = createAudio();
                 const handler = makeHandler({ audio: shared, hasMusic5000: true });
+                // A browser fires statechange some time after close() is called.
+                for (const context of contexts) context.close = async () => {};
                 shared.close();
-                const said = [...states];
                 settle(modules);
                 await expect(handler.ready).resolves.toBe("unavailable");
                 expect(handler.failure).toBe("The page closed its audio");
-                expect([worklets, notices, states]).toEqual([[], [], said]);
+                expect([worklets, notices, states]).toEqual([[], [], []]);
+                contexts[0].dispatchEvent(new Event("statechange"));
+                expect(states).toEqual([["failed", "The page closed its audio"]]);
 
                 handler.soundChip.setScheduler(new Scheduler());
                 handler.soundChip.poke(0x8d);
