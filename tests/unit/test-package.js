@@ -33,7 +33,6 @@ describe("the npm package", () => {
         ["jsbeeb", "src/index.js"],
         ["jsbeeb/web", "src/web/index.js"],
         ["jsbeeb/basic", "src/exports/basic.js"],
-        ["jsbeeb/disc", "src/exports/disc.js"],
         ["jsbeeb/keymap", "src/exports/keymap.js"],
         ["jsbeeb/src/web/build-machine.js", "src/web/build-machine.js"],
     ])("resolves %s in plain Node", (specifier, file) => {

@@ -28,6 +28,7 @@ jsbeeb supports the browser versions listed under `browserslist` in [package.jso
 - [Running as a Desktop Application](#running-as-a-desktop-application)
 - [URL Parameters](#url-parameters)
 - [Patches](#patches)
+- [Embedding jsbeeb in Another Page](#embedding-jsbeeb-in-another-page)
 - [Loading BASIC Files from GitHub Gists](#loading-basic-files-from-github-gists)
 - [Things Left to Do](#things-left-to-do)
 - [Tests](#tests)
@@ -585,6 +586,24 @@ Patches can be applied by making a `patch=P` URL parameter. `P` is a sequence of
 the `ZZZZ` is the data to write at address `YYYY`. The `@` part is optional, but is handy to ensure the code you want to
 patch has actually loaded. For example: `patch=@31a6,0769:6e4c4d48465a` which is a patch for the default Elite image.
 Once the PC has reached `$31a6`, the bytes at `0769` are replaced with `6e4c4d48465a`.
+
+## Embedding jsbeeb in Another Page
+
+The `jsbeeb` npm package can run a BBC Micro on a canvas in your own page:
+
+```js
+import { Boot, createBeeb } from "jsbeeb/web";
+
+const beeb = await createBeeb({ canvas, media: { disc1: "https://example.org/game.ssd" }, boot: Boot.disc });
+```
+
+For now this needs [Vite](https://vite.dev/), with `jsbeeb` in its `optimizeDeps.exclude`, and a production build has to
+serve the package's `public/` folder and name it in the `assets` option. To run one in Node, use `MachineSession` from
+`jsbeeb`. [docs/embedding.md](docs/embedding.md) describes both, and what is planned, which includes a version to load
+straight from a CDN.
+
+With no build at all, put `https://bbc.xania.org/?embed&autoboot&disc=` and the disc's URL in an iframe with
+`allow="autoplay; fullscreen; gamepad"`.
 
 ## Loading BASIC Files from GitHub Gists
 
