@@ -120,8 +120,8 @@ await beeb.keyboard.type("RUN\n");
     `Uint8Array`. These loads reject when they fail, and fire no `mediaerror`. `saveDisc(drive)` gives the disc
     with what the machine has written to it, as `{ name, bytes }` for `loadDisc` to take back, or null for an empty
     drive. It is an SSD or DSD, which keeps only what the sectors hold, so copy protection can be lost. It throws if a
-    sector will not fit one: on an ADFS disc, say, or while the machine is part way through writing a sector, when
-    the page can try again a little later.
+    sector will not fit one, as on an ADFS disc. Save once the drive's light (`Light.drive0` or `drive1`) is out: while
+    the machine is still writing, it may throw, or give a disc with only part of a file on it.
   - `memory`, `debug`, `video` and `sound`, below.
 - `MachineSession` takes the same facets, `session.keyboard` and `session.media`, beside the methods it has
   now, which stay. They take and do what a `Beeb`'s do, except:

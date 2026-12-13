@@ -124,6 +124,13 @@ describe("putting a disc in a drive", () => {
 describe("saving a disc", () => {
     const loaded = (name) => discFor(name, new Uint8Array(fs.readFileSync(`public/discs/${name}`)));
 
+    const partWritten = () => {
+        const disc = loaded("elite.ssd");
+        const inTheFirstSectorsData = 100;
+        disc.writePulses(false, 0, inTheFirstSectorsData, 0xffffffff);
+        return disc;
+    };
+
     it.each([
         ["a single sided disc as an SSD", "elite.ssd", "elite.ssd"],
         ["a double sided disc as a DSD", "GAMES12.DSD", "GAMES12.dsd"],
@@ -139,6 +146,7 @@ describe("saving a disc", () => {
     it.each([
         ["a protected disc", () => loaded("elite.hfe")],
         ["an ADFS disc", () => discFor("test.adl", new Uint8Array(160 * 16 * SectorSize))],
+        ["a disc with a sector part written", partWritten],
     ])("refuses %s", (_what, disc) => {
         expect(() => savedDisc(disc())).toThrow("cannot be saved as SSD or DSD");
     });
