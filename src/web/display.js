@@ -253,6 +253,7 @@ export class Display {
 
     /** Takes these framebuffer pixels off each side from now on, the frame last painted included. */
     set crop(crop) {
+        if (this.disposed) return;
         const asked = checkedCrop(crop ?? NoCrop, this.filterClass.getDisplayConfig());
         if (Object.keys(asked).every((side) => asked[side] === this._crop[side])) return;
         this._crop = asked;
