@@ -711,11 +711,16 @@ describe("Beeb", () => {
                 ["focus", ({ beeb }) => beeb.focus()],
                 ["ejecting a disc", ({ beeb }) => beeb.media.ejectDisc(0)],
                 ["ejecting the tape", ({ beeb }) => beeb.media.ejectTape()],
+                ["a crop", ({ beeb }) => (beeb.video.crop = { left: 100 })],
             ])("%s does nothing and says nothing", (_name, call) => {
-                const { beeb, loop } = parts;
+                const { beeb, loop, screenCanvas } = parts;
                 loop.go();
                 beeb.destroy();
-                const stateNow = () => ({ ...beeb.saveSnapshot(), timestamp: undefined });
+                const stateNow = () => ({
+                    ...beeb.saveSnapshot(),
+                    timestamp: undefined,
+                    canvasWidth: screenCanvas.width,
+                });
                 const state = stateNow();
                 const { mode } = loop;
                 const said = [
