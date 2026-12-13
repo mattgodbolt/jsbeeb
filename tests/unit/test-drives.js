@@ -19,14 +19,14 @@ describe("Drives", () => {
     let fdc;
     let confirm;
     let notices;
-    let kinds;
+    let handling;
 
     beforeEach(() => {
         vi.useFakeTimers();
         fdc = fakeFdc();
         confirm = vi.fn().mockResolvedValue(false);
         notices = [];
-        kinds = [];
+        handling = [];
     });
 
     afterEach(teardownDom);
@@ -36,9 +36,9 @@ describe("Drives", () => {
             fdc,
             hasDiscDrives: true,
             driveTracks,
-            onNotice: ({ message, kind }) => {
+            onNotice: ({ message, kind, quietKey }) => {
                 notices.push(message);
-                kinds.push(kind);
+                handling.push([kind, quietKey]);
             },
         });
 
@@ -118,7 +118,7 @@ describe("Drives", () => {
             expect(notices).toEqual([]);
             disc.onFirstWrite();
             expect(notices).toEqual(["Changes to elite.ssd are not saved."]);
-            expect(kinds).toEqual([NoticeKind.unsavedChanges]);
+            expect(handling).toEqual([[NoticeKind.unsavedChanges, "quietDiscNotSaved"]]);
         });
 
         it("warns once, however many discs are written", () => {

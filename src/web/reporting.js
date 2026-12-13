@@ -10,7 +10,10 @@ export function reportLoadFailure(description, error) {
 /** Toasts a notice, the `{ message, title, quietKey }` a component reports through `onNotice` or a NoticeEvent. */
 export const notify = ({ message, title, quietKey }) => toast(message, { title, quietKey });
 
-/** The page's answer to a NoticeEvent: its words, or for a VideoNuLA notice the answer given for that kind. */
+/**
+ * The page's answer to a NoticeEvent: its words, followed for unsaved changes by where to save them, or for a
+ * VideoNuLA notice the answer given for that kind.
+ */
 export const answerNotices =
     ({ missingVideoNula, nulaOverComposite }) =>
     (notice) => {

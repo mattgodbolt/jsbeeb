@@ -33,12 +33,14 @@ describe("reporting", () => {
             [NoticeKind.unsavedChanges, [], [], ["Words Use the drive's Save button to keep a copy."]],
             [NoticeKind.missingVideoNula, ["Words"], [], []],
             [NoticeKind.nulaOverComposite, [], ["Words"], []],
-        ])("gives a %s notice to its answer", (kind, missing, overComposite, toasted) => {
+        ])("gives a %s notice to its answer, and any toast its quiet key", (kind, missing, overComposite, toasted) => {
             const answers = { missingVideoNula: vi.fn(), nulaOverComposite: vi.fn() };
-            answerNotices(answers)(new NoticeEvent({ kind, message: "Words" }));
+            answerNotices(answers)(new NoticeEvent({ kind, message: "Words", quietKey: "quietDiscNotSaved" }));
             expect(answers.missingVideoNula.mock.calls.map(([{ message }]) => message)).toEqual(missing);
             expect(answers.nulaOverComposite.mock.calls.map(([{ message }]) => message)).toEqual(overComposite);
             expect(toasts()).toEqual(toasted.map((words) => expect.stringContaining(words)));
+            for (const quieten of document.querySelectorAll(".toast input")) quieten.click();
+            expect(Object.keys(window.localStorage)).toEqual(toasted.map(() => "quietDiscNotSaved"));
         });
 
         it("knows no other kind", () => {
