@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { machineOptions } from "../../src/web/machine-options.js";
+import { DefaultStationId } from "../../src/econet.js";
 import { findModel } from "../../src/models.js";
 import { teardownDom, toasts } from "./helpers.js";
 
@@ -97,6 +98,12 @@ describe("machineOptions", () => {
         [{ parsedQuery: { audiofilterfreq: 5000, audiofilterq: 2 } }, "tuning.audioFilter", { freq: 5000, q: 2 }],
     ])("takes %o as %s", (given, path, expected) => {
         expect(at(optionsFrom(given), path)).toEqual(expected);
+    });
+
+    it("warns of an Econet station a machine cannot have, and uses the default", () => {
+        const options = optionsFrom({ settings: { hasEconet: true }, parsedQuery: { stationId: 254 } });
+        expect(options.fittings.econet).toEqual({ stationId: DefaultStationId });
+        expect(toasts()).toEqual([expect.stringContaining("Station 254 is not 1 to 253")]);
     });
 
     it("keeps the CMOS in the page's storage, and says so when it cannot", () => {

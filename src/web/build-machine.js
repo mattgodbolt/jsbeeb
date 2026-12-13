@@ -13,7 +13,7 @@ import { SpeechOutput } from "./speech-output.js";
 import { DisplayMode } from "./canvas.js";
 import { GamePad } from "./gamepads.js";
 import { addArchiveFetchers } from "../archive-fetchers.js";
-import { DefaultAudioOutput } from "../audio-output.js";
+import { DefaultAudioOutput, isAudioOutput } from "../audio-output.js";
 import { DefaultStationId } from "../econet.js";
 import { KeyLayout } from "../keymap.js";
 import { Printer } from "../printer.js";
@@ -92,6 +92,12 @@ function resolveOptions(options) {
             withDefaults(name, options[name] ?? {}, defaults),
         ]),
     );
+    const { sound, drives, input } = groups;
+    if (!isAudioOutput(sound.output)) throw new Error(`Unknown sound.output: ${sound.output}`);
+    if (![0, 1].every((drive) => Object.values(DriveTracks).includes(drives.tracks[drive])))
+        throw new Error(`drives.tracks needs a DriveTracks for each drive, not ${JSON.stringify(drives.tracks)}`);
+    if (input.gamepad !== undefined && !(input.gamepad instanceof GamePad))
+        throw new Error("input.gamepad must be a GamePad");
     const { econet, midi } = groups.fittings;
     groups.fittings.econet = econet && withDefaults("fittings.econet", econet, EconetDefaults);
     groups.fittings.midi = midi && withDefaults("fittings.midi", midi, MidiDefaults);

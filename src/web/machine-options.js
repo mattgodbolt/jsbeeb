@@ -1,4 +1,5 @@
 import { localStoragePersistence } from "../cmos.js";
+import { DefaultStationId, stationProblem } from "../econet.js";
 import { errorText } from "../notice.js";
 import { EepromStorageFormat } from "../pcd8572.js";
 import { notify } from "./reporting.js";
@@ -10,6 +11,13 @@ export const PageKeepsKeys = "#paste-text, #media-panel, .panel-field";
 // an accented character rather than nothing.
 export const PageKeepsShortcuts = "#paste-text";
 export const inKeyboardSink = () => !!document.activeElement?.closest(PageKeepsKeys);
+
+function stationFrom({ stationId = DefaultStationId }) {
+    const problem = stationProblem(stationId);
+    if (!problem) return stationId;
+    notify({ message: `${problem}. Using ${DefaultStationId} instead.`, title: "Econet" });
+    return DefaultStationId;
+}
 
 /**
  * The site's `buildMachine` options, less `canvas` and `model`: what `settings` and the URL's `parsedQuery` choose, and
@@ -37,7 +45,7 @@ export function machineOptions({
             teletextAdaptor: settings.hasTeletextAdaptor,
             amxMouse: settings.hasAmxMouse,
             videoNula: settings.hasVideoNula,
-            econet: settings.hasEconet ? { stationId: parsedQuery.stationId } : null,
+            econet: settings.hasEconet ? { stationId: stationFrom(parsedQuery) } : null,
             midi: settings.hasMidiInterface
                 ? { address: settings.midiAddress, interrupt: settings.midiInterrupt, output: midiOutput }
                 : null,

@@ -8,6 +8,12 @@ export const DefaultStationId = 101;
 export const FileServerStationId = 254;
 export const MasterAnfsRom = "master/anfs-4.25.rom";
 
+/** @returns {?string} why a machine cannot have this station number, or null if it can */
+export const stationProblem = (stationId) =>
+    Number.isInteger(stationId) && stationId > 0 && stationId < FileServerStationId
+        ? null
+        : `Station ${stationId} is not 1 to ${FileServerStationId - 1}; the file server is ${FileServerStationId}`;
+
 // Econet support classes
 class ADLC {
     constructor() {
@@ -65,6 +71,9 @@ export class ReceiveBlock {
 // Econet class definition
 export class Econet {
     constructor(stationId_, cyclesPerSecond) {
+        const problem = stationProblem(stationId_);
+        if (problem) throw new Error(problem);
+
         // Config parameters
         this.TIME_BETWEEN_BYTES = 128;
         this.SERVER_STATION_ID = FileServerStationId;

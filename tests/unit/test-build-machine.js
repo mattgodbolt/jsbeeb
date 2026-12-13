@@ -189,6 +189,20 @@ describe("buildMachine", () => {
             expect(() => buildMachine({ canvas, model: findModel("B-DFS1.2"), ...options })).toThrow(error);
         });
 
+        it.each([
+            ...[0, 254, 999, 2.5, "x"].map((stationId) => [
+                { fittings: { econet: { stationId } } },
+                `Station ${stationId} is not 1 to 253`,
+            ]),
+            [{ sound: { output: "loud" } }, "Unknown sound.output: loud"],
+            [{ drives: { tracks: ["42", "auto"] } }, 'needs a DriveTracks for each drive, not ["42","auto"]'],
+            [{ drives: { tracks: ["40"] } }, 'needs a DriveTracks for each drive, not ["40"]'],
+            [{ input: { gamepad: false } }, "input.gamepad must be a GamePad"],
+        ])("refuses %o, a value the option cannot have", (options, error) => {
+            const canvas = document.body.appendChild(document.createElement("canvas"));
+            expect(() => buildMachine({ canvas, model: findModel("B-DFS1.2"), ...options })).toThrow(error);
+        });
+
         it("two run apart, and one disposed leaves the other running and nothing of its own on the page", async () => {
             const audio = stubWebAudio();
             const live = pageListeners();
