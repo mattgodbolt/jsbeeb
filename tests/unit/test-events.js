@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { MicrophoneEvent } from "../../src/web/analogue-inputs.js";
 import { NoticeEvent } from "../../src/notice.js";
 import { AudioStateEvent } from "../../src/web/audio-handler.js";
 import { LightsEvent } from "../../src/web/lights.js";
@@ -41,7 +42,15 @@ describe("our own events", () => {
     it("include the events docs/embedding.md promises a page, by the names it gives", () => {
         const library = readFileSync(path.join(RepoRoot, "docs/embedding.md"), "utf8").split("### Library")[1];
         const promised = [...library.match(/Events:([^.]*)\./)[1].matchAll(/`(\w+)`/g)].map(([, name]) => name);
-        const events = [NoticeEvent, MachineErrorEvent, LoadFailureEvent, AudioStateEvent, LightsEvent, ResetEvent];
+        const events = [
+            NoticeEvent,
+            MachineErrorEvent,
+            LoadFailureEvent,
+            AudioStateEvent,
+            LightsEvent,
+            ResetEvent,
+            MicrophoneEvent,
+        ];
         expect(events.map(({ type }) => type)).toEqual(promised);
     });
 });

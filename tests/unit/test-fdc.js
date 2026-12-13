@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import * as fs from "node:fs";
 
-import { blankImage, discFor, guessDiscTypeFromName } from "../../src/fdc.js";
+import { blankImage, discFor, guessDiscTypeFromName, savedDisc } from "../../src/fdc.js";
 import { DiscLayout } from "../../src/disc.js";
 import { IntelFdc } from "../../src/intel-fdc.js";
 import { Scheduler } from "../../src/scheduler.js";
@@ -118,5 +118,36 @@ describe("putting a disc in a drive", () => {
 
         expect(fdc.drives[0].tracksPerStep).toBe(1);
         expect(fdc.drives[1].tracksPerStep).toBe(2);
+    });
+});
+
+describe("saving a disc", () => {
+    const loaded = (name) => discFor(name, new Uint8Array(fs.readFileSync(`public/discs/${name}`)));
+
+    const partWritten = () => {
+        const disc = loaded("elite.ssd");
+        const inTheFirstSectorsData = 100;
+        disc.writePulses(false, 0, inTheFirstSectorsData, 0xffffffff);
+        return disc;
+    };
+
+    it.each([
+        ["a single sided disc as an SSD", "elite.ssd", "elite.ssd"],
+        ["a double sided disc as a DSD", "GAMES12.DSD", "GAMES12.dsd"],
+    ])("saves %s with every byte of the image it came from", (_what, name, savedAs) => {
+        const saved = savedDisc(loaded(name));
+        expect(saved.name).toBe(savedAs);
+        const original = fs.readFileSync(`public/discs/${name}`);
+        const padded = new Uint8Array(Math.max(saved.bytes.length, original.length));
+        padded.set(original);
+        expect(Buffer.compare(saved.bytes, padded)).toBe(0);
+    });
+
+    it.each([
+        ["a protected disc", () => loaded("elite.hfe")],
+        ["an ADFS disc", () => discFor("test.adl", new Uint8Array(160 * 16 * SectorSize))],
+        ["a disc with a sector part written", partWritten],
+    ])("refuses %s", (_what, disc) => {
+        expect(() => savedDisc(disc())).toThrow("cannot be saved as SSD or DSD");
     });
 });

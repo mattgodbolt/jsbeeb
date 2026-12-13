@@ -8,6 +8,7 @@ import { gunzipSync } from "node:zlib";
 import { MachineSession, MaxLoggedHits } from "../../src/machine-session.js";
 import { BBC, KeyLayout, keyCodes } from "../../src/keymap.js";
 import { ATOM } from "../../src/keymap-atom.js";
+import { blankImage, guessDiscTypeFromName } from "../../src/fdc.js";
 import { PageHistory } from "../../src/replay.js";
 import { RepoRoot } from "./helpers.js";
 import { snapshotFromJSON, snapshotToJSON } from "../../src/snapshot.js";
@@ -1195,6 +1196,31 @@ describe("MachineSession keyboard and media facets", () => {
         const noDrive = new RangeError("This machine has no drive 2");
         await expect(byFacet.media.loadDisc("no-such.ssd", { drive: 2 })).rejects.toThrow(noDrive);
         expect(() => byFacet.media.ejectDisc(2)).toThrow(noDrive);
+        expect(() => byFacet.media.saveDisc(2)).toThrow(noDrive);
+    });
+
+    it("saves a disc with what the machine wrote to it, for another machine to load", async () => {
+        const session = new MachineSession("B-DFS1.2");
+        await session.initialise();
+        await session.boot();
+        expect(session.media.saveDisc()).toBeNull();
+        await session.media.loadDisc({
+            name: "work.ssd",
+            bytes: blankImage(guessDiscTypeFromName("work.ssd"), "WORK"),
+        });
+        await session.loadBasic('10 PRINT "KEPT"');
+        await session.type('SAVE "PROG"');
+        await session.runUntilPrompt();
+        const saved = session.media.saveDisc();
+        expect(saved.name).toBe("work.ssd");
+        session.media.ejectDisc();
+
+        await session.media.loadDisc(saved, { drive: 1 });
+        await session.type("NEW");
+        await session.runUntilPrompt();
+        await session.type('CHAIN ":1.PROG"');
+        expect((await session.runUntilPrompt()).screenText).toContain("KEPT");
+        session.destroy();
     });
 
     it("cancels typing on a reset({ hard }), as a Beeb does", async () => {
