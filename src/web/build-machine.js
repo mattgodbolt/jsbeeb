@@ -73,7 +73,7 @@ export const OptionGroups = {
 };
 const EconetDefaults = { stationId: DefaultStationId };
 const MidiDefaults = { address: undefined, interrupt: undefined, output: undefined };
-export const TopLevelOptions = ["canvas", "model", "archives", ...Object.keys(OptionGroups)];
+export const TopLevelOptions = ["canvas", "model", "archives", "loadWhileHidden", ...Object.keys(OptionGroups)];
 
 /** `given` over `defaults`, an undefined or null value taking the default; a key `defaults` lacks is an error. */
 function withDefaults(name, given, defaults) {
@@ -95,7 +95,13 @@ function resolveOptions(options) {
     const { econet, midi } = groups.fittings;
     groups.fittings.econet = econet && withDefaults("fittings.econet", econet, EconetDefaults);
     groups.fittings.midi = midi && withDefaults("fittings.midi", midi, MidiDefaults);
-    return { canvas: options.canvas, model: options.model, archives: options.archives ?? true, ...groups };
+    return {
+        canvas: options.canvas,
+        model: options.model,
+        archives: options.archives ?? true,
+        loadWhileHidden: options.loadWhileHidden ?? true,
+        ...groups,
+    };
 }
 
 /**
@@ -166,6 +172,8 @@ function resolveOptions(options) {
  *   CMOS bytes for when the store holds none, as `cmosFor` in machine-spec.js numbers them (none)
  * @param {boolean} [options.archives] whether `sth:`, `hfe:` and `bitshifters:` references load from the public
  *   archives (they do)
+ * @param {boolean} [options.loadWhileHidden] whether the machine runs on in a hidden page if a disc or tape motor was
+ *   on when it was hidden (it does)
  * @param {object} [options.tuning] debugging and performance settings, not part of the kept API
  * @param {object} [hold]
  * @param {boolean} [hold.holdReports] keeps what it says until `releaseReports()` is called, rather than a microtask
@@ -215,6 +223,7 @@ function assemble({
     drives: drivesOptions,
     cmos,
     archives,
+    loadWhileHidden,
     tuning,
     report,
     onDispose,
@@ -306,6 +315,7 @@ function assemble({
         fastTape: tuning.fastTape,
         audioStatsNode: tuning.statsNode,
         onNotice,
+        loadWhileHidden,
     });
     onDispose(() => loop.dispose());
     const midiOutput = fittings.midi?.output;
