@@ -187,9 +187,9 @@ A page with no build step can import the bundle in the npm package, which has th
 
 - Replace `<version>` with an exact one; 3.3.0 and earlier have no bundle. The ROMs, sounds and audio worklets then come
   from that version too. `https://unpkg.com/jsbeeb@<version>/bundle/web/index.js` is the same file.
-- Any other server the bundle is put on has to have the package's `public/` two folders above it, send
-  `Access-Control-Allow-Origin` with all of them, and serve `.js` as JavaScript: browsers refuse a worklet otherwise,
-  and the machine runs silently.
+- To serve it from elsewhere, keep the package's `bundle/web/` and `public/` folders as they are beside each other. If
+  that is another origin than the page's, send `Access-Control-Allow-Origin` with every file in them. If only the
+  worklets in `bundle/web/assets/` are refused, the machine runs silently.
 - A page with a Content Security Policy has to allow `'unsafe-eval'` as well as the CDN.
 - Safari is untested: it may not start sound after a click that first has to download the bundle. Chrome and Firefox do.
 
@@ -260,7 +260,8 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
 
 - Kept, with tests: the stable parameters and media forms, the `bbc.godbolt.org` redirect, protocol version 1, every
   documented snapshot version, and the exports, with their types, of `jsbeeb`, `jsbeeb/web`, `jsbeeb/basic`,
-  `jsbeeb/keymap`, `jsbeeb/player-client` and `jsbeeb/machine-session`. The exceptions are `TestMachine`,
+  `jsbeeb/keymap`, `jsbeeb/player-client` and `jsbeeb/machine-session`, and the path `bundle/web/index.js`, whose
+  exports are those of `jsbeeb/web`. The exceptions are `TestMachine`,
   `machineSpec`, `nullIo` and `MediaResolver`, which are parts of jsbeeb itself: use `MachineSession`.
 - Not kept: `jsbeeb/src/*`, `beeb.processor`, a notice's `quietKey` (the site's storage key), tuning and debug
   parameters, cycle-exact replay across versions, the full site's look.
@@ -306,10 +307,11 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
 - [x] Prebuilt `jsbeeb/web` bundle in the npm package, that a page can import from a CDN, finding its ROMs and sounds
       beside it (#2088)
 - [ ] For a page with a bundler of its own, the same files found without copying them by hand
-- [ ] Consumer test: `npm pack`, then boot two machines and destroy one, both built by Vite (`examples/embed-vite`) and
-      from the bundle served from another origin than the page, where a disc boots and the audio worklets run
-- [ ] The CDN import documented, with a pinned version, once Safari is known to start sound after a click that has first
-      to download the bundle (#2088)
+- [ ] Consumer test: `npm pack`, then:
+  - [x] From another origin than the page, the bundle boots a disc and runs the audio worklets
+  - [ ] A page built by Vite (`examples/embed-vite`) does the same
+  - [ ] Two machines boot, and one is destroyed, from each
+- [ ] Safari known to start sound after a click that has first to download the bundle (#2088)
 - [ ] Types, plus a test that snapshots the public API; with them, the list of `createBeeb` options and of the members
       of a model that are kept
 - [ ] Owlet and jsbeeb-mcp import nothing from `jsbeeb/src` and use no private member (#1958, #2062):
