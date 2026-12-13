@@ -92,12 +92,10 @@ function resolveOptions(options) {
             withDefaults(name, options[name] ?? {}, defaults),
         ]),
     );
-    const { sound, drives, input } = groups;
+    const { sound, drives } = groups;
     if (!isAudioOutput(sound.output)) throw new Error(`Unknown sound.output: ${sound.output}`);
     if (![0, 1].every((drive) => Object.values(DriveTracks).includes(drives.tracks[drive])))
         throw new Error(`drives.tracks needs a DriveTracks for each drive, not ${JSON.stringify(drives.tracks)}`);
-    if (input.gamepad !== undefined && !(input.gamepad instanceof GamePad))
-        throw new Error("input.gamepad must be a GamePad");
     const { econet, midi } = groups.fittings;
     groups.fittings.econet = econet && withDefaults("fittings.econet", econet, EconetDefaults);
     groups.fittings.midi = midi && withDefaults("fittings.midi", midi, MidiDefaults);
@@ -154,8 +152,8 @@ function resolveOptions(options) {
  * @param {object} options.model the machine, from models.js
  * @param {object} [options.fittings] what is fitted: `tube` (none by default; true for the co-processor sold for the
  *   model, or a CoProcessor); `music5000`, `teletextAdaptor`, `amxMouse` and `videoNula` (booleans, off by default);
- *   `econet` (`{ stationId }`), `midi` (`{ address, interrupt, output }`, a MidiInterrupt and a MidiOutput, whose bytes
- *   are timed from the start of each tick) and `vdfs` (the folder VDFS serves), each null when not fitted;
+ *   `econet` (`{ stationId }`, 1 to 253), `midi` (`{ address, interrupt, output }`, a MidiInterrupt and a MidiOutput,
+ *   whose bytes are timed from the start of each tick) and `vdfs` (the folder VDFS serves), each null when not fitted;
  *   `extraRoms` (ROM names) and `bankRoms` (`{ bank, rom }` for named banks); one the model cannot take (a
  *   co-processor, or what goes on a 1MHz bus) is left off
  * @param {object} [options.input] `target`, where keys and pastes are listened for (the screen, given a tabindex if it
