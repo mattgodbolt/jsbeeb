@@ -55,6 +55,10 @@ describe.each([
             expect(line.startsWith("    ")).toBe(true);
     });
 
+    it("names the command that regenerates it", () => {
+        expect(apply(section).code).toContain("npm run build:fir-shader");
+    });
+
     it("rejects markers in the wrong order", () => {
         expect(() => apply(`// END_${marker}\n// BEGIN_${marker}`)).toThrow("marker order");
     });
@@ -66,13 +70,14 @@ describe.each([
 });
 
 describe("chroma FIR section", () => {
-    it("reads the cutoff from the section", () => {
+    it("reads the cutoff from the section, with or without its unit", () => {
         expect(applyFirCoefficients(Section).cutoff).toBe(2);
+        expect(applyFirCoefficients(applyFirCoefficients(Section).code).cutoff).toBe(2);
     });
 
     it("indents the marker lines once", () => {
         const { code } = applyFirCoefficients(`void main() {\n${Section}\n}\n`);
-        expect(code).toContain("\n    // BEGIN_FIR_COEFFICIENTS\n    // Cutoff: 2\n");
+        expect(code).toContain("\n    // BEGIN_FIR_COEFFICIENTS\n    // Cutoff: 2 MHz\n");
         expect(code).toContain("\n    // END_FIR_COEFFICIENTS\n");
     });
 
