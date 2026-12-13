@@ -117,9 +117,11 @@ await beeb.keyboard.type("RUN\n");
   - `media`: `loadDisc(source, { drive })` resolves `{ name, ref }`; `loadTape(source)`, `ejectDisc(drive)`,
     `ejectTape()`, and `loadBasic(source, { run })`, its source `{ text }`, `{ ref }` or a reference. A disc's or
     tape's source is any reference a link takes, or `{ name, bytes }` with the bytes an `ArrayBuffer` or
-    `Uint8Array`. These loads reject when they fail, and fire no `mediaerror`. `saveDisc(drive)` gives the disc as it
-    is now, with what the machine has written to it, as `{ name, bytes }` for `loadDisc` to take back, or null for an
-    empty drive. It is an SSD or DSD, or an HFE if the disc holds anything they cannot, such as copy protection.
+    `Uint8Array`. These loads reject when they fail, and fire no `mediaerror`. `saveDisc(drive)` gives the disc
+    with what the machine has written to it, as `{ name, bytes }` for `loadDisc` to take back, or null for an empty
+    drive. It is an SSD or DSD, which keeps only what the sectors hold, so copy protection can be lost. It throws if a
+    sector will not fit one: on an ADFS disc, say, or while the machine is part way through writing a sector, when
+    the page can try again a little later.
   - `memory`, `debug`, `video` and `sound`, below.
 - `MachineSession` takes the same facets, `session.keyboard` and `session.media`, beside the methods it has
   now, which stay. They take and do what a `Beeb`'s do, except:
@@ -133,20 +135,22 @@ await beeb.keyboard.type("RUN\n");
   - on an Atom, `loadTape` also presses play, and a disc loads into a machine that has no disc drives, unseen, where a
     `Beeb` refuses it;
   - `loadBasic` writes the program into memory at once, so call it after `boot()`, where a `Beeb` waits for the OS to
-    be idle. With `run` it also runs the machine until RUN has been typed.
-- `MachineSession` has no Music 5000, AMX mouse or MIDI. It also has `fittings` and `cmos: { initial }` options; `session.model`, `session.coProcessor`,
+    be idle. With `run` it also runs the machine until RUN has been typed;
+  - its fittings leave out the Music 5000, the AMX mouse and MIDI.
+- `MachineSession` also has `fittings` and `cmos: { initial }` options; `session.model`, `session.coProcessor`,
   `session.cyclesPerSecond` (the model's clock speed times `cpuMultiplier`) and `session.processor`, whose members may
   change in any release; `keepHistory()`, which by default keeps as much history as the page does; `saveSnapshot()`
   for the Atom too, with `saveSnapshotFile()` and `loadSnapshotFile()` for the file itself; and `restore()` and
   `loadSnapshot()`, which refuse a state saved with different fittings. `reset({ hard })` does what a `Beeb`'s does,
   but `reset()` is a hard reset, as it always was, and like `reset(true)` and `reset(false)` drops any typing only
   once the machine next runs. Its model is a name `findModel` knows, not one of the site's older ones.
-- Events: `notice`, `error`, `mediaerror`, `audiostate`, `lights`, `reset` and `microphone`, each an exported class whose static type
-  is its name. `reset` (`ResetEvent`) was `machine-reset` before tier 1. `error` (`MachineErrorEvent`) carries an
-  exception the emulator threw while running the machine. The machine has stopped by the time it is dispatched. With no
-  `error` listener, the exception is rethrown, so the browser reports it as an uncaught error. `mediaerror`
-  (`LoadFailureEvent`) is for media `createBeeb` was given, which cannot reject without stopping the start. What happens
-  before `createBeeb` resolves is dispatched in a task after, so a listener added then hears it.
+- Events: `notice`, `error`, `mediaerror`, `audiostate`, `lights`, `reset` and `microphone`, each an exported class
+  whose static type is its name. `reset` (`ResetEvent`) was `machine-reset` before tier 1. `error`
+  (`MachineErrorEvent`) carries an exception the emulator threw while running the machine. The machine has stopped by
+  the time it is dispatched. With no `error` listener, the exception is rethrown, so the browser reports it as an
+  uncaught error. `mediaerror` (`LoadFailureEvent`) is for media `createBeeb` was given, which cannot reject without
+  stopping the start. What happens before `createBeeb` resolves is dispatched in a task after, so a listener added
+  then hears it.
 - Audio: `createAudio()` makes a `BeebAudio`, an EventTarget that owns the audio contexts and worklets, with
   `resume()`, `state`, `audiostate` and `close()`; `context`, the machines' `AudioContext`, or null without one that
   can play, which the page may suspend while its sound is off; and `reason`, why `state` is `failed`. Machines given
@@ -299,8 +303,8 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
 - [ ] Nothing logged to the console in ordinary running; what a page should know comes as an event
 - [ ] Sharing a live session through the page's own server. The site's sessions are peer to peer, and their modules show
       its toasts and panels; to settle with #1899's author first
-- [ ] Leak test: create and destroy many times, on canvases the page keeps as well as ones it drops, since a canvas keeps
-      its WebGL context after `destroy()`
+- [ ] Leak test: create and destroy many times, on canvases the page keeps as well as ones it drops, since a canvas
+      keeps its WebGL context after `destroy()`
 - [ ] `stable: true` in `Parameters`, checked against the list above with `hasVideoNula` added; deprecated parameters
       warn
 - [ ] Contract test: real link shapes boot to a known screen, an HTTP check that `bbc.godbolt.org` still redirects,

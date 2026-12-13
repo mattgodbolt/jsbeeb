@@ -117,7 +117,8 @@ export class SessionMedia {
     }
 
     /**
-     * The disc in `drive` as it is now, with what the machine has written, as `loadDisc` takes it; or null if empty.
+     * The disc in `drive` with what the machine has written, as an SSD or DSD for `loadDisc`, or null if it is empty.
+     * Throws if a sector will not fit one, which includes a sector the machine is part way through writing.
      * @returns {{name: string, bytes: Uint8Array} | null}
      */
     saveDisc(drive = 0) {

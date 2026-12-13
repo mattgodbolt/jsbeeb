@@ -122,16 +122,24 @@ describe("putting a disc in a drive", () => {
 });
 
 describe("saving a disc", () => {
+    const loaded = (name) => discFor(name, new Uint8Array(fs.readFileSync(`public/discs/${name}`)));
+
     it.each([
         ["a single sided disc as an SSD", "elite.ssd", "elite.ssd"],
         ["a double sided disc as a DSD", "GAMES12.DSD", "GAMES12.dsd"],
-        ["a disc no sector image can hold as an HFE", "elite.hfe", "elite.hfe"],
-    ])("saves %s, which loads as the same disc", (_what, name, savedAs) => {
-        const disc = discFor(name, new Uint8Array(fs.readFileSync(`public/discs/${name}`)));
-        const saved = savedDisc(disc);
+    ])("saves %s with every byte of the image it came from", (_what, name, savedAs) => {
+        const saved = savedDisc(loaded(name));
         expect(saved.name).toBe(savedAs);
-        const again = discFor(saved.name, saved.bytes);
-        expect(again.is40Track).toBe(disc.is40Track);
-        expect(savedDisc(again)).toEqual(saved);
+        const original = fs.readFileSync(`public/discs/${name}`);
+        const padded = new Uint8Array(Math.max(saved.bytes.length, original.length));
+        padded.set(original);
+        expect(Buffer.compare(saved.bytes, padded)).toBe(0);
+    });
+
+    it.each([
+        ["a protected disc", () => loaded("elite.hfe")],
+        ["an ADFS disc", () => discFor("test.adl", new Uint8Array(160 * 16 * SectorSize))],
+    ])("refuses %s", (_what, disc) => {
+        expect(() => savedDisc(disc())).toThrow("cannot be saved as SSD or DSD");
     });
 });

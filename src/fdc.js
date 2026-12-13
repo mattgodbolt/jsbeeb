@@ -263,13 +263,12 @@ export function discFor(name, stringData, onChange, layout = DiscLayout.auto) {
 
 /**
  * @param {Disc} disc
- * @returns {{name: string, bytes: Uint8Array}} an SSD or DSD, or an HFE if the disc holds anything they cannot
+ * @returns {{name: string, bytes: Uint8Array}} an SSD or DSD, which keeps only what the sectors hold
+ * @throws as toSsdOrDsd does
  */
 export function savedDisc(disc) {
-    const named = (extension) => replaceOrAddExtension(disc.name || "disc", extension);
-    try {
-        return { bytes: toSsdOrDsd(disc), name: named(disc.isDoubleSided ? ".dsd" : ".ssd") };
-    } catch {
-        return { bytes: toHfe(disc), name: named(".hfe") };
-    }
+    return {
+        name: replaceOrAddExtension(disc.name || "disc", disc.isDoubleSided ? ".dsd" : ".ssd"),
+        bytes: toSsdOrDsd(disc),
+    };
 }
