@@ -10,6 +10,7 @@ import {
     toSsdOrDsd,
 } from "./disc.js";
 import { loadHfe, sniffHfeLayout, toHfe } from "./disc-hfe.js";
+import { replaceOrAddExtension } from "./archive.js";
 import { stringToUint8Array } from "./binary.js";
 import { DiscDrive } from "./disc-drive.js";
 
@@ -258,4 +259,16 @@ export function discFor(name, stringData, onChange, layout = DiscLayout.auto) {
     if (reading) disc.loadNotes.unshift(layoutNote(reading));
     disc.setOriginalImageCrc32(data instanceof Uint8Array ? data : new Uint8Array(data));
     return disc;
+}
+
+/**
+ * @param {Disc} disc
+ * @returns {{name: string, bytes: Uint8Array}} an SSD or DSD, which keeps only what the sectors hold
+ * @throws as toSsdOrDsd does
+ */
+export function savedDisc(disc) {
+    return {
+        name: replaceOrAddExtension(disc.name || "disc", disc.isDoubleSided ? ".dsd" : ".ssd"),
+        bytes: toSsdOrDsd(disc),
+    };
 }

@@ -22,7 +22,7 @@ import { ssdImage, teardownDom } from "./helpers.js";
 const BuilderModule = "src/web/build-machine.js";
 const SiteOnlyModule =
     /^src\/web\/(?:analytics|audio-warning|browser-storage|config[^/]*|console-surface|debug[^/]*|floating-panel|help|machine-options|modals|page-actions|parameters|panel-[^/]*|[^/]*-panel|popup-menu|quick-settings|reporting|run-controls|settings|startup|toast|url-state)\.js$/;
-// A gap for #1956: labelPageShortcuts relabels the site's help.
+// labelPageShortcuts relabels the site's help.
 const KnownPageLookups = ["src/web/shortcuts.js"];
 // An id selector in any string, written out or interpolated; the disassembler's "#$" is an immediate operand, and
 // `from "#x"` a module of package.json's imports.

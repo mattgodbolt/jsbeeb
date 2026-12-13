@@ -1,4 +1,4 @@
-import { discFor } from "./fdc.js";
+import { discFor, savedDisc } from "./fdc.js";
 import { KeyLayout } from "./keymap.js";
 import { loadData } from "./loader.js";
 import { openIfZip } from "./media-resolver.js";
@@ -114,6 +114,18 @@ export class SessionMedia {
                 : await openIfZip(source.name, copyOf(source.bytes));
         await this._session.loadTape(name, data);
         return { name, ref: typeof source === "string" ? source : null, ignored };
+    }
+
+    /**
+     * The disc in `drive` with what the machine has written, as an SSD or DSD for `loadDisc`, or null if it is empty.
+     * Throws if a sector will not fit one, which includes a sector the machine is part way through writing; between
+     * sectors, a file may be only partly there.
+     * @returns {{name: string, bytes: Uint8Array} | null}
+     */
+    saveDisc(drive = 0) {
+        this._session._requireDrive(drive);
+        const { disc } = this._session.processor.fdc.drives[drive];
+        return disc ? savedDisc(disc) : null;
     }
 
     ejectDisc(drive = 0) {

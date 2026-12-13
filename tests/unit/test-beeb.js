@@ -582,10 +582,11 @@ describe("Beeb", () => {
             it.each([
                 ["a third drive", undefined, 2],
                 ["a drive on a model without them", "Acorn Atom (Tape)", 0],
-            ])("rejects %s, and ejecting from it", async (_what, model, drive) => {
+            ])("rejects %s, and ejecting or saving from it", async (_what, model, drive) => {
                 const { beeb } = model ? built({ model: findModel(model) }) : parts;
                 await expect(beeb.media.loadDisc(Reference, { drive })).rejects.toThrow(RangeError);
                 expect(() => beeb.media.ejectDisc(drive)).toThrow(RangeError);
+                expect(() => beeb.media.saveDisc(drive)).toThrow(RangeError);
                 if (model) beeb.destroy();
             });
 
@@ -596,6 +597,16 @@ describe("Beeb", () => {
                 await load(kind, source);
                 eject(parts.beeb);
                 expect(slotFor(kind).media).toBeFalsy();
+            });
+
+            it("gives back a drive's disc as loadDisc takes it, and null for an empty drive", async () => {
+                const { media } = parts.beeb;
+                expect(media.saveDisc(1)).toBeNull();
+                await media.loadDisc("Protection.ssd", { drive: 1 });
+                const saved = media.saveDisc(1);
+                expect(saved.name).toBe("Protection.ssd");
+                await media.loadDisc(saved);
+                expect(media.saveDisc()).toEqual(saved);
             });
 
             it.each([
