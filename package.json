@@ -36,7 +36,8 @@
     "public/roms/",
     "public/sounds/",
     "public/econet/",
-    "public/teletext/"
+    "public/teletext/",
+    "bundle/web/"
   ],
   "dependencies": {
     "@popperjs/core": "^2.11.8",
@@ -121,6 +122,8 @@
     "prepare": "husky",
     "start": "vite",
     "build": "vite build",
+    "build:web-bundle": "vite build --config vite.web-bundle.config.js",
+    "prepack": "npm run build:web-bundle",
     "preview": "vite preview",
     "ci-checks": "npm-run-all lint format:check check-workflow-suites",
     "check-workflow-suites": "node tools/check-workflow-suites.js",
@@ -165,7 +168,7 @@
     "electron:build": "electron-builder",
     "electron:mac": "npm run build && electron-builder --mac",
     "test:e2e": "GA_MEASUREMENT_ID=G-E2ETEST npm run build && playwright test --project \"${E2E_PROJECT:-chrome}\"",
-    "test:dist-syntax": "npm run build && es-check checkBrowser './dist/**/*.js' --module && es-check checkBrowser './dist/**/*.js' --module --checkFeatures && es-check es5 src/web/browser-floor.js"
+    "test:dist-syntax": "npm run build && npm run build:web-bundle && es-check checkBrowser './{dist,bundle}/**/*.js' --module && es-check checkBrowser './{dist,bundle}/**/*.js' --module --checkFeatures && es-check es5 src/web/browser-floor.js"
   },
   "lint-staged": {
     "*.js": [

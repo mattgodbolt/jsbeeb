@@ -7,6 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm start` - Start development server (IMPORTANT: Never run this command directly; ask the user to start the server
   as needed)
 - `npm run build` - Build production version
+- `npm run build:web-bundle` - Build `jsbeeb/web` into `bundle/web`, for pages that import it from a CDN; `npm pack` and
+  `npm publish` run it
 - `npm run lint` - Run ESLint (check only)
 - `npm run lint-fix` - Run ESLint with auto-fix
 - `npm run format` - Run Prettier (writes changes; `npm run format:check` checks only)

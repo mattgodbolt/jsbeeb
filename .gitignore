@@ -12,6 +12,7 @@
 **/.DS_Store
 coverage
 /dist
+/bundle
 /.sth-mirror
 /.bbcdiscs-mirror
 /.bbcdiscs-sheet.csv
