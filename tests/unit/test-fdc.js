@@ -148,6 +148,6 @@ describe("saving a disc", () => {
         ["an ADFS disc", () => discFor("test.adl", new Uint8Array(160 * 16 * SectorSize))],
         ["a disc with a sector part written", partWritten],
     ])("refuses %s", (_what, disc) => {
-        expect(() => savedDisc(disc())).toThrow("cannot be saved as SSD or DSD");
+        expect(() => savedDisc(disc())).toThrow(/cannot be saved as SSD or DSD: it has [^.]*\.$/);
     });
 });

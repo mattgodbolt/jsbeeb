@@ -3,6 +3,7 @@ export const NoticeKind = Object.freeze({
     general: "general",
     missingVideoNula: "missingVideoNula",
     nulaOverComposite: "nulaOverComposite",
+    unsavedChanges: "unsavedChanges",
 });
 
 /** Something a component wants the user told, which the page shows as a toast. */

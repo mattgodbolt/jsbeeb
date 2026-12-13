@@ -30,6 +30,7 @@ describe("reporting", () => {
     describe("answering notices", () => {
         it.each([
             [NoticeKind.general, [], [], ["Words"]],
+            [NoticeKind.unsavedChanges, [], [], ["Words Use the drive's Save button to keep a copy."]],
             [NoticeKind.missingVideoNula, ["Words"], [], []],
             [NoticeKind.nulaOverComposite, [], ["Words"], []],
         ])("gives a %s notice to its answer", (kind, missing, overComposite, toasted) => {

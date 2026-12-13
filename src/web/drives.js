@@ -1,5 +1,6 @@
 import { DiscLayout, toSsdOrDsd } from "../disc.js";
 import { toHfe } from "../disc-hfe.js";
+import { NoticeKind } from "../notice.js";
 import { downloadDriveData } from "./dom-utils.js";
 import { DriveTracks } from "../url-params.js";
 
@@ -58,8 +59,8 @@ export class Drives extends EventTarget {
         try {
             return toSsdOrDsd(disc);
         } catch (e) {
-            if (await confirm(`${e.message} Save anyway, losing what will not fit?`, "Save anyway", "Cancel"))
-                return toSsdOrDsd(disc, { force: true });
+            const question = `${e.message} Save it as HFE to keep everything. Save anyway, losing what will not fit?`;
+            if (await confirm(question, "Save anyway", "Cancel")) return toSsdOrDsd(disc, { force: true });
             return null;
         }
     }
@@ -135,7 +136,8 @@ export class Drives extends EventTarget {
             if (this.saidWritesAreNotKept) return;
             this.saidWritesAreNotKept = true;
             this.onNotice({
-                message: `Changes to ${loadedDisc.name} are not saved. Use the drive's Save button to keep a copy.`,
+                message: `Changes to ${loadedDisc.name} are not saved.`,
+                kind: NoticeKind.unsavedChanges,
                 title: "Disc",
                 quietKey: "quietDiscNotSaved",
             });

@@ -18,6 +18,9 @@ export const answerNotices =
             case NoticeKind.general:
                 notify(notice);
                 break;
+            case NoticeKind.unsavedChanges:
+                notify({ ...notice, message: `${notice.message} Use the drive's Save button to keep a copy.` });
+                break;
             case NoticeKind.missingVideoNula:
                 missingVideoNula(notice);
                 break;
