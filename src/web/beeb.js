@@ -1,4 +1,5 @@
 import { FramesPerSecond } from "../emulation-tick.js";
+import { savedDisc } from "../fdc.js";
 import { cycleCount } from "../lockstep.js";
 import { MachineDebug, MachineMemory, registersOf, setRegistersOf, videoStateOf } from "../machine-facets.js";
 import { resetFromHost } from "../replay.js";
@@ -110,8 +111,9 @@ const ApiEntry = "api";
 
 /** What is in the machine's drives and deck, as docs/embedding.md describes the `media` facet. */
 class BeebMedia {
-    constructor({ loader, autoBoot, lifetime }) {
+    constructor({ loader, fdc, autoBoot, lifetime }) {
         this._loader = loader;
+        this._fdc = fdc;
         this._autoBoot = autoBoot;
         this._lifetime = lifetime;
     }
@@ -130,6 +132,15 @@ class BeebMedia {
     /** As `loadDisc`, into the deck. */
     async loadTape(source) {
         return this._load(this._loader.slots.deck, "tape", source);
+    }
+
+    /**
+     * The disc in `drive` as it is now, with what the machine has written, as `loadDisc` takes it; or null if empty.
+     * @returns {{ name: string, bytes: Uint8Array } | null}
+     */
+    saveDisc(drive = 0) {
+        const { disc } = this._fdc.drives[this._drive(drive).index];
+        return disc ? savedDisc(disc) : null;
     }
 
     ejectDisc(drive = 0) {
@@ -295,7 +306,7 @@ export class Beeb extends EventTarget {
         this._release = dispose;
         this._keyTarget = keyTarget;
         this.keyboard = new BeebKeyboard({ keyboard, autoBoot, lifetime: this._lifetime });
-        this.media = new BeebMedia({ loader, autoBoot, lifetime: this._lifetime });
+        this.media = new BeebMedia({ loader, fdc: processor.fdc, autoBoot, lifetime: this._lifetime });
         this._display = display;
         this._runCut = false;
         this.memory = new MachineMemory(processor);

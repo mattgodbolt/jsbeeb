@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import * as fs from "node:fs";
 
-import { blankImage, discFor, guessDiscTypeFromName } from "../../src/fdc.js";
+import { blankImage, discFor, guessDiscTypeFromName, savedDisc } from "../../src/fdc.js";
 import { DiscLayout } from "../../src/disc.js";
 import { IntelFdc } from "../../src/intel-fdc.js";
 import { Scheduler } from "../../src/scheduler.js";
@@ -118,5 +118,20 @@ describe("putting a disc in a drive", () => {
 
         expect(fdc.drives[0].tracksPerStep).toBe(1);
         expect(fdc.drives[1].tracksPerStep).toBe(2);
+    });
+});
+
+describe("saving a disc", () => {
+    it.each([
+        ["a single sided disc as an SSD", "elite.ssd", "elite.ssd"],
+        ["a double sided disc as a DSD", "GAMES12.DSD", "GAMES12.dsd"],
+        ["a disc no sector image can hold as an HFE", "elite.hfe", "elite.hfe"],
+    ])("saves %s, which loads as the same disc", (_what, name, savedAs) => {
+        const disc = discFor(name, new Uint8Array(fs.readFileSync(`public/discs/${name}`)));
+        const saved = savedDisc(disc);
+        expect(saved.name).toBe(savedAs);
+        const again = discFor(saved.name, saved.bytes);
+        expect(again.is40Track).toBe(disc.is40Track);
+        expect(savedDisc(again)).toEqual(saved);
     });
 });

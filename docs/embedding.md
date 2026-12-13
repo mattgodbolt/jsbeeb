@@ -117,7 +117,9 @@ await beeb.keyboard.type("RUN\n");
   - `media`: `loadDisc(source, { drive })` resolves `{ name, ref }`; `loadTape(source)`, `ejectDisc(drive)`,
     `ejectTape()`, and `loadBasic(source, { run })`, its source `{ text }`, `{ ref }` or a reference. A disc's or
     tape's source is any reference a link takes, or `{ name, bytes }` with the bytes an `ArrayBuffer` or
-    `Uint8Array`. These loads reject when they fail, and fire no `mediaerror`.
+    `Uint8Array`. These loads reject when they fail, and fire no `mediaerror`. `saveDisc(drive)` gives the disc as it
+    is now, with what the machine has written to it, as `{ name, bytes }` for `loadDisc` to take back, or null for an
+    empty drive. It is an SSD or DSD, or an HFE if the disc holds anything they cannot, such as copy protection.
   - `memory`, `debug`, `video` and `sound`, below.
 - `MachineSession` takes the same facets, `session.keyboard` and `session.media`, beside the methods it has
   now, which stay. They take and do what a `Beeb`'s do, except:
@@ -233,6 +235,8 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
   documented snapshot version, and the exports, with their types, of `jsbeeb`, `jsbeeb/web`, `jsbeeb/basic`,
   `jsbeeb/keymap`, `jsbeeb/player-client` and `jsbeeb/machine-session`. The exceptions are `TestMachine`,
   `machineSpec`, `nullIo` and `MediaResolver`, which are parts of jsbeeb itself: use `MachineSession`.
+- Kept of a model, wherever one is given (`beeb.model`, `session.model`, `findModel`, `allModels`): `name`, `isMaster`,
+  `isAtom` and `cyclesPerSecond`, which leaves out any `cpuMultiplier`. Its other members may change in any release.
 - Not kept: `jsbeeb/src/*`, `beeb.processor`, a notice's `quietKey` (the site's storage key), tuning and debug
   parameters, cycle-exact replay across versions, the full site's look.
 - Kept in `jsbeeb/web` from tier 1 on: what this doc says of the `createBeeb` options built, `createAudio`, and the
@@ -280,12 +284,12 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
       from the bundle served from another origin than the page, where a disc boots and the audio worklets run
 - [ ] The CDN import documented, with a pinned version, once Safari is known to start sound after a click that has first
       to download the bundle (#2088)
-- [ ] Types, plus a test that snapshots the public API; with them, the list of `createBeeb` options and of the members
-      of a model that are kept
+- [ ] Types, plus a test that snapshots the public API; with them, the list of `createBeeb` options that are kept
 - [ ] Owlet and jsbeeb-mcp import nothing from `jsbeeb/src` and use no private member (#1958, #2062):
   - [x] The facets built, and both ported onto them on a branch
-  - [ ] Both ports released, once a release of jsbeeb has the facets
-  - [ ] A drive's disc as an image, which one of Owlet's tests still takes from `jsbeeb/src`
+  - [x] Both ports released
+  - [x] A drive's disc as an image, `media.saveDisc()`
+  - [ ] Owlet's disc export test on `media.saveDisc()`, once a release of jsbeeb has it
 - [ ] `saveSnapshotFile()` and `loadSnapshotFile()` on a `Beeb`, so that a page can store a snapshot or send it to its
       server: the object `saveSnapshot()` gives does not survive `JSON.stringify`
 - [ ] ROMs that come before the model's own, or replace them, in options and URL: today a ROM for a bank the model fills

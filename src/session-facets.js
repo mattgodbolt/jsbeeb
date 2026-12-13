@@ -1,4 +1,4 @@
-import { discFor } from "./fdc.js";
+import { discFor, savedDisc } from "./fdc.js";
 import { KeyLayout } from "./keymap.js";
 import { loadData } from "./loader.js";
 import { openIfZip } from "./media-resolver.js";
@@ -114,6 +114,16 @@ export class SessionMedia {
                 : await openIfZip(source.name, copyOf(source.bytes));
         await this._session.loadTape(name, data);
         return { name, ref: typeof source === "string" ? source : null, ignored };
+    }
+
+    /**
+     * The disc in `drive` as it is now, with what the machine has written, as `loadDisc` takes it; or null if empty.
+     * @returns {{name: string, bytes: Uint8Array} | null}
+     */
+    saveDisc(drive = 0) {
+        this._session._requireDrive(drive);
+        const { disc } = this._session.processor.fdc.drives[drive];
+        return disc ? savedDisc(disc) : null;
     }
 
     ejectDisc(drive = 0) {
