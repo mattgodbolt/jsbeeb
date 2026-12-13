@@ -98,6 +98,22 @@ describe("buildMachine", () => {
             await vi.waitFor(() => expect(cyclesRun(machine)).toBeGreaterThan(before));
         };
 
+        it.each([
+            [true, undefined],
+            [false, false],
+        ])(
+            "gives %s for running on in a hidden page with a motor on when loadWhileHidden is %s",
+            (runs, loadWhileHidden) => {
+                const { processor, loop, dispose } = built({ loadWhileHidden });
+                processor.tapeInterface.motorOn = true;
+                loop.go();
+                vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+                document.dispatchEvent(new Event("visibilitychange"));
+                expect(loop.isRunning()).toBe(runs);
+                dispose();
+            },
+        );
+
         it("runs on a canvas and a model alone, taking its keys on the canvas", async () => {
             stubWebAudio();
             const canvas = document.body.appendChild(document.createElement("canvas"));

@@ -162,6 +162,7 @@ export class EmulationLoop extends EventTarget {
         fastTape,
         audioStatsNode,
         onNotice,
+        loadWhileHidden = true,
     }) {
         super();
         this.onNotice = onNotice;
@@ -175,6 +176,7 @@ export class EmulationLoop extends EventTarget {
         this.rewindCaptureCycles = RewindCaptureInterval * this.frameCycles;
         this.fastTape = fastTape;
         this.audioStatsNode = audioStatsNode;
+        this.loadWhileHidden = loadWhileHidden;
 
         this.mode = RunMode.stopped;
         this.running = false;
@@ -471,7 +473,8 @@ export class EmulationLoop extends EventTarget {
     holdWhileHidden() {
         const { processor } = this;
         const motorOn = processor.tapeInterface.motorOn || processor.fdc.motorOn[0] || processor.fdc.motorOn[1];
-        const holdWanted = document.visibilityState === "hidden" && !this.lockstep && !motorOn;
+        const loading = this.loadWhileHidden && motorOn;
+        const holdWanted = document.visibilityState === "hidden" && !this.lockstep && !loading;
         if (holdWanted && !this.resumeOnVisible) {
             this.resumeOnVisible = this.hold("the hidden tab");
         } else if (!holdWanted && this.resumeOnVisible) {

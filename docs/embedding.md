@@ -77,7 +77,9 @@ await beeb.keyboard.type("RUN\n");
     `input.keepKeys` and `input.keepShortcuts` (selectors for focused elements that keep keys from the machine, and
     that stop the Alt shortcuts of `input.shortcuts` from running; the page's typing fields by default);
   - `audio`, a `BeebAudio` from `createAudio()`; `assets`, the base URL of the built-in ROMs, discs and sounds;
-    `archives` (`true`), whether `sth:`, `hfe:` and `bitshifters:` load from the public archives.
+    `archives` (`true`), whether `sth:`, `hfe:` and `bitshifters:` load from the public archives;
+  - `loadWhileHidden` (`true`), whether a machine runs on in a hidden page if a disc or tape motor was on when it was
+    hidden. A disc motor stays on after a command that finds no disc, so a page without discs may want `false`.
   - `signal`, an `AbortSignal`: aborting it while `createBeeb` starts destroys what it built and rejects with the
     signal's reason, as `fetch` does; once it has resolved the page owns the `Beeb`, and the signal does nothing.
   - `display.crop`, `{ left, top, right, bottom }` in framebuffer pixels, leaves those off the picture and the canvas.
@@ -92,7 +94,7 @@ await beeb.keyboard.type("RUN\n");
     last; one that rejects leaves the old one running.
 - `beeb`:
   - `start()` runs it and resumes its sound, so call it from a click or key; `pause()`; `reset({ hard })`. A started
-    machine waits while the page is hidden, unless a disc or tape motor was on when the page was hidden.
+    machine waits while the page is hidden, unless `loadWhileHidden` lets it run on.
   - `saveSnapshot()` gives the versioned `jsbeeb-snapshot` object, the format `MachineSession` writes and reads under
     the same names; `loadSnapshot(snapshot)` rejects, changing nothing, for one that does not fit, which `fits()`
     says beforehand.
