@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.3.0](https://github.com/mattgodbolt/jsbeeb/compare/v3.2.0...v3.3.0) (2026-12-13)
+
+
+### Features
+
+* loadWhileHidden, for a page whose machine should always wait while hidden ([#2112](https://github.com/mattgodbolt/jsbeeb/issues/2112)) ([861d68e](https://github.com/mattgodbolt/jsbeeb/commit/861d68ec82b440cfe958bd5bad13a4d833ef50e9))
+
+
+### Bug Fixes
+
+* the VIA panels show T2's counter as two bytes while T2 clocks the shift register ([#2110](https://github.com/mattgodbolt/jsbeeb/issues/2110)) ([73abee5](https://github.com/mattgodbolt/jsbeeb/commit/73abee5c10e010ed53f79eeb30b93788d7727013))
+
 ## [3.2.0](https://github.com/mattgodbolt/jsbeeb/compare/v3.1.0...v3.2.0) (2026-12-12)
 
 
