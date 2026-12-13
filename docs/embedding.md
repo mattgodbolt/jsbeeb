@@ -168,8 +168,37 @@ await beeb.keyboard.type("RUN\n");
 - Assets resolve via `import.meta.url`, to the package's `public/`, which holds while its `src/` is served as it is
   (as with Vite's `optimizeDeps.exclude`) and not bundled into the page's own; `assets` overrides, once per page: a
   machine naming another base than the one in use throws, and one naming none uses it.
+- The prebuilt bundle, `bundle/web/`, finds `public/` the same way. The package leaves out the site's `public/discs` and
+  `public/tapes`, so a disc or tape given by its built-in name needs `assets` naming somewhere that has it.
 - `buildMachine` is internal: the site and the tests use it, and it is not exported.
 - Ships types and a prebuilt bundle (no bundler needed). The on-screen keyboard is a separate reusable part.
+
+#### From a CDN
+
+A page with no build step can import the bundle in the npm package, which has the exports of `jsbeeb/web`:
+
+```html
+<canvas></canvas>
+<button>Start</button>
+<script type="module">
+  document.querySelector("button").addEventListener("click", async () => {
+    const { Boot, createBeeb } = await import("https://cdn.jsdelivr.net/npm/jsbeeb@<version>/bundle/web/index.js");
+    await createBeeb({
+      canvas: document.querySelector("canvas"),
+      media: { disc1: new URL("game.ssd", location.href).href },
+      boot: Boot.disc,
+    });
+  });
+</script>
+```
+
+- Replace `<version>` with an exact one; 3.3.0 and earlier have no bundle. The ROMs, sounds and audio worklets then come
+  from that version too. `https://unpkg.com/jsbeeb@<version>/bundle/web/index.js` is the same file.
+- To serve it from elsewhere, keep the package's `bundle/web/` and `public/` folders as they are beside each other. If
+  that is another origin than the page's, send `Access-Control-Allow-Origin` with every file in them. If only the
+  worklets in `bundle/web/assets/` are refused, the machine runs silently.
+- A page with a Content Security Policy has to allow `'unsafe-eval'` as well as the CDN.
+- Safari is untested: it may not start sound after a click that first has to download the bundle. Chrome and Firefox do.
 
 #### Reading and steering the machine
 
@@ -238,8 +267,9 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
 
 - Kept, with tests: the stable parameters and media forms, the `bbc.godbolt.org` redirect, protocol version 1, every
   documented snapshot version, and the exports, with their types, of `jsbeeb`, `jsbeeb/web`, `jsbeeb/basic`,
-  `jsbeeb/keymap`, `jsbeeb/player-client` and `jsbeeb/machine-session`. The exceptions are `TestMachine`,
-  `machineSpec`, `nullIo` and `MediaResolver`, which are parts of jsbeeb itself: use `MachineSession`.
+  `jsbeeb/keymap`, `jsbeeb/player-client` and `jsbeeb/machine-session`, and the path `bundle/web/index.js`, whose
+  exports are those of `jsbeeb/web`. The exceptions are `TestMachine`, `machineSpec`, `nullIo` and `MediaResolver`,
+  which are parts of jsbeeb itself: use `MachineSession`.
 - Kept of a model, wherever one is given (`beeb.model`, `session.model`, `findModel`, `allModels`): `name`, `isMaster`,
   `isAtom` and `cyclesPerSecond`, which leaves out any `cpuMultiplier`. Its other members may change in any release.
 - Not kept: `jsbeeb/src/*`, `beeb.processor`, a notice's `quietKey` (the site's storage key), tuning and debug
@@ -283,12 +313,14 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
         `saveSnapshot()` (the stack from #2066)
 - [x] Public exports for the helpers Owlet and jsbeeb-mcp import from `jsbeeb/src` (BASIC, models, keymap;
       #1958 and #2062), added to the kept exports, with `MachineSession` in place of the test machine
-- [ ] Prebuilt `jsbeeb/web` bundle in the npm package, that a page can import from a CDN, finding its ROMs and sounds
-      beside it (#2088); and for a page with a bundler of its own, the same files found without copying them by hand
-- [ ] Consumer test: `npm pack`, then boot two machines and destroy one, both built by Vite (`examples/embed-vite`) and
-      from the bundle served from another origin than the page, where a disc boots and the audio worklets run
-- [ ] The CDN import documented, with a pinned version, once Safari is known to start sound after a click that has first
-      to download the bundle (#2088)
+- [x] Prebuilt `jsbeeb/web` bundle in the npm package, that a page can import from a CDN, finding its ROMs and sounds
+      beside it (#2088)
+- [ ] For a page with a bundler of its own, the same files found without copying them by hand
+- [ ] Consumer test: `npm pack`, then:
+  - [x] From another origin than the page, the bundle boots a disc and runs the audio worklets
+  - [ ] A page built by Vite (`examples/embed-vite`) does the same
+  - [ ] Two machines boot, and one is destroyed, from each
+- [ ] Safari known to start sound after a click that has first to download the bundle (#2088)
 - [ ] Types, plus a test that snapshots the public API; with them, the list of `createBeeb` options that are kept
 - [ ] Owlet and jsbeeb-mcp import nothing from `jsbeeb/src` and use no private member (#1958, #2062):
   - [x] The facets built, and both ported onto them on a branch

@@ -65,6 +65,16 @@ describe("jsbeeb/web", () => {
         expect(Object.keys(web).sort()).toEqual(Exports);
     });
 
+    it("exports the same from the prebuilt bundle", async () => {
+        const [{ output }] = await build({
+            root: RepoRoot,
+            configFile: path.join(RepoRoot, "vite.web-bundle.config.js"),
+            logLevel: "silent",
+            build: { write: false },
+        });
+        expect(output.find(({ isEntry }) => isEntry).exports.sort()).toEqual(Exports);
+    });
+
     it("reaches nothing a browser cannot run, taking package.json's imports as a browser build does", () => {
         const graph = importGraph(Entry);
         expect([...graph.keys()]).toContain("src/local-files-none.js");
