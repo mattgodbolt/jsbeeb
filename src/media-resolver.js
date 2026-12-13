@@ -11,6 +11,21 @@ export function splitImage(image) {
     };
 }
 
+/** Every way a reference can be served, as `Schemas` names it. */
+export const Routes = Object.freeze({
+    folder: "folder",
+    sth: "sth",
+    hfe: "hfe",
+    bitshifters: "bitshifters",
+    github: "github",
+    drive: "drive",
+    browser: "browser",
+    session: "session",
+    zippedInline: "zipped-inline",
+    inline: "inline",
+    url: "url",
+});
+
 /**
  * Every schema a reference can start with: how it is served (`route`) and where the page says it
  * came from, as a media-catalogue source key (`source`) or as words (`phrase`). A reference
@@ -18,22 +33,25 @@ export function splitImage(image) {
  * when what it names is the user's own, as a source in media-catalogue's `Sources` is.
  */
 export const Schemas = Object.freeze({
-    "": { route: "folder", source: "builtin" },
-    sth: { route: "sth", source: "sth" },
-    "|": { route: "sth", source: "sth" },
-    hfe: { route: "hfe", source: "hfe" },
-    bitshifters: { route: "bitshifters", source: "bitshifters" },
-    github: { route: "github", source: "github" },
-    gd: { route: "drive", source: "gdrive" },
-    local: { route: "browser", source: "browser" },
-    "!": { route: "browser", source: "browser" },
-    session: { route: "session", source: "session" },
-    data: { route: "zipped-inline", phrase: "the URL", personal: true },
-    b64data: { route: "inline", phrase: "the URL", personal: true },
-    http: { route: "url", phrase: "the web" },
-    https: { route: "url", phrase: "the web" },
-    file: { route: "url", phrase: "a file", personal: true },
+    "": { route: Routes.folder, source: "builtin" },
+    sth: { route: Routes.sth, source: "sth" },
+    "|": { route: Routes.sth, source: "sth" },
+    hfe: { route: Routes.hfe, source: "hfe" },
+    bitshifters: { route: Routes.bitshifters, source: "bitshifters" },
+    github: { route: Routes.github, source: "github" },
+    gd: { route: Routes.drive, source: "gdrive" },
+    local: { route: Routes.browser, source: "browser" },
+    "!": { route: Routes.browser, source: "browser" },
+    session: { route: Routes.session, source: "session" },
+    data: { route: Routes.zippedInline, phrase: "the URL", personal: true },
+    b64data: { route: Routes.inline, phrase: "the URL", personal: true },
+    http: { route: Routes.url, phrase: "the web" },
+    https: { route: Routes.url, phrase: "the web" },
+    file: { route: Routes.url, phrase: "a file", personal: true },
 });
+
+/** Why `ref` cannot be loaded where nothing serves its `route`. */
+export const unavailableRoute = (route, ref) => `No ${route} source is available here, so "${ref}" cannot be loaded`;
 
 /** How a reference is served; a schema this page does not know is read as a folder name. */
 export const routeOf = (ref) => (Schemas[splitImage(ref).schema] ?? Schemas[""]).route;
@@ -96,25 +114,30 @@ export class MediaResolver {
         const { folder, sth } = Kinds[kind];
         const route = routeOf(ref);
         switch (route) {
-            case "sth":
+            case Routes.folder:
+                return openAs(kind, image, await this.load(assetUrl(`${folder}/${image}`)));
+            case Routes.sth:
                 if (!sth) throw new Error(`Stairway to Hell has no ${kind} images, so "${ref}" cannot be loaded`);
                 return this.source(sth)(image);
-            case "hfe":
-            case "bitshifters":
+            case Routes.hfe:
+            case Routes.bitshifters:
                 return { name: image, data: await this.source(route)(image), ignored: [] };
-            case "session":
-                return this.source("session")(image);
-            case "inline":
+            case Routes.session:
+                return this.source(Routes.session)(image);
+            case Routes.inline:
                 return { name: "disk.ssd", data: stringToUint8Array(atob(image)), ignored: [] };
-            case "zipped-inline":
+            case Routes.zippedInline:
                 return unzipped(kind, stringToUint8Array(atob(image)));
-            case "url":
+            case Routes.url:
                 // The URL may end in query parameters, which would upset the extension check.
                 return openAs(kind, new URL(ref).pathname.split("/").pop(), await this.load(ref));
-            case "github":
+            case Routes.github:
                 return this.resolveGitHub(kind, image);
+            case Routes.browser:
+            case Routes.drive:
+                throw new Error(unavailableRoute(route, ref));
             default:
-                return openAs(kind, image, await this.load(assetUrl(`${folder}/${image}`)));
+                throw new Error(`No route "${route}" is known, so "${ref}" cannot be loaded`);
         }
     }
 

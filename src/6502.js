@@ -18,7 +18,7 @@ import { AtomMMC2 } from "./mmc.js";
 import { signExtend } from "./binary.js";
 import { hexbyte } from "./hex.js";
 import { assetUrl, loadData } from "./loader.js";
-import { MediaResolver, routeOf, splitImage } from "./media-resolver.js";
+import { MediaResolver, Routes, routeOf, splitImage } from "./media-resolver.js";
 import { BrkOpcode, Breakpoints } from "./breakpoints.js";
 import { DramRefresh } from "./dram-refresh.js";
 import { romsForFittings } from "./machine-spec.js";
@@ -33,7 +33,7 @@ const looksLikeHtml = (data) =>
         .trimStart()
         .startsWith("<");
 
-const romSource = (ref) => (routeOf(ref) === "folder" ? assetUrl(`roms/${splitImage(ref).image}`) : ref);
+const romSource = (ref) => (routeOf(ref) === Routes.folder ? assetUrl(`roms/${splitImage(ref).image}`) : ref);
 
 function brokenRomError(kind, source, data) {
     const html = looksLikeHtml(data) ? ", which looks like an HTML page rather than a ROM" : "";

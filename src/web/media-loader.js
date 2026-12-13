@@ -2,7 +2,7 @@ import * as disc from "../fdc.js";
 import { DiscLayout } from "../disc.js";
 import { loadTapeFromData } from "../tapes.js";
 import { errorText } from "../notice.js";
-import { MediaResolver, Schemas, openIfZip, routeOf, splitImage } from "../media-resolver.js";
+import { MediaResolver, Routes, Schemas, openIfZip, routeOf, splitImage, unavailableRoute } from "../media-resolver.js";
 import { MediaSlots } from "./media-slots.js";
 import { failingFor, LoadFailures } from "../loader.js";
 import { describeBuiltIn, describeSessionFile } from "./media-catalogue.js";
@@ -56,8 +56,7 @@ export class MediaLoader extends EventTarget {
         this.model = model;
         this.drives = drives;
         this.resolver = new MediaResolver();
-        this.driveSource = null;
-        this.browserSource = null;
+        this.pageSources = new Map();
         this.onNotice = onNotice;
         this.slots = new MediaSlots({ loader: this, drives, processor, onLoadFailure });
         this.listers = new Map();
@@ -87,8 +86,7 @@ export class MediaLoader extends EventTarget {
      * `browser` fetchers make the disc themselves, taking the layout to make it with.
      */
     addSource(schema, fetcher) {
-        if (schema === "drive") this.driveSource = fetcher;
-        else if (schema === "browser") this.browserSource = fetcher;
+        if (schema === Routes.drive || schema === Routes.browser) this.pageSources.set(schema, fetcher);
         else this.resolver.addSource(schema, fetcher);
     }
 
@@ -213,10 +211,10 @@ export class MediaLoader extends EventTarget {
         if (!discImage) return null;
         const { image } = splitImage(discImage);
         const route = routeOf(discImage);
-        if (route === "browser") return this.browserSource(image, layout);
-        if (route === "drive") {
+        if (route === Routes.browser) return this.pageSource(route, discImage)(image, layout);
+        if (route === Routes.drive) {
             const [, id, name = "(unknown)"] = image.match(/([^/]+)\/?(.*)/) ?? [null, image];
-            return this.driveSource({ name, id }, layout);
+            return this.pageSource(route, discImage)({ name, id }, layout);
         }
         // TODO(#822) come up with a decent UX for passing an 'onChange' parameter to each of these.
         // Consider:
@@ -227,8 +225,14 @@ export class MediaLoader extends EventTarget {
         const { name, data, ignored } = await this.resolver.resolve("disc", discImage);
         this.noteIgnoredFiles(name, ignored);
         const loaded = await failingFor(LoadFailures.badImage, () => disc.discFor(name, data, undefined, layout));
-        if (route === "session") loaded.setOriginalImage(data);
+        if (route === Routes.session) loaded.setOriginalImage(data);
         return loaded;
+    }
+
+    pageSource(route, ref) {
+        const fetcher = this.pageSources.get(route);
+        if (!fetcher) throw new Error(unavailableRoute(route, ref));
+        return fetcher;
     }
 
     async loadTapeImage(tapeImage) {

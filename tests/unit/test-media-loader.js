@@ -97,6 +97,16 @@ describe("MediaLoader", () => {
             ]);
         });
 
+        it.each([
+            ["drive", "gd:abc123/mydisc.ssd"],
+            ["browser", "local:saves.ssd"],
+        ])("names the route when no %s source is registered for %s", async (route, ref) => {
+            delete sources[route];
+            await expect(make().loadDiscImage(ref)).rejects.toThrow(
+                `No ${route} source is available here, so "${ref}" cannot be loaded`,
+            );
+        });
+
         it("decodes a b64data: reference into an anonymous disc", async () => {
             const image = ssdImage();
             const loaded = await make().loadDiscImage(

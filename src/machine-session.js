@@ -13,7 +13,7 @@ import { VduTextCapture } from "./vdu-capture.js";
 import { AtomSoundChip, InstrumentedSoundChip } from "./soundchip.js";
 import * as fdc from "./fdc.js";
 import { loadTapeFromData } from "./tapes.js";
-import { MediaResolver, routeOf, splitImage } from "./media-resolver.js";
+import { MediaResolver, Routes, routeOf, splitImage } from "./media-resolver.js";
 import { addArchiveFetchers } from "./archive-fetchers.js";
 import { Video } from "./video.js";
 import { StartSpinningEvent } from "./disc-drive.js";
@@ -60,7 +60,7 @@ const BackstopSecondsPerFrame = 0.1;
 
 const BootDrive = 0;
 // The browser's storage, Google Drive and the page's session files, none of which this session's resolver reaches.
-const PageOnlyRoutes = new Set(["browser", "drive", "session"]);
+const PageOnlyRoutes = new Set([Routes.browser, Routes.drive, Routes.session]);
 // Drive 0 starts 1 to 5 frames after a soft autoboot, and 15 (B) to 60 (Master Compact) after a power-on one;
 // two and a half times the slowest leaves room for slower boot ROMs.
 export const AutobootMaxFrames = 150;
