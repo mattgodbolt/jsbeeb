@@ -134,14 +134,14 @@ await beeb.keyboard.type("RUN\n");
     `Beeb` refuses it;
   - `loadBasic` writes the program into memory at once, so call it after `boot()`, where a `Beeb` waits for the OS to
     be idle. With `run` it also runs the machine until RUN has been typed.
-- `MachineSession` also has `fittings` and `cmos: { initial }` options; `session.model`, `session.coProcessor`,
+- `MachineSession` has no Music 5000, AMX mouse or MIDI. It also has `fittings` and `cmos: { initial }` options; `session.model`, `session.coProcessor`,
   `session.cyclesPerSecond` (the model's clock speed times `cpuMultiplier`) and `session.processor`, whose members may
   change in any release; `keepHistory()`, which by default keeps as much history as the page does; `saveSnapshot()`
   for the Atom too, with `saveSnapshotFile()` and `loadSnapshotFile()` for the file itself; and `restore()` and
   `loadSnapshot()`, which refuse a state saved with different fittings. `reset({ hard })` does what a `Beeb`'s does,
   but `reset()` is a hard reset, as it always was, and like `reset(true)` and `reset(false)` drops any typing only
   once the machine next runs. Its model is a name `findModel` knows, not one of the site's older ones.
-- Events: `notice`, `error`, `mediaerror`, `audiostate`, `lights` and `reset`, each an exported class whose static type
+- Events: `notice`, `error`, `mediaerror`, `audiostate`, `lights`, `reset` and `microphone`, each an exported class whose static type
   is its name. `reset` (`ResetEvent`) was `machine-reset` before tier 1. `error` (`MachineErrorEvent`) carries an
   exception the emulator threw while running the machine. The machine has stopped by the time it is dispatched. With no
   `error` listener, the exception is rethrown, so the browser reports it as an uncaught error. `mediaerror`
@@ -157,6 +157,7 @@ await beeb.keyboard.type("RUN\n");
 - Needs only the canvas: no stylesheet, markup or element ids. It sets the drawing size; the page may set the displayed
   size. The monitor picture, toasts and lights bar belong to the full site; the library reports through
   its events.
+- Speech output, which reads the machine's serial output aloud, is the site's only.
 - Touches no storage, URL, service worker or analytics. Listens only on the element it is given, and on the window
   and document for focus and visibility.
 - Several machines per page; `destroy()` leaves nothing behind but an `audio` object the page passed in.
@@ -298,7 +299,8 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
 - [ ] Nothing logged to the console in ordinary running; what a page should know comes as an event
 - [ ] Sharing a live session through the page's own server. The site's sessions are peer to peer, and their modules show
       its toasts and panels; to settle with #1899's author first
-- [ ] Leak test: create and destroy many times
+- [ ] Leak test: create and destroy many times, on canvases the page keeps as well as ones it drops, since a canvas keeps
+      its WebGL context after `destroy()`
 - [ ] `stable: true` in `Parameters`, checked against the list above with `hasVideoNula` added; deprecated parameters
       warn
 - [ ] Contract test: real link shapes boot to a known screen, an HTTP check that `bbc.godbolt.org` still redirects,
