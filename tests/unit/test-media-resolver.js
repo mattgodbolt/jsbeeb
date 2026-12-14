@@ -292,4 +292,18 @@ describe("MediaResolver", () => {
         const { resolver } = make();
         await expect(resolver.resolve("disc", "sth:ELITE.zip")).rejects.toThrow("No sth archive is available here");
     });
+
+    it.each([
+        ["disc", "local:saves.ssd", "browser"],
+        ["disc", "!saves.ssd", "browser"],
+        ["tape", "local:game.uef", "browser"],
+        ["disc", "gd:abc123/mydisc.ssd", "drive"],
+        ["tape", "gd:abc123/game.uef", "drive"],
+    ])("says a %s reference %s needs the page's %s source, fetching nothing", async (kind, ref, route) => {
+        const { resolver, load } = make();
+        await expect(resolver.resolve(kind, ref)).rejects.toThrow(
+            `No ${route} source is available here, so "${ref}" cannot be loaded`,
+        );
+        expect(load).not.toHaveBeenCalled();
+    });
 });
