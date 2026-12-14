@@ -247,7 +247,7 @@ export class AudioHandler {
                 if (this._stopped) return;
                 console.error("Unable to initialise Music 5000 audio", error);
                 this.onNotice({
-                    message: `The Music 5000 will be silent: its audio could not be started (${error?.message ?? error}). Reloading the page may help.`,
+                    message: `The Music 5000 will be silent: its audio could not be started (${error?.message ?? error}).`,
                     title: "Music 5000",
                     quietKey: "quietMusic5000Audio",
                 });

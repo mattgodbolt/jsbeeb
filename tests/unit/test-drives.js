@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Drives, TracksChangedEvent } from "../../src/web/drives.js";
 import { DiscLayout } from "../../src/disc.js";
 import { DriveTracks } from "../../src/url-params.js";
+import { NoticeKind } from "../../src/notice.js";
 import { discFor } from "../../src/fdc.js";
 import { captureDownloads, fakeFdc, ssdImage, teardownDom } from "./helpers.js";
 import { fmDiscWithSector } from "../helpers/disc-builders.js";
@@ -18,12 +19,14 @@ describe("Drives", () => {
     let fdc;
     let confirm;
     let notices;
+    let handling;
 
     beforeEach(() => {
         vi.useFakeTimers();
         fdc = fakeFdc();
         confirm = vi.fn().mockResolvedValue(false);
         notices = [];
+        handling = [];
     });
 
     afterEach(teardownDom);
@@ -33,7 +36,10 @@ describe("Drives", () => {
             fdc,
             hasDiscDrives: true,
             driveTracks,
-            onNotice: ({ message }) => notices.push(message),
+            onNotice: ({ message, kind, quietKey }) => {
+                notices.push(message);
+                handling.push([kind, quietKey]);
+            },
         });
 
     describe("what the URL fixed each drive at", () => {
@@ -111,7 +117,8 @@ describe("Drives", () => {
             make().putDiscIn(0, disc);
             expect(notices).toEqual([]);
             disc.onFirstWrite();
-            expect(notices).toEqual([expect.stringContaining("Changes to elite.ssd are not saved")]);
+            expect(notices).toEqual(["Changes to elite.ssd are not saved."]);
+            expect(handling).toEqual([[NoticeKind.unsavedChanges, "quietDiscNotSaved"]]);
         });
 
         it("warns once, however many discs are written", () => {
@@ -175,7 +182,11 @@ describe("Drives", () => {
             drives.putDiscIn(0, fmDiscWithSector({ sector: 12 }));
             const asked = vi.fn().mockResolvedValue(yes);
             expect(!!(await drives.sectorImage(0, { confirm: asked }))).toBe(saves);
-            expect(asked).toHaveBeenCalledWith(expect.stringContaining("Save anyway"), "Save anyway", "Cancel");
+            expect(asked).toHaveBeenCalledWith(
+                expect.stringMatching(/Save it as HFE to keep everything\. Save anyway/),
+                "Save anyway",
+                "Cancel",
+            );
         });
     });
 

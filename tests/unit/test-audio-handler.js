@@ -417,7 +417,9 @@ describe("AudioHandler", () => {
 
             makeHandler({ hasMusic5000: true });
 
-            await vi.waitFor(() => expect(notices).toEqual([expect.stringContaining("Music 5000 will be silent")]));
+            await vi.waitFor(() =>
+                expect(notices).toEqual([expect.stringMatching(/^The Music 5000 will be silent: .*\)\.$/)]),
+            );
             expect(states).toEqual([]);
         });
 

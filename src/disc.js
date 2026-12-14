@@ -918,10 +918,7 @@ export function toSsdOrDsd(disc, { force = false } = {}) {
     if (!force) {
         const shortfalls = describeShortfalls(sectors);
         if (shortfalls.length)
-            throw new Error(
-                `This disc cannot be saved as SSD or DSD: it has ${shortfalls.join(", ")}. ` +
-                    `Save it as HFE to keep everything.`,
-            );
+            throw new Error(`This disc cannot be saved as SSD or DSD: it has ${shortfalls.join(", ")}.`);
     }
     const numSides = disc.isDoubleSided ? 2 : 1;
     const result = new Uint8Array(numSides * SsdTracksPerDisc * SsdTrackSize);

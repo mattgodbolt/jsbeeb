@@ -149,8 +149,10 @@ await beeb.keyboard.type("RUN\n");
   (`MachineErrorEvent`) carries an exception the emulator threw while running the machine. The machine has stopped by
   the time it is dispatched. With no `error` listener, the exception is rethrown, so the browser reports it as an
   uncaught error. `mediaerror` (`LoadFailureEvent`) is for media `createBeeb` was given, which cannot reject without
-  stopping the start. What happens before `createBeeb` resolves is dispatched in a task after, so a listener added
-  then hears it.
+  stopping the start. A `notice` (`NoticeEvent`) has a `message` and a `kind`, a `NoticeKind`, which a page can go by to
+  use words of its own: `unsavedChanges` the first time the machine writes to a disc whose changes are not saved,
+  `missingVideoNula`, `nulaOverComposite`, and `general` for the rest. What happens before `createBeeb` resolves is
+  dispatched in a task after, so a listener added then hears it.
 - Audio: `createAudio()` makes a `BeebAudio`, an EventTarget that owns the audio contexts and worklets, with
   `resume()`, `state`, `audiostate` and `close()`; `context`, the machines' `AudioContext`, or null without one that
   can play, which the page may suspend while its sound is off; and `reason`, why `state` is `failed`. Machines given
