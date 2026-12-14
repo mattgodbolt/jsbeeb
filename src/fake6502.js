@@ -4,7 +4,7 @@ import { FakeAtomVideo, FakeVideo } from "./video.js";
 import { FakeSoundChip } from "./soundchip.js";
 import { coProcessorModelFor, TEST_6502, TEST_65C02, TEST_65C12 } from "./models.js";
 import { machineSpec, nullIo } from "./machine-spec.js";
-import { DefaultStationId, Econet, FileServerStationId } from "./econet.js";
+import { DefaultStationId, Econet } from "./econet.js";
 
 const soundChip = new FakeSoundChip();
 
@@ -13,12 +13,7 @@ function econetFor(model, { econet, stationId }) {
         if (stationId !== undefined) throw new Error("A station number needs Econet fitted");
         return null;
     }
-    const station = stationId ?? DefaultStationId;
-    if (!Number.isInteger(station) || station < 1 || station >= FileServerStationId)
-        throw new Error(
-            `Station ${station} is not 1 to ${FileServerStationId - 1}; the file server is ${FileServerStationId}`,
-        );
-    return new Econet(station, model.cyclesPerSecond);
+    return new Econet(stationId ?? DefaultStationId, model.cyclesPerSecond);
 }
 
 function cmosInitialFrom({ initial = null, ...unknown }) {
