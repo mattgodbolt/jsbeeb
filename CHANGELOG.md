@@ -1,5 +1,21 @@
 # Changelog
 
+## [3.4.0](https://github.com/mattgodbolt/jsbeeb/compare/v3.3.0...v3.4.0) (2026-12-14)
+
+
+### Features
+
+* a prebuilt jsbeeb/web bundle in the npm package, for pages that import it from a CDN ([#2120](https://github.com/mattgodbolt/jsbeeb/issues/2120)) ([8bc663d](https://github.com/mattgodbolt/jsbeeb/commit/8bc663ddf0a96e29c9fc2ee758b32c590fcfff40))
+* media.saveDisc() gives back the disc in a drive ([#2119](https://github.com/mattgodbolt/jsbeeb/issues/2119)) ([0f3fb5f](https://github.com/mattgodbolt/jsbeeb/commit/0f3fb5f7c2b236c972f855c0630f6f382ac6b288))
+* NoticeKind.unsavedChanges, and notices that leave out the site's buttons ([#2125](https://github.com/mattgodbolt/jsbeeb/issues/2125)) ([53b642a](https://github.com/mattgodbolt/jsbeeb/commit/53b642a6cb5425dd05f726be2d8c057e69360c85))
+
+
+### Bug Fixes
+
+* a browser or Google Drive reference with no source to serve it says so ([#2113](https://github.com/mattgodbolt/jsbeeb/issues/2113)) ([5155410](https://github.com/mattgodbolt/jsbeeb/commit/515541029eeb51d7b8c28dcbf1391fa6f062fb59))
+* createBeeb refuses a station, sound output or drive tracks it cannot have ([#2124](https://github.com/mattgodbolt/jsbeeb/issues/2124)) ([82c4639](https://github.com/mattgodbolt/jsbeeb/commit/82c4639203c71dd404003cdc2dcfe37edf160084))
+* setting video.crop on a destroyed machine leaves the canvas alone ([#2123](https://github.com/mattgodbolt/jsbeeb/issues/2123)) ([24b89d5](https://github.com/mattgodbolt/jsbeeb/commit/24b89d5f0ab212cb582fe6a26cf47b011a68c2a1))
+
 ## [3.3.0](https://github.com/mattgodbolt/jsbeeb/compare/v3.2.0...v3.3.0) (2026-12-13)
 
 
