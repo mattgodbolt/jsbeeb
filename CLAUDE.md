@@ -182,8 +182,8 @@ nobody asked.
   (Claude Code and any subagent it starts, or another coding agent), with `gh` or a token in the session. Such a post
   looks like the person wrote it, so every comment, review, issue and pull request description starts with a first
   line, before anything else, naming the agent and the person whose login it uses:
-  `<agent name> here, writing on behalf of real-life human <person's name>`. When Claude Code is acting through Matt's
-  login that is exactly `*Claude here, writing on behalf of real-life human Matt.*` (see
+  `<agent name> here, writing on behalf of <person's name>`. When Claude Code is acting through Matt's
+  login that is exactly `*Claude here, writing on behalf of Matt.*` (see
   mattgodbolt/owlet-editor#423). Commit messages are not covered.
 - That line is not for tools with their own account. Other tools that read this file (Copilot's code review, other
   bots, CI helpers) already say who they are. They are not writing on a person's behalf, so they must not use this
