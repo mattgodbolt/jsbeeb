@@ -76,10 +76,11 @@ export class SoundChip {
         this.registers = new Uint16Array(4);
         this.counter = new Float32Array(4);
         this.outputBit = [false, false, false, false];
-        this._savedCounter = new Float32Array(Channels);
-        this._savedOutputBit = [false, false, false, false];
-        this._savedLfsr = 0;
-        // Where each tone would be had it never been held, for the ones still coming back into step.
+        this._held = false;
+        this._heldNoiseCounter = 0;
+        this._heldNoiseOutputBit = false;
+        this._heldLfsr = 0;
+        // Where each tone would be had it never been held or skipped, for the ones still coming back into step.
         this._inStepCounter = new Float32Array(NoiseRegister);
         this._inStepOutputBit = [false, false, false];
         this._catchingUp = [false, false, false];
@@ -203,7 +204,7 @@ export class SoundChip {
     }
 
     toneChannel(channel, out, offset, length) {
-        if (this._catchingUp[channel]) {
+        if (this._catchingUp[channel] && !this._held) {
             if (!this._isInStep(channel)) {
                 this._toneChannelCatchingUp(channel, out, offset, length);
                 return;
@@ -279,7 +280,7 @@ export class SoundChip {
         }
         this.dcPrevIn = prevIn;
         this.dcPrevOut = prevOut;
-        if (this._catchUpSamplesLeft > 0) {
+        if (this._catchUpSamplesLeft > 0 && !this._held) {
             this._catchUpSamplesLeft -= Math.min(length, this._catchUpSamplesLeft);
             if (this._catchUpSamplesLeft === 0) this._endCatchUp(true);
         }
@@ -338,44 +339,49 @@ export class SoundChip {
         this._catchUpSamplesLeft = 0;
     }
 
-    /** Keeps where the counters, output bits and noise register are in step, for resumePhase to return to. */
-    savePhase() {
-        this._savedCounter.set(this.counter);
-        for (let channel = 0; channel < Channels; ++channel) this._savedOutputBit[channel] = this.outputBit[channel];
-        for (let channel = 0; channel < NoiseRegister; ++channel) {
-            if (!this._catchingUp[channel]) continue;
-            this._savedCounter[channel] = this._inStepCounter[channel];
-            this._savedOutputBit[channel] = this._inStepOutputBit[channel];
-        }
-        this._savedLfsr = this.lfsr;
-        this._endCatchUp(false);
+    /**
+     * Renders from here on without the clock moving: the in-step tones wait for release, and the noise goes back to
+     * where it is now.
+     */
+    hold() {
+        if (this._held) return;
+        this._held = true;
+        this._divergeTones();
+        this._heldNoiseCounter = this.counter[NoiseRegister];
+        this._heldNoiseOutputBit = this.outputBit[NoiseRegister];
+        this._heldLfsr = this.lfsr;
     }
 
-    /**
-     * Puts the noise back where savePhase left it, and brings each tone back to it over phaseCatchUpSamples, as a jump
-     * in a tone is a click.
-     */
-    resumePhase() {
-        this.counter[NoiseRegister] = this._savedCounter[NoiseRegister];
-        this.outputBit[NoiseRegister] = this._savedOutputBit[NoiseRegister];
-        this.lfsr = this._savedLfsr;
-        for (let channel = 0; channel < NoiseRegister; ++channel) {
-            this._inStepCounter[channel] = this._savedCounter[channel];
-            this._inStepOutputBit[channel] = this._savedOutputBit[channel];
-            this._catchingUp[channel] = true;
-        }
+    /** The clock moves again: the tones come back into step over phaseCatchUpSamples, as a jump in a tone is a click. */
+    release() {
+        if (!this._held) return;
+        this._held = false;
+        this.counter[NoiseRegister] = this._heldNoiseCounter;
+        this.outputBit[NoiseRegister] = this._heldNoiseOutputBit;
+        this.lfsr = this._heldLfsr;
         this._catchUpSamplesLeft = this.phaseCatchUpSamples;
     }
 
-    /** Moves the counters, output bits and noise register on by `samples`, as generate would, without output. */
+    _divergeTones() {
+        for (let channel = 0; channel < NoiseRegister; ++channel) {
+            if (this._catchingUp[channel]) continue;
+            this._inStepCounter[channel] = this.counter[channel];
+            this._inStepOutputBit[channel] = this.outputBit[channel];
+            this._catchingUp[channel] = true;
+        }
+    }
+
+    /**
+     * Moves the noise on by `samples`, as generate would, without output; the tones come into step with it over
+     * phaseCatchUpSamples.
+     */
     skip(samples) {
         if (!this.enabled) return;
+        this._divergeTones();
+        this._catchUpSamplesLeft = this.phaseCatchUpSamples;
         for (let channel = 0; channel < NoiseRegister; ++channel) {
             if (this.channelMuted[channel]) continue;
-            const period = this.tonePeriod(channel);
-            this._skipStateBy(this.counter, this.outputBit, channel, period, samples);
-            if (this._catchingUp[channel])
-                this._skipStateBy(this._inStepCounter, this._inStepOutputBit, channel, period, samples);
+            this._skipStateBy(this._inStepCounter, this._inStepOutputBit, channel, this.tonePeriod(channel), samples);
         }
         if (this.channelMuted[NoiseRegister]) return;
         const shifts = this._skipStateBy(
@@ -563,6 +569,7 @@ export class SoundChip {
         this.outputBit[3] = state.outputBit[3];
         this.volume.set(state.volume);
         this.lfsr = state.lfsr;
+        this._held = false;
         this._endCatchUp(false);
         this.latchedRegister = state.latchedRegister;
         // Sync to current scheduler epoch to avoid a catch-up burst
@@ -593,6 +600,7 @@ export class SoundChip {
     reset(hard) {
         if (!hard) return;
         this._emit("reset", true);
+        this._held = false;
         this._endCatchUp(false);
         for (let i = 0; i < 4; ++i) {
             this.counter[i] = 0;

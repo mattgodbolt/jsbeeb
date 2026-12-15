@@ -51,8 +51,6 @@ class SoundChipProcessor extends AudioWorkletProcessor {
         this.clock = 0;
         this.upTo = 0;
         this.stalled = true;
-        // The held sound runs the chip on while the clock waits; _restart brings its phase back.
-        this.phaseSaved = false;
         this.stalls = 0;
         this.skippedMs = 0;
         this.minLeadMs = Infinity;
@@ -123,7 +121,6 @@ class SoundChipProcessor extends AudioWorkletProcessor {
                 this.eventsHead = 0;
                 this.clock = events[i].cycle;
                 this.chip.applyEvent(events[i]);
-                this.phaseSaved = false;
                 break;
             }
         }
@@ -189,10 +186,7 @@ class SoundChipProcessor extends AudioWorkletProcessor {
     }
 
     _restart() {
-        if (this.phaseSaved) {
-            this.chip.resumePhase();
-            this.phaseSaved = false;
-        }
+        this.chip.release();
         const skipTo = this.upTo - this.targetLeadCycles;
         if (skipTo > this.clock) {
             this._notify("skip", this._ms(skipTo - this.clock));
@@ -207,10 +201,7 @@ class SoundChipProcessor extends AudioWorkletProcessor {
             this.stalls++;
             this._notify("stall", 1);
         }
-        if (!this.phaseSaved) {
-            this.chip.savePhase();
-            this.phaseSaved = true;
-        }
+        this.chip.hold();
         this.chip.renderAt(this.clock, out, offset, length);
     }
 

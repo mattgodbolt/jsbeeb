@@ -419,10 +419,10 @@ describe("SoundChipProcessor rendering", () => {
         }
     });
 
-    it("should make no step in a steady tone where a stall ends", () => {
+    it("should make no step in a steady tone where a stall ends, nor in the skip that follows it", () => {
         const PeriodOutputSamples = OutputRate / ToneHz;
+        const WindowSamples = OutputRate / 100;
         const proc = new SoundChipProcessor(BoardOutput);
-        proc._effectiveSampleRate = () => proc.inputSampleRate;
         const producer = startedWithTone(proc);
         const output = [];
         const play = (quanta, producing) => {
@@ -434,20 +434,21 @@ describe("SoundChipProcessor rendering", () => {
                 output.push(...quantum(proc));
             }
         };
+        const rms = (values) => Math.sqrt(values.reduce((sum, v) => sum + v * v, 0) / values.length);
         play(60, true);
+        const toneRms = rms(output.slice(-WindowSamples));
         play(100, false);
         expect(proc.stalled).toBe(true);
         const { skippedMs } = proc;
-        producer.advance(proc.targetLatencyMs - QuantumMs);
-        producer.flush();
         const resumed = output.length;
         play(60, true);
         expect(proc.stalls).toBe(1);
-        expect(proc.skippedMs).toBeCloseTo(skippedMs, 1);
-        const rms = (values) => Math.sqrt(values.reduce((sum, v) => sum + v * v, 0) / values.length);
-        const after = output.slice(resumed - PeriodOutputSamples);
-        const steps = after.slice(PeriodOutputSamples).map((v, i) => v - after[i]);
-        expect(rms(steps)).toBeLessThan(0.05 * rms(after));
+        expect(proc.skippedMs).toBeGreaterThan(skippedMs);
+        for (let start = resumed; start + WindowSamples <= output.length; start += WindowSamples) {
+            const steps = [];
+            for (let i = start; i < start + WindowSamples; ++i) steps.push(output[i] - output[i - PeriodOutputSamples]);
+            expect(rms(steps)).toBeLessThan(0.1 * toneRms);
+        }
     });
 
     it("should jump to a restored state's timeline and discard what came before it", () => {

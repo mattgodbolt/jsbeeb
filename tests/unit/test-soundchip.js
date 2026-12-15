@@ -150,57 +150,52 @@ describe("SoundChip tone period 0", () => {
     });
 });
 
-const phaseOf = (chip) => ({ counter: [...chip.counter], outputBit: [...chip.outputBit], lfsr: chip.lfsr });
+describe("SoundChip hold, release and skip", () => {
+    const phaseOf = (chip) => ({ counter: [...chip.counter], outputBit: [...chip.outputBit], lfsr: chip.lfsr });
+    const noisePhaseOf = (chip) => ({ counter: chip.counter[3], outputBit: chip.outputBit[3], lfsr: chip.lfsr });
+    const generate = (chip, samples) => chip.generate(new Float32Array(samples), 0, samples);
+    const TwoTonesAndWhiteNoise = [0x8d, 0x07, 0xa3, 0x3f, 0xc7, 0x00, 0xe5];
+    const ChangeTone0Period = [0x81, 0x02];
 
-describe("SoundChip skip", () => {
-    it("should leave the counters, output bits and noise register where generating the same samples would", () => {
-        for (const { writes, samples } of [
-            { writes: [0x87, 0x00, 0xa3, 0x01, 0xc0, 0x00, WhiteNoiseFastestRate], samples: 1 },
-            { writes: [0x87, 0x00, 0xa3, 0x01, 0xc0, 0x00, WhiteNoiseFastestRate], samples: 100003 },
-            { writes: [0x81, 0x00, 0xc5, 0x02, 0xe7], samples: 54321 },
-            { writes: [PeriodicNoiseFastestRate + 2], samples: 777 },
-            { writes: [0x8f, 0x3f, 0xe5], samples: 3 },
+    it("should put the noise where the clock is at once, and the tones over phaseCatchUpSamples", () => {
+        for (const { writes, skip, samples, changeAfter } of [
+            { writes: TwoTonesAndWhiteNoise, skip: false, samples: 12345, changeAfter: null },
+            { writes: TwoTonesAndWhiteNoise, skip: false, samples: 50001, changeAfter: 30000 },
+            { writes: TwoTonesAndWhiteNoise, skip: false, samples: 3, changeAfter: 1 },
+            {
+                writes: [0x87, 0x00, 0xa3, 0x01, 0xc0, 0x00, WhiteNoiseFastestRate],
+                skip: true,
+                samples: 1,
+                changeAfter: null,
+            },
+            { writes: TwoTonesAndWhiteNoise, skip: true, samples: 100003, changeAfter: 777 },
+            { writes: [0x81, 0x00, 0xc5, 0x02, 0xe7], skip: true, samples: 54321, changeAfter: null },
+            { writes: [PeriodicNoiseFastestRate + 2], skip: true, samples: 777, changeAfter: null },
         ]) {
-            const [generated, skipped] = [makeSoundChip().chip, makeSoundChip().chip];
-            for (const chip of [generated, skipped]) {
-                chip.generate(new Float32Array(37), 0, 37);
+            const [moved, steady] = [makeSoundChip().chip, makeSoundChip().chip];
+            for (const chip of [moved, steady]) {
                 for (const value of writes) chip.poke(value);
-            }
-            generated.generate(new Float32Array(samples), 0, samples);
-            skipped.skip(samples);
-            expect(phaseOf(skipped)).toEqual(phaseOf(generated));
-        }
-    });
-});
-
-describe("SoundChip savePhase / resumePhase", () => {
-    it("should bring the tones back to where they would be without the held samples, through a change of period", () => {
-        const TwoTonesAndNoise = [0x8d, 0x07, 0xa3, 0x3f, 0xc7, 0x00, 0xe5];
-        const ChangeTone0Period = [0x81, 0x02];
-        for (const { heldSamples, changeAfter } of [
-            { heldSamples: 12345, changeAfter: null },
-            { heldSamples: 50001, changeAfter: 30000 },
-            { heldSamples: 3, changeAfter: 1 },
-        ]) {
-            const [held, steady] = [makeSoundChip().chip, makeSoundChip().chip];
-            const generate = (chip, samples) => chip.generate(new Float32Array(samples), 0, samples);
-            for (const chip of [held, steady]) {
-                for (const value of TwoTonesAndNoise) chip.poke(value);
                 generate(chip, 1000);
             }
-            held.savePhase();
-            generate(held, heldSamples);
-            held.resumePhase();
-            expect(phaseOf(held)).not.toEqual(phaseOf(steady));
-            const firstPart = changeAfter ?? held.phaseCatchUpSamples;
-            for (const chip of [held, steady]) {
+            if (skip) {
+                moved.skip(samples);
+                generate(steady, samples);
+            } else {
+                moved.hold();
+                generate(moved, samples);
+                moved.release();
+            }
+            expect(noisePhaseOf(moved)).toEqual(noisePhaseOf(steady));
+            expect(phaseOf(moved)).not.toEqual(phaseOf(steady));
+            const firstPart = changeAfter ?? moved.phaseCatchUpSamples;
+            for (const chip of [moved, steady]) {
                 generate(chip, firstPart);
                 if (changeAfter !== null) {
                     for (const value of ChangeTone0Period) chip.poke(value);
                     generate(chip, chip.phaseCatchUpSamples - firstPart);
                 }
             }
-            expect(phaseOf(held)).toEqual(phaseOf(steady));
+            expect(phaseOf(moved)).toEqual(phaseOf(steady));
         }
     });
 });
