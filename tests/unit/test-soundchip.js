@@ -203,15 +203,15 @@ describe("SoundChip hold, release and skip", () => {
         const ChunkSamples = [7, 13, 28, 9, 21];
         const IntervalSamples = 1000;
         const RestoreAfter = 2000;
-        const noteChange = { silence: (chip) => chip.poke(0x88, 0x3e) };
-        const volumeOff = { silence: (chip) => chip.poke(0x9f), restore: (chip) => chip.poke(0x90) };
+        const noteChange = { apply: (chip) => [0x88, 0x3e].forEach((value) => chip.poke(value)) };
+        const volumeOff = { apply: (chip) => chip.poke(0x9f), restore: (chip) => chip.poke(0x90) };
         const muted = {
-            silence: (chip) => (chip.channelMuted[0] = true),
+            apply: (chip) => (chip.channelMuted[0] = true),
             restore: (chip) => (chip.channelMuted[0] = false),
             stopsTone: true,
         };
         const disabled = {
-            silence: (chip) => chip.enable(false),
+            apply: (chip) => chip.enable(false),
             restore: (chip) => chip.enable(true),
             stopsTone: true,
         };
@@ -248,7 +248,7 @@ describe("SoundChip hold, release and skip", () => {
                 rendered += samples;
                 if (changed) expect(tonePhaseOf(moved)).toEqual(tonePhaseOf(steady));
                 if (change && !changed && rendered >= changeAt) {
-                    for (const chip of [moved, steady]) change.silence(chip);
+                    for (const chip of [moved, steady]) change.apply(chip);
                     [changed, toneRuns] = [true, !change.stopsTone];
                 }
                 if (change?.restore && !restored && rendered >= changeAt + RestoreAfter) {
