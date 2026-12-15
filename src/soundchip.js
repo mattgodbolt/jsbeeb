@@ -77,9 +77,6 @@ export class SoundChip {
         this.counter = new Float32Array(4);
         this.outputBit = [false, false, false, false];
         this._held = false;
-        this._heldNoiseCounter = 0;
-        this._heldNoiseOutputBit = false;
-        this._heldLfsr = 0;
         // Where each tone would be had it never been held or skipped, for the ones still coming back into step.
         this._inStepCounter = new Float32Array(NoiseRegister);
         this._inStepOutputBit = [false, false, false];
@@ -294,7 +291,7 @@ export class SoundChip {
         const stepsAhead = this._stepsAhead(channel, period);
         const span = Math.min(length, this._catchUpSamplesLeft);
         const adjustments = Math.min(span, Math.abs(Math.round((stepsAhead * span) / this._catchUpSamplesLeft)));
-        this._skipStateBy(this._inStepCounter, this._inStepOutputBit, channel, period, length);
+        this._advanceInStep(channel, period, length);
         let error = 0;
         for (let i = 0; i < length; ++i) {
             let steps = 1;
@@ -339,26 +336,17 @@ export class SoundChip {
         this._catchUpSamplesLeft = 0;
     }
 
-    /**
-     * Renders from here on without the clock moving: the in-step tones wait for release, and the noise goes back to
-     * where it is now.
-     */
+    /** Renders from here on without the clock moving: the in-step tones wait for release. */
     hold() {
         if (this._held) return;
         this._held = true;
         this._divergeTones();
-        this._heldNoiseCounter = this.counter[NoiseRegister];
-        this._heldNoiseOutputBit = this.outputBit[NoiseRegister];
-        this._heldLfsr = this.lfsr;
     }
 
     /** The clock moves again: the tones come back into step over phaseCatchUpSamples, as a jump in a tone is a click. */
     release() {
         if (!this._held) return;
         this._held = false;
-        this.counter[NoiseRegister] = this._heldNoiseCounter;
-        this.outputBit[NoiseRegister] = this._heldNoiseOutputBit;
-        this.lfsr = this._heldLfsr;
         this._catchUpSamplesLeft = this.phaseCatchUpSamples;
     }
 
@@ -372,40 +360,27 @@ export class SoundChip {
     }
 
     /**
-     * Moves the noise on by `samples`, as generate would, without output; the tones come into step with it over
-     * phaseCatchUpSamples.
+     * Moves the in-step tones on by `samples`, as generate would, without output; the tones come into step with them
+     * over phaseCatchUpSamples. The noise's phase is not one a program can calibrate against, so it is left alone.
      */
     skip(samples) {
         if (!this.enabled) return;
         this._divergeTones();
         this._catchUpSamplesLeft = this.phaseCatchUpSamples;
         for (let channel = 0; channel < NoiseRegister; ++channel) {
-            if (this.channelMuted[channel]) continue;
-            this._skipStateBy(this._inStepCounter, this._inStepOutputBit, channel, this.tonePeriod(channel), samples);
+            if (!this.channelMuted[channel]) this._advanceInStep(channel, this.tonePeriod(channel), samples);
         }
-        if (this.channelMuted[NoiseRegister]) return;
-        const shifts = this._skipStateBy(
-            this.counter,
-            this.outputBit,
-            NoiseRegister,
-            this.addFor(NoiseRegister),
-            samples,
-        );
-        for (let i = 0; i < shifts; ++i) this.shiftLfsr();
     }
 
-    /** Returns how many of the output bit's toggles set it, as each of those shifts the noise register. */
-    _skipStateBy(counter, outputBit, channel, addAmount, samples) {
-        const value = counter[channel] - samples * this.sampleDecrement;
+    _advanceInStep(channel, period, samples) {
+        const value = this._inStepCounter[channel] - samples * this.sampleDecrement;
         if (value >= 0) {
-            counter[channel] = value;
-            return 0;
+            this._inStepCounter[channel] = value;
+            return;
         }
-        const toggles = Math.ceil(-value / addAmount);
-        counter[channel] = value + toggles * addAmount;
-        const wasSet = outputBit[channel];
-        if (toggles & 1) outputBit[channel] = !wasSet;
-        return wasSet ? Math.floor(toggles / 2) : Math.ceil(toggles / 2);
+        const toggles = Math.ceil(-value / period);
+        this._inStepCounter[channel] = value + toggles * period;
+        if (toggles & 1) this._inStepOutputBit[channel] = !this._inStepOutputBit[channel];
     }
 
     /** The channel's attenuation as the chip was last told it, 0 (loudest) to 15 (silent). */

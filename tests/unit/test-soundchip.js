@@ -151,13 +151,15 @@ describe("SoundChip tone period 0", () => {
 });
 
 describe("SoundChip hold, release and skip", () => {
-    const phaseOf = (chip) => ({ counter: [...chip.counter], outputBit: [...chip.outputBit], lfsr: chip.lfsr });
-    const noisePhaseOf = (chip) => ({ counter: chip.counter[3], outputBit: chip.outputBit[3], lfsr: chip.lfsr });
+    const tonePhaseOf = (chip) => ({
+        counter: [...chip.counter.subarray(0, 3)],
+        outputBit: chip.outputBit.slice(0, 3),
+    });
     const generate = (chip, samples) => chip.generate(new Float32Array(samples), 0, samples);
     const TwoTonesAndWhiteNoise = [0x8d, 0x07, 0xa3, 0x3f, 0xc7, 0x00, 0xe5];
     const ChangeTone0Period = [0x81, 0x02];
 
-    it("should put the noise where the clock is at once, and the tones over phaseCatchUpSamples", () => {
+    it("should bring the tones to where the clock is over phaseCatchUpSamples", () => {
         for (const { writes, skip, samples, changeAfter } of [
             { writes: TwoTonesAndWhiteNoise, skip: false, samples: 12345, changeAfter: null },
             { writes: TwoTonesAndWhiteNoise, skip: false, samples: 50001, changeAfter: 30000 },
@@ -185,8 +187,7 @@ describe("SoundChip hold, release and skip", () => {
                 generate(moved, samples);
                 moved.release();
             }
-            expect(noisePhaseOf(moved)).toEqual(noisePhaseOf(steady));
-            expect(phaseOf(moved)).not.toEqual(phaseOf(steady));
+            expect(tonePhaseOf(moved)).not.toEqual(tonePhaseOf(steady));
             const firstPart = changeAfter ?? moved.phaseCatchUpSamples;
             for (const chip of [moved, steady]) {
                 generate(chip, firstPart);
@@ -195,7 +196,7 @@ describe("SoundChip hold, release and skip", () => {
                     generate(chip, chip.phaseCatchUpSamples - firstPart);
                 }
             }
-            expect(phaseOf(moved)).toEqual(phaseOf(steady));
+            expect(tonePhaseOf(moved)).toEqual(tonePhaseOf(steady));
         }
     });
 });
