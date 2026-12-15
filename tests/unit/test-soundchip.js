@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import {
     SoundChip,
     AtomSoundChip,
@@ -157,15 +157,9 @@ describe("SoundChip hold, release and skip", () => {
     });
     const generate = (chip, samples) => chip.generate(new Float32Array(samples), 0, samples);
     const TwoTonesAndWhiteNoise = [0x8d, 0x07, 0xa3, 0x3f, 0xc7, 0x00, 0xe5];
-    // Counter steps from b's tone 0 to a's, the shorter way round its cycle.
-    const stepsAhead = (a, b) => {
-        const period = a.tonePeriod(0);
-        const position = (chip) => (chip.outputBit[0] ? period : 0) - chip.counter[0];
-        let gap = (position(a) - position(b)) % (2 * period);
-        if (gap < 0) gap += 2 * period;
-        if (gap > period) gap -= 2 * period;
-        return Math.round(gap / a.sampleDecrement);
-    };
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
     const startedPair = (writes) => {
         const [moved, steady] = [makeSoundChip().chip, makeSoundChip().chip];
         for (const chip of [moved, steady]) {
@@ -203,45 +197,71 @@ describe("SoundChip hold, release and skip", () => {
     });
 
     it("should spread the correction evenly through dense writes, and drop it at a change of note or silence", () => {
+        // Period 125: a cycle of 500 counter steps, so a tone held past half of one comes back the other way.
         const OneKiloHertzTone = [0x8d, 0x07, 0x90];
+        const CycleSteps = 500;
         const ChunkSamples = [7, 13, 28, 9, 21];
         const IntervalSamples = 1000;
+        const RestoreAfter = 2000;
+        const noteChange = { silence: (chip) => chip.poke(0x88, 0x3e) };
+        const volumeOff = { silence: (chip) => chip.poke(0x9f), restore: (chip) => chip.poke(0x90) };
+        const muted = {
+            silence: (chip) => (chip.channelMuted[0] = true),
+            restore: (chip) => (chip.channelMuted[0] = false),
+            stopsTone: true,
+        };
+        const disabled = {
+            silence: (chip) => chip.enable(false),
+            restore: (chip) => chip.enable(true),
+            stopsTone: true,
+        };
         for (const { heldSamples, change } of [
             { heldSamples: 37, change: null },
             { heldSamples: 200, change: null },
-            { heldSamples: 37, change: [0x88, 0x3e] },
-            { heldSamples: 200, change: [0x9f] },
+            { heldSamples: 300, change: null },
+            { heldSamples: 37, change: noteChange },
+            { heldSamples: 200, change: volumeOff },
+            { heldSamples: 300, change: muted },
+            { heldSamples: 300, change: disabled },
         ]) {
             const { moved, steady } = startedPair(OneKiloHertzTone);
             heldFor(moved, heldSamples);
-            const gap = stepsAhead(moved, steady);
-            expect(Math.abs(gap)).toBe(heldSamples);
+            const stepsBehind = heldSamples > CycleSteps / 2 ? CycleSteps - heldSamples : -heldSamples;
+            let tone0Steps = 0;
+            const doChannelStep = moved._doChannelStep.bind(moved);
+            vi.spyOn(moved, "_doChannelStep").mockImplementation((channel, addAmount) => {
+                if (channel === 0) ++tone0Steps;
+                return doChannelStep(channel, addAmount);
+            });
             const window = moved.phaseCatchUpSamples;
-            const changeAt = window * 0.9;
-            let rendered = 0;
-            let measuredAt = 0;
-            let measuredGap = gap;
-            let changed = false;
+            const changeAt = window * 0.8;
+            let [rendered, extraSteps, measuredAt, measuredExtra] = [0, 0, 0, 0];
+            let [changed, restored, toneRuns] = [false, false, true];
             for (let chunk = 0; rendered < window - 1; ++chunk) {
                 const samples = Math.min(ChunkSamples[chunk % ChunkSamples.length], window - 1 - rendered);
+                tone0Steps = 0;
                 for (const chip of [moved, steady]) {
                     generate(chip, samples);
                     chip.poke(0x90 | chip.attenuation(0));
                 }
+                extraSteps += tone0Steps - (toneRuns ? samples : 0);
                 rendered += samples;
-                if (changed) expect(stepsAhead(moved, steady)).toBe(0);
+                if (changed) expect(tonePhaseOf(moved)).toEqual(tonePhaseOf(steady));
                 if (change && !changed && rendered >= changeAt) {
-                    for (const chip of [moved, steady]) for (const value of change) chip.poke(value);
-                    changed = true;
-                    [measuredAt, measuredGap] = [rendered, 0];
+                    for (const chip of [moved, steady]) change.silence(chip);
+                    [changed, toneRuns] = [true, !change.stopsTone];
+                }
+                if (change?.restore && !restored && rendered >= changeAt + RestoreAfter) {
+                    for (const chip of [moved, steady]) change.restore(chip);
+                    [restored, toneRuns] = [true, true];
                 }
                 if (rendered - measuredAt >= IntervalSamples) {
-                    const nowGap = stepsAhead(moved, steady);
-                    const allowed = Math.ceil((Math.abs(gap) * (rendered - measuredAt)) / window) + 1;
-                    expect(Math.abs(nowGap - measuredGap)).toBeLessThanOrEqual(allowed);
-                    [measuredAt, measuredGap] = [rendered, nowGap];
+                    const allowed = Math.ceil((Math.abs(stepsBehind) * (rendered - measuredAt)) / window) + 1;
+                    expect(Math.abs(extraSteps - measuredExtra)).toBeLessThanOrEqual(allowed);
+                    [measuredAt, measuredExtra] = [rendered, extraSteps];
                 }
             }
+            if (!change) expect(extraSteps).toBe(stepsBehind);
             expect(tonePhaseOf(moved)).toEqual(tonePhaseOf(steady));
         }
     });

@@ -342,12 +342,12 @@ export class SoundChip {
         this._catchUpSamplesLeft = 0;
     }
 
-    // Centred, so that every adjustment is made before the window's last sample.
     _startCatchUp() {
         for (let channel = 0; channel < NoiseRegister; ++channel) {
             if (!this._catchingUp[channel]) continue;
             this._catchUpSteps[channel] = this._stepsAhead(channel, this.tonePeriod(channel));
             if (this._catchUpSteps[channel] === 0) this._putInStep(channel);
+            // Centred, so that every adjustment is made before the window's last sample.
             this._catchUpError[channel] = this.phaseCatchUpSamples >> 1;
         }
         this._catchUpSamplesLeft = this.phaseCatchUpSamples;
@@ -381,7 +381,6 @@ export class SoundChip {
      * over phaseCatchUpSamples. The noise's phase is not one a program can calibrate against, so it is left alone.
      */
     skip(samples) {
-        if (!this.enabled) return;
         this._divergeTones();
         for (let channel = 0; channel < NoiseRegister; ++channel) {
             if (!this.channelMuted[channel]) this._advanceInStep(channel, this.tonePeriod(channel), samples);
@@ -513,16 +512,16 @@ export class SoundChip {
             this.registers[channel] = value & 0x0f;
             this.noisePoked();
         } else {
-            const period = this.registers[channel];
+            const previous = this.registers[channel];
             if (command & 0x80) {
                 // Low period bits.
-                this.registers[channel] = (period & ~0x0f) | (value & 0x0f);
+                this.registers[channel] = (previous & ~0x0f) | (value & 0x0f);
             } else {
                 // High period bits.
-                this.registers[channel] = (period & 0x0f) | ((value & 0x3f) << 4);
+                this.registers[channel] = (previous & 0x0f) | ((value & 0x3f) << 4);
             }
             // A change of note hides the jump.
-            if (this._catchingUp[channel] && this.registers[channel] !== period) this._putInStep(channel);
+            if (this._catchingUp[channel] && this.registers[channel] !== previous) this._putInStep(channel);
         }
     }
 

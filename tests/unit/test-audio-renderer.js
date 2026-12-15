@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 
 import { SoundChip } from "../../src/soundchip.js";
 import { loadWorkletProcessor } from "../helpers/stub-audio-context.js";
@@ -16,6 +16,10 @@ beforeAll(async () => {
 
 afterAll(() => {
     vi.unstubAllGlobals();
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
 });
 
 const CyclesPerMs = 2000;
@@ -80,10 +84,10 @@ function carrierRig(proc) {
     producer.poke(...toneWrites(CarrierPeriod));
     const phases = new Set();
     const applyEvent = proc.chip.applyEvent.bind(proc.chip);
-    proc.chip.applyEvent = (event) => {
+    vi.spyOn(proc.chip, "applyEvent").mockImplementation((event) => {
         applyEvent(event);
         if (event.kind === "poke") phases.add(`${proc.chip.counter[0]}/${proc.chip.outputBit[0]}`);
-    };
+    });
     const actions = [];
     const actUpTo = (cycle) => {
         while (actions.length > 0 && actions[0].cycle <= cycle) {
@@ -441,11 +445,11 @@ describe("SoundChipProcessor rendering", () => {
     });
 
     // Each pair plays the same writes at the same cycles; only the first stalls, so the carriers must end up alike.
-    const stalledAndSteady = (beforeStall, afterStall) => {
+    const stalledAndSteady = (stallAndQueueChanges, finishStall) => {
         const [stalled, steady] = [0, 1].map(() => carrierRig(new SoundChipProcessor(BoardOutput)));
         for (const rig of [stalled, steady]) rig.play(300);
-        beforeStall(stalled, steady);
-        afterStall(stalled, steady);
+        stallAndQueueChanges(stalled, steady);
+        finishStall(stalled, steady);
         for (const rig of [stalled, steady]) rig.play(400);
         return [stalled.settledPhases(), steady.settledPhases()];
     };
