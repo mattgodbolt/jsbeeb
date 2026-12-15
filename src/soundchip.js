@@ -74,6 +74,9 @@ export class SoundChip {
         this.registers = new Uint16Array(4);
         this.counter = new Float32Array(4);
         this.outputBit = [false, false, false, false];
+        this._savedCounter = new Float32Array(Channels);
+        this._savedOutputBit = [false, false, false, false];
+        this._savedLfsr = 0;
         this.volume = new Float32Array(4);
         /** By channel, tones 0 to 2 then noise: a muted one is not run, so it is silent and resumes where it stopped. */
         this.channelMuted = [false, false, false, false];
@@ -262,6 +265,44 @@ export class SoundChip {
         }
         this.dcPrevIn = prevIn;
         this.dcPrevOut = prevOut;
+    }
+
+    /** Keeps the counters, output bits and noise register, for restorePhase to put back. */
+    savePhase() {
+        this._savedCounter.set(this.counter);
+        for (let channel = 0; channel < Channels; ++channel) this._savedOutputBit[channel] = this.outputBit[channel];
+        this._savedLfsr = this.lfsr;
+    }
+
+    restorePhase() {
+        this.counter.set(this._savedCounter);
+        for (let channel = 0; channel < Channels; ++channel) this.outputBit[channel] = this._savedOutputBit[channel];
+        this.lfsr = this._savedLfsr;
+    }
+
+    /** Moves the counters, output bits and noise register on by `samples`, as generate would, without output. */
+    skip(samples) {
+        if (!this.enabled) return;
+        for (let channel = 0; channel < NoiseRegister; ++channel) {
+            if (!this.channelMuted[channel]) this._skipChannel(channel, this.tonePeriod(channel), samples);
+        }
+        if (this.channelMuted[NoiseRegister]) return;
+        const shifts = this._skipChannel(NoiseRegister, this.addFor(NoiseRegister), samples);
+        for (let i = 0; i < shifts; ++i) this.shiftLfsr();
+    }
+
+    /** Returns how many of the output bit's toggles set it, as each of those shifts the noise register. */
+    _skipChannel(channel, addAmount, samples) {
+        const value = this.counter[channel] - samples * this.sampleDecrement;
+        if (value >= 0) {
+            this.counter[channel] = value;
+            return 0;
+        }
+        const toggles = Math.ceil(-value / addAmount);
+        this.counter[channel] = value + toggles * addAmount;
+        const wasSet = this.outputBit[channel];
+        if (toggles & 1) this.outputBit[channel] = !wasSet;
+        return wasSet ? Math.floor(toggles / 2) : Math.ceil(toggles / 2);
     }
 
     /** The channel's attenuation as the chip was last told it, 0 (loudest) to 15 (silent). */

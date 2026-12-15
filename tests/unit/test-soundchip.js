@@ -150,6 +150,28 @@ describe("SoundChip tone period 0", () => {
     });
 });
 
+describe("SoundChip skip", () => {
+    it("should leave the counters, output bits and noise register where generating the same samples would", () => {
+        const phaseOf = (chip) => ({ counter: [...chip.counter], outputBit: [...chip.outputBit], lfsr: chip.lfsr });
+        for (const { writes, samples } of [
+            { writes: [0x87, 0x00, 0xa3, 0x01, 0xc0, 0x00, WhiteNoiseFastestRate], samples: 1 },
+            { writes: [0x87, 0x00, 0xa3, 0x01, 0xc0, 0x00, WhiteNoiseFastestRate], samples: 100003 },
+            { writes: [0x81, 0x00, 0xc5, 0x02, 0xe7], samples: 54321 },
+            { writes: [PeriodicNoiseFastestRate + 2], samples: 777 },
+            { writes: [0x8f, 0x3f, 0xe5], samples: 3 },
+        ]) {
+            const [generated, skipped] = [makeSoundChip().chip, makeSoundChip().chip];
+            for (const chip of [generated, skipped]) {
+                chip.generate(new Float32Array(37), 0, 37);
+                for (const value of writes) chip.poke(value);
+            }
+            generated.generate(new Float32Array(samples), 0, samples);
+            skipped.skip(samples);
+            expect(phaseOf(skipped)).toEqual(phaseOf(generated));
+        }
+    });
+});
+
 describe("SoundChip snapshotState / restoreState", () => {
     it("round-trips a chip part way through playing three tones, periodic noise and a cassette tone", async () => {
         const scheduler = new Scheduler();
