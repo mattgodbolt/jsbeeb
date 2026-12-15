@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 
 import { SoundChip } from "../../src/soundchip.js";
 import { loadWorkletProcessor } from "../helpers/stub-audio-context.js";
-import { goertzelAmplitude } from "./helpers.js";
+import { goertzelAmplitude, nearerWayRound, tonePositionSamples, toneWrites } from "./helpers.js";
 
 const OutputQuantum = 128;
 const OutputRate = 48000;
@@ -23,8 +23,7 @@ const CyclesPerSample = 4; // 2MHz CPU, 500kHz chip
 // SN76489 writes for a 1kHz tone on channel 0 at full volume: 4MHz / (32 * 125).
 const TonePeriod = 125;
 const ToneHz = 4000000 / (32 * TonePeriod);
-const toneWrites = (period) => [0x80 | (period & 0x0f), period >> 4, 0x90];
-const ToneOn = toneWrites(TonePeriod);
+const ToneOn = toneWrites(0, TonePeriod, 0);
 const ToneOff = [0x9f];
 
 // A 1250 Hz tone's 39th harmonic folds about the output rate to a frequency
@@ -149,7 +148,7 @@ describe("SoundChipProcessor rendering", () => {
     };
 
     it("should not fold a harmonic from above the output rate into the audible band", () => {
-        const writes = toneWrites(AliasTonePeriod);
+        const writes = toneWrites(0, AliasTonePeriod, 0);
         const fundamental = spectralLine({}, writes, AliasToneHz);
         expect(fundamental).toBeGreaterThan(0.1);
         expect(spectralLine({}, writes, FoldedSpurHz)).toBeLessThan(fundamental / 3000);
@@ -157,13 +156,13 @@ describe("SoundChipProcessor rendering", () => {
     });
 
     it("should not fold the carrier of sampled sound into the audible band", () => {
-        const writes = toneWrites(SampledSoundCarrierPeriod);
+        const writes = toneWrites(0, SampledSoundCarrierPeriod, 0);
         const folded = spectralLine({ audioFilterFreq: 0 }, writes, OutputRate - SampledSoundCarrierHz);
         expect(folded).toBeLessThan(1e-4);
     });
 
     it("should apply the board's filter at the chip rate, ahead of the resampler", () => {
-        const writes = toneWrites(HighTonePeriod);
+        const writes = toneWrites(0, HighTonePeriod, 0);
         const harmonic = 3 * HighToneHz;
         const unfiltered = spectralLine({ audioFilterFreq: 0 }, writes, harmonic);
         expect(unfiltered).toBeGreaterThan(0.01);
@@ -171,13 +170,13 @@ describe("SoundChipProcessor rendering", () => {
     });
 
     it("should shape the sound with the machine's own board", () => {
-        const writes = toneWrites(HighTonePeriod);
+        const writes = toneWrites(0, HighTonePeriod, 0);
         const bbc = spectralLine({}, writes, HighToneHz);
         expect(spectralLine({ audioBoard: "compact" }, writes, HighToneHz)).toBeLessThan(bbc * 0.9);
     });
 
     it("should switch outputs on request, and run the speaker's shaping on top of the board's", () => {
-        const writes = toneWrites(HighTonePeriod);
+        const writes = toneWrites(0, HighTonePeriod, 0);
         const harmonic = 3 * HighToneHz;
         const off = spectralLine({ audioOutput: "off" }, writes, harmonic);
         const board = spectralLine({ audioOutput: "board" }, writes, harmonic);
@@ -365,17 +364,12 @@ describe("SoundChipProcessor rendering", () => {
         expect(goertzelAmplitude(output.slice(1000), ToneHz, OutputRate)).toBeLessThan(0.01);
     });
 
-    // Samples tone 0 is ahead of where its writes at cycle 0 and the clock put it, the nearer way round its cycle.
-    const tonePhaseError = (proc) => {
-        const chip = proc.chip;
-        const period = chip.tonePeriod(0);
-        const cycle = 4 * period;
-        const position = ((chip.outputBit[0] ? period : 0) - chip.counter[0]) / chip.sampleDecrement;
-        let error = (position - proc.clock * proc.samplesPerCycle) % cycle;
-        if (error > cycle / 2) error -= cycle;
-        else if (error <= -cycle / 2) error += cycle;
-        return error;
-    };
+    // Samples tone 0 is ahead of where the clock puts it, given it was at the start of its cycle at `originCycle`.
+    const tonePhaseError = (proc, originCycle = 0) =>
+        nearerWayRound(
+            tonePositionSamples(proc.chip, 0) - (proc.clock - originCycle) * proc.samplesPerCycle,
+            proc.chip.toneCycleSamples(0),
+        );
 
     it("should bring a carrier back into step with the clock after a stall and after a skip", () => {
         const CarrierPeriod = 7;
@@ -384,7 +378,7 @@ describe("SoundChipProcessor rendering", () => {
             { stallMs: 333, burstMs: 97 },
         ]) {
             const proc = new SoundChipProcessor(BoardOutput);
-            const producer = startedWithTone(proc, toneWrites(CarrierPeriod));
+            const producer = startedWithTone(proc, toneWrites(0, CarrierPeriod, 0));
             simulate(proc, producer, 0.1);
             expect(Math.abs(tonePhaseError(proc))).toBeLessThan(0.5);
             const { skippedMs } = proc;
@@ -396,6 +390,33 @@ describe("SoundChipProcessor rendering", () => {
             expect(Math.abs(tonePhaseError(proc))).toBeGreaterThan(0.5);
             simulate(proc, producer, 0.1);
             expect(Math.abs(tonePhaseError(proc))).toBeLessThan(0.5);
+        }
+    });
+
+    it("should start a restored or reset chip on its own timeline, owing nothing from before", () => {
+        const restore = (chip) => chip.restoreState(chip.snapshotState());
+        const reset = (chip) => chip.reset(true);
+        for (const { resync, whilePaying } of [
+            { resync: restore, whilePaying: false },
+            { resync: restore, whilePaying: true },
+            { resync: reset, whilePaying: true },
+        ]) {
+            const proc = new SoundChipProcessor(BoardOutput);
+            const producer = startedWithTone(proc);
+            simulate(proc, producer, 0.1);
+            simulate(proc, producer, 0.1234, { ticking: () => false });
+            if (whilePaying) {
+                producer.advance(97);
+                producer.flush();
+                quantum(proc);
+                expect(proc.stalled).toBe(false);
+                expect(Math.abs(tonePhaseError(proc))).toBeGreaterThan(10);
+            }
+            const origin = producer.epoch;
+            resync(producer.chip);
+            producer.flush();
+            simulate(proc, producer, 1);
+            expect(Math.abs(tonePhaseError(proc, origin))).toBeLessThan(0.5);
         }
     });
 
@@ -440,7 +461,7 @@ describe("SoundChipProcessor rendering", () => {
         const TickMs = 10;
         const proc = new SoundChipProcessor(BoardOutput);
         const producer = makeProducer(proc);
-        producer.poke(...toneWrites(AliasTonePeriod));
+        producer.poke(...toneWrites(0, AliasTonePeriod, 0));
         const restoredState = producer.chip.snapshotState();
         producer.advance(RewoundMs);
         producer.poke(...ToneOn);
@@ -470,7 +491,7 @@ describe("SoundChipProcessor rendering", () => {
         const producer = startedWithTone(proc);
         const silentState = makeProducer(proc).chip.snapshotState();
         producer.chip.restoreState(silentState);
-        producer.poke(...toneWrites(AliasTonePeriod));
+        producer.poke(...toneWrites(0, AliasTonePeriod, 0));
         producer.advance(proc.targetLatencyMs);
         producer.flush();
         const { output } = simulate(proc, producer, 0.2, { collectAfter: 0.05 });

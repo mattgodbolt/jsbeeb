@@ -20,8 +20,9 @@ const EventProgressCycles = 4000;
 export const ToneCounterSteps = 1024;
 
 const Channels = 4;
-// A tone out of step with the clock is pulled back in, first order, at no more than this change of pitch.
+// A tone out of step with the clock is pulled back in, first order, with this time constant.
 const PhasePullInSeconds = 0.005;
+// The most the pull bends a tone's pitch, as a fraction of it.
 const MaxPhasePullFraction = 0.005;
 // Counter units: a multiple of this below ToneCounterSteps is exact in a Float32Array, so pulling never rounds.
 const PhasePullQuantum = 2 ** -14;
@@ -184,7 +185,7 @@ export class SoundChip {
         while (this.sineTime > this.sineTable.length) this.sineTime -= this.sineTable.length;
     }
 
-    _doChannelStep(channel, addAmount, decrement = this.sampleDecrement) {
+    _doChannelStep(channel, addAmount, decrement) {
         const newValue = this.counter[channel] - decrement;
         if (newValue < 0) {
             this.counter[channel] = Math.max(0, newValue + addAmount);
@@ -200,6 +201,11 @@ export class SoundChip {
         return this.registers[channel] === 0 ? ToneCounterSteps : this.registers[channel];
     }
 
+    /** Samples in a full cycle of the tone: its counter runs down twice. */
+    toneCycleSamples(channel) {
+        return (2 * this.tonePeriod(channel)) / this.sampleDecrement;
+    }
+
     toneChannel(channel, out, offset, length) {
         const reg = this.tonePeriod(channel);
         const vol = this.volume[channel];
@@ -213,7 +219,7 @@ export class SoundChip {
     /** For samples rendered with the clock held (positive) or the clock moved without rendering (negative). */
     addPhaseDebt(samples) {
         for (let channel = 0; channel < NoiseRegister; ++channel) {
-            const cycle = 4 * this.tonePeriod(channel);
+            const cycle = this.toneCycleSamples(channel);
             let debt = (this.phaseDebt[channel] + samples) % cycle;
             if (debt > cycle / 2) debt -= cycle;
             else if (debt <= -cycle / 2) debt += cycle;
@@ -221,12 +227,14 @@ export class SoundChip {
         }
     }
 
-    // A debt too small to pull at the counters' resolution, under about 0.15 samples, is dropped.
+    // Never pays more than the debt in one block, however long, so the pull cannot overshoot. A debt too small to pull
+    // at the counters' resolution is dropped.
     _decrementPayingPhaseDebt(channel, length) {
         const debt = this.phaseDebt[channel];
         if (debt === 0) return this.sampleDecrement;
-        const pull = Math.max(-MaxPhasePullFraction, Math.min(MaxPhasePullFraction, debt / this.phasePullInSamples));
-        const slower = Math.round((pull * this.sampleDecrement) / PhasePullQuantum) * PhasePullQuantum;
+        const pull = Math.min(MaxPhasePullFraction, Math.abs(debt) / Math.max(this.phasePullInSamples, length));
+        const slower =
+            Math.sign(debt) * Math.trunc((pull * this.sampleDecrement) / PhasePullQuantum) * PhasePullQuantum;
         this.phaseDebt[channel] = slower === 0 ? 0 : debt - (slower / this.sampleDecrement) * length;
         return this.sampleDecrement - slower;
     }
@@ -265,7 +273,7 @@ export class SoundChip {
         const add = this.addFor(channel),
             vol = this.volume[channel];
         for (let i = 0; i < length; ++i) {
-            if (this._doChannelStep(channel, add)) this.shiftLfsr();
+            if (this._doChannelStep(channel, add, this.sampleDecrement)) this.shiftLfsr();
             out[i + offset] += (this.lfsr & 1) * vol;
         }
     }
