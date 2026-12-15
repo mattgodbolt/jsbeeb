@@ -347,6 +347,7 @@ export class SoundChip {
         for (let channel = 0; channel < NoiseRegister; ++channel) {
             if (!this._catchingUp[channel]) continue;
             this._catchUpSteps[channel] = this._stepsAhead(channel, this.tonePeriod(channel));
+            if (this._catchUpSteps[channel] === 0) this._putInStep(channel);
             this._catchUpError[channel] = this.phaseCatchUpSamples >> 1;
         }
         this._catchUpSamplesLeft = this.phaseCatchUpSamples;
