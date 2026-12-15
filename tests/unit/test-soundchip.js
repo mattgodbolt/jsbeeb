@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
     SoundChip,
     AtomSoundChip,
@@ -150,120 +150,56 @@ describe("SoundChip tone period 0", () => {
     });
 });
 
-describe("SoundChip hold, release and skip", () => {
-    const tonePhaseOf = (chip) => ({
-        counter: [...chip.counter.subarray(0, 3)],
-        outputBit: chip.outputBit.slice(0, 3),
-    });
+describe("SoundChip phase debt", () => {
     const generate = (chip, samples) => chip.generate(new Float32Array(samples), 0, samples);
-    const TwoTonesAndWhiteNoise = [0x8d, 0x07, 0xa3, 0x3f, 0xc7, 0x00, 0xe5];
-    afterEach(() => {
-        vi.restoreAllMocks();
-    });
-    const startedPair = (writes) => {
-        const [moved, steady] = [makeSoundChip().chip, makeSoundChip().chip];
-        for (const chip of [moved, steady]) {
-            for (const value of writes) chip.poke(value);
-            generate(chip, 1000);
-        }
-        return { moved, steady };
+    const toneWrites = (period) => [0x80 | (period & 0x0f), period >> 4, 0x90];
+    const pairOn = (period) => {
+        const [owing, steady] = [makeSoundChip().chip, makeSoundChip().chip];
+        for (const chip of [owing, steady]) for (const value of toneWrites(period)) chip.poke(value);
+        return { owing, steady };
     };
-    const heldFor = (chip, samples) => {
-        chip.hold();
-        generate(chip, samples);
-        chip.release();
+    const nearerWayRound = (samples, cycle) => {
+        const folded = samples % cycle;
+        if (folded > cycle / 2) return folded - cycle;
+        return folded <= -cycle / 2 ? folded + cycle : folded;
+    };
+    // Samples tone 0 of `a` is ahead of `b`'s, from the counters alone.
+    const samplesAhead = (a, b) => {
+        const period = a.tonePeriod(0);
+        const position = (chip) => ((chip.outputBit[0] ? period : 0) - chip.counter[0]) / chip.sampleDecrement;
+        return nearerWayRound(position(a) - position(b), 4 * period);
     };
 
-    it("should have the tones where the clock is by the last sample of phaseCatchUpSamples", () => {
-        for (const { writes, skip, samples } of [
-            { writes: TwoTonesAndWhiteNoise, skip: false, samples: 12345 },
-            { writes: TwoTonesAndWhiteNoise, skip: false, samples: 3 },
-            { writes: [0x87, 0x00, 0xa3, 0x01, 0xc0, 0x00, WhiteNoiseFastestRate], skip: true, samples: 1 },
-            { writes: TwoTonesAndWhiteNoise, skip: true, samples: 100003 },
-            { writes: [0x81, 0x00, 0xc5, 0x02, 0xe7], skip: true, samples: 54321 },
-            { writes: [PeriodicNoiseFastestRate + 2], skip: true, samples: 777 },
+    it("should pull a tone back into step without bending its pitch by more than half a percent", () => {
+        const MaxPitchBend = 0.005;
+        const IntervalSamples = 500;
+        for (const { period, debt, settledBySamples } of [
+            { period: 7, debt: 3, settledBySamples: 5000 },
+            { period: 125, debt: -3, settledBySamples: 5000 },
+            { period: 125, debt: 250, settledBySamples: 100000 },
+            { period: 1023, debt: 2046, settledBySamples: 450000 },
+            { period: 1023, debt: -2045, settledBySamples: 450000 },
         ]) {
-            const { moved, steady } = startedPair(writes);
-            if (skip) {
-                moved.skip(samples);
-                generate(steady, samples);
-            } else {
-                heldFor(moved, samples);
+            const { owing, steady } = pairOn(period);
+            owing.addPhaseDebt(debt);
+            for (let rendered = 0; rendered < settledBySamples; rendered += IntervalSamples) {
+                const before = samplesAhead(owing, steady);
+                for (const chip of [owing, steady]) generate(chip, IntervalSamples);
+                const bend = nearerWayRound(samplesAhead(owing, steady) - before, 4 * period) / IntervalSamples;
+                expect(Math.abs(bend)).toBeLessThanOrEqual(MaxPitchBend + 1e-5);
             }
-            expect(tonePhaseOf(moved)).not.toEqual(tonePhaseOf(steady));
-            for (const chip of [moved, steady]) generate(chip, chip.phaseCatchUpSamples - 1);
-            expect(tonePhaseOf(moved)).toEqual(tonePhaseOf(steady));
+            expect(Math.abs(nearerWayRound(samplesAhead(owing, steady) + debt, 4 * period))).toBeLessThan(0.5);
         }
     });
 
-    it("should spread the correction evenly through dense writes, and drop it at a change of note or silence", () => {
-        // Period 125: a cycle of 500 counter steps, so a tone held past half of one comes back the other way.
-        const OneKiloHertzTone = [0x8d, 0x07, 0x90];
-        const CycleSteps = 500;
-        const ChunkSamples = [7, 13, 28, 9, 21];
-        const IntervalSamples = 1000;
-        const RestoreAfter = 2000;
-        const noteChange = { apply: (chip) => [0x88, 0x3e].forEach((value) => chip.poke(value)) };
-        const volumeOff = { apply: (chip) => chip.poke(0x9f), restore: (chip) => chip.poke(0x90) };
-        const muted = {
-            apply: (chip) => (chip.channelMuted[0] = true),
-            restore: (chip) => (chip.channelMuted[0] = false),
-            stopsTone: true,
-        };
-        const disabled = {
-            apply: (chip) => chip.enable(false),
-            restore: (chip) => chip.enable(true),
-            stopsTone: true,
-        };
-        for (const { heldSamples, change } of [
-            { heldSamples: 37, change: null },
-            { heldSamples: 200, change: null },
-            { heldSamples: 300, change: null },
-            { heldSamples: 37, change: noteChange },
-            { heldSamples: 200, change: volumeOff },
-            { heldSamples: 300, change: muted },
-            { heldSamples: 300, change: disabled },
-        ]) {
-            const { moved, steady } = startedPair(OneKiloHertzTone);
-            heldFor(moved, heldSamples);
-            const stepsBehind = heldSamples > CycleSteps / 2 ? CycleSteps - heldSamples : -heldSamples;
-            let tone0Steps = 0;
-            const doChannelStep = moved._doChannelStep.bind(moved);
-            vi.spyOn(moved, "_doChannelStep").mockImplementation((channel, addAmount) => {
-                if (channel === 0) ++tone0Steps;
-                return doChannelStep(channel, addAmount);
-            });
-            const window = moved.phaseCatchUpSamples;
-            const changeAt = window * 0.8;
-            let [rendered, extraSteps, measuredAt, measuredExtra] = [0, 0, 0, 0];
-            let [changed, restored, toneRuns] = [false, false, true];
-            for (let chunk = 0; rendered < window - 1; ++chunk) {
-                const samples = Math.min(ChunkSamples[chunk % ChunkSamples.length], window - 1 - rendered);
-                tone0Steps = 0;
-                for (const chip of [moved, steady]) {
-                    generate(chip, samples);
-                    chip.poke(0x90 | chip.attenuation(0));
-                }
-                extraSteps += tone0Steps - (toneRuns ? samples : 0);
-                rendered += samples;
-                if (changed) expect(tonePhaseOf(moved)).toEqual(tonePhaseOf(steady));
-                if (change && !changed && rendered >= changeAt) {
-                    for (const chip of [moved, steady]) change.apply(chip);
-                    [changed, toneRuns] = [true, !change.stopsTone];
-                }
-                if (change?.restore && !restored && rendered >= changeAt + RestoreAfter) {
-                    for (const chip of [moved, steady]) change.restore(chip);
-                    [restored, toneRuns] = [true, true];
-                }
-                if (rendered - measuredAt >= IntervalSamples) {
-                    const allowed = Math.ceil((Math.abs(stepsBehind) * (rendered - measuredAt)) / window) + 1;
-                    expect(Math.abs(extraSteps - measuredExtra)).toBeLessThanOrEqual(allowed);
-                    [measuredAt, measuredExtra] = [rendered, extraSteps];
-                }
-            }
-            if (!change) expect(extraSteps).toBe(stepsBehind);
-            expect(tonePhaseOf(moved)).toEqual(tonePhaseOf(steady));
+    it("should forget a tone's debt when its period changes", () => {
+        const { owing, steady } = pairOn(125);
+        owing.addPhaseDebt(100);
+        for (const chip of [owing, steady]) {
+            for (const value of toneWrites(200)) chip.poke(value);
+            generate(chip, 10000);
         }
+        expect(samplesAhead(owing, steady)).toBe(0);
     });
 });
 

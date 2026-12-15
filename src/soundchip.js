@@ -20,7 +20,11 @@ const EventProgressCycles = 4000;
 export const ToneCounterSteps = 1024;
 
 const Channels = 4;
-const PhaseCatchUpSeconds = 0.2;
+// A tone out of step with the clock is pulled back in, first order, at no more than this change of pitch.
+const PhasePullInSeconds = 0.005;
+const MaxPhasePullFraction = 0.005;
+// Counter units: a multiple of this below ToneCounterSteps is exact in a Float32Array, so pulling never rounds.
+const PhasePullQuantum = 2 ** -14;
 const SilenceChannelBytes = [0x9f, 0xbf, 0xdf, 0xff];
 const NoiseRegister = 3;
 const LatchedRegisterShift = 4;
@@ -68,7 +72,7 @@ export class SoundChip {
         // Each sample in the buffer represents (1/sampleRate) time, so each time
         // we generate a sample, we need to decrement the counters by this amount:
         this.sampleDecrement = this.waveDecrementPerSecond / sampleRate;
-        this.phaseCatchUpSamples = PhaseCatchUpSeconds * sampleRate;
+        this.phasePullInSamples = PhasePullInSeconds * sampleRate;
         // How many samples are generated per CPU cycle.
         this.samplesPerCycle = sampleRate / 2000000;
         this.minCyclesWELow = 14; // Somewhat empirically derived; Repton 2 has only 14 cycles between WE low and WE high (@0x2caa)
@@ -76,15 +80,8 @@ export class SoundChip {
         this.registers = new Uint16Array(4);
         this.counter = new Float32Array(4);
         this.outputBit = [false, false, false, false];
-        this._held = false;
-        // Where each tone would be had it never been held or skipped, for the ones still coming back into step.
-        this._inStepCounter = new Float32Array(NoiseRegister);
-        this._inStepOutputBit = [false, false, false];
-        this._catchingUp = [false, false, false];
-        // Signed: positive for a tone ahead of where it would be in step, which then holds back a step now and then.
-        this._catchUpSteps = new Int32Array(NoiseRegister);
-        this._catchUpError = new Int32Array(NoiseRegister);
-        this._catchUpSamplesLeft = 0;
+        /** By tone, the samples it has run ahead of the clock (negative behind), folded to the nearer way round. */
+        this.phaseDebt = new Float64Array(NoiseRegister);
         this.volume = new Float32Array(4);
         /** By channel, tones 0 to 2 then noise: a muted one is not run, so it is silent and resumes where it stopped. */
         this.channelMuted = [false, false, false, false];
@@ -187,8 +184,8 @@ export class SoundChip {
         while (this.sineTime > this.sineTable.length) this.sineTime -= this.sineTable.length;
     }
 
-    _doChannelStep(channel, addAmount) {
-        const newValue = this.counter[channel] - this.sampleDecrement;
+    _doChannelStep(channel, addAmount, decrement = this.sampleDecrement) {
+        const newValue = this.counter[channel] - decrement;
         if (newValue < 0) {
             this.counter[channel] = Math.max(0, newValue + addAmount);
             this.outputBit[channel] = !this.outputBit[channel];
@@ -204,16 +201,34 @@ export class SoundChip {
     }
 
     toneChannel(channel, out, offset, length) {
-        if (this._catchingUp[channel] && !this._held) {
-            this._toneChannelCatchingUp(channel, out, offset, length);
-            return;
-        }
         const reg = this.tonePeriod(channel);
         const vol = this.volume[channel];
+        const decrement = this._decrementPayingPhaseDebt(channel, length);
         for (let i = 0; i < length; ++i) {
-            this._doChannelStep(channel, reg);
+            this._doChannelStep(channel, reg, decrement);
             out[i + offset] += this.outputBit[channel] * vol;
         }
+    }
+
+    /** For samples rendered with the clock held (positive) or the clock moved without rendering (negative). */
+    addPhaseDebt(samples) {
+        for (let channel = 0; channel < NoiseRegister; ++channel) {
+            const cycle = 4 * this.tonePeriod(channel);
+            let debt = (this.phaseDebt[channel] + samples) % cycle;
+            if (debt > cycle / 2) debt -= cycle;
+            else if (debt <= -cycle / 2) debt += cycle;
+            this.phaseDebt[channel] = debt;
+        }
+    }
+
+    // A debt too small to pull at the counters' resolution, under about 0.15 samples, is dropped.
+    _decrementPayingPhaseDebt(channel, length) {
+        const debt = this.phaseDebt[channel];
+        if (debt === 0) return this.sampleDecrement;
+        const pull = Math.max(-MaxPhasePullFraction, Math.min(MaxPhasePullFraction, debt / this.phasePullInSamples));
+        const slower = Math.round((pull * this.sampleDecrement) / PhasePullQuantum) * PhasePullQuantum;
+        this.phaseDebt[channel] = slower === 0 ? 0 : debt - (slower / this.sampleDecrement) * length;
+        return this.sampleDecrement - slower;
     }
 
     shiftLfsrWhiteNoise() {
@@ -261,7 +276,6 @@ export class SoundChip {
         for (let i = 0; i < length; ++i) {
             out[i + offset] = 0.0;
         }
-        if (this._catchUpSamplesLeft > 0 && !this._held) this._putSilentTonesInStep();
         if (this.enabled) {
             for (let i = 0; i < this.generators.length; ++i) {
                 if (!this.channelMuted[i]) this.generators[i](i, out, offset, length);
@@ -278,125 +292,6 @@ export class SoundChip {
         }
         this.dcPrevIn = prevIn;
         this.dcPrevOut = prevOut;
-        if (this._catchUpSamplesLeft > 0 && !this._held) {
-            this._catchUpSamplesLeft -= Math.min(length, this._catchUpSamplesLeft);
-            if (this._catchUpSamplesLeft === 0) this._endCatchUp(true);
-        }
-    }
-
-    // Runs the tone a step slow or fast, evenly spread over the catch-up however the samples are split.
-    _toneChannelCatchingUp(channel, out, offset, length) {
-        const period = this.tonePeriod(channel);
-        const vol = this.volume[channel];
-        const adjustments = Math.abs(this._catchUpSteps[channel]);
-        const adjustedSteps = this._catchUpSteps[channel] > 0 ? 0 : 2;
-        const window = this.phaseCatchUpSamples;
-        const span = Math.min(length, this._catchUpSamplesLeft);
-        let error = this._catchUpError[channel];
-        this._advanceInStep(channel, period, length);
-        for (let i = 0; i < length; ++i) {
-            let steps = 1;
-            if (i < span) {
-                error += adjustments;
-                if (error >= window) {
-                    error -= window;
-                    steps = adjustedSteps;
-                }
-            }
-            for (let step = 0; step < steps; ++step) this._doChannelStep(channel, period);
-            out[i + offset] += this.outputBit[channel] * vol;
-        }
-        this._catchUpError[channel] = error;
-    }
-
-    _putSilentTonesInStep() {
-        for (let channel = 0; channel < NoiseRegister; ++channel) {
-            if (!this._catchingUp[channel]) continue;
-            if (!this.enabled || this.channelMuted[channel] || this.volume[channel] === 0) this._putInStep(channel);
-        }
-    }
-
-    _putInStep(channel) {
-        this.counter[channel] = this._inStepCounter[channel];
-        this.outputBit[channel] = this._inStepOutputBit[channel];
-        this._catchingUp[channel] = false;
-    }
-
-    // The shorter way round a cycle of the current period, which a counter covers in two toggles.
-    _stepsAhead(channel, period) {
-        const cycle = 2 * period;
-        const actual = (this.outputBit[channel] ? period : 0) - this.counter[channel];
-        const inStep = (this._inStepOutputBit[channel] ? period : 0) - this._inStepCounter[channel];
-        let gap = (actual - inStep) % cycle;
-        if (gap < 0) gap += cycle;
-        if (gap > period) gap -= cycle;
-        return Math.round(gap / this.sampleDecrement);
-    }
-
-    _endCatchUp(intoStep) {
-        for (let channel = 0; channel < NoiseRegister; ++channel) {
-            if (!this._catchingUp[channel]) continue;
-            if (intoStep) this._putInStep(channel);
-            else this._catchingUp[channel] = false;
-        }
-        this._catchUpSamplesLeft = 0;
-    }
-
-    _startCatchUp() {
-        for (let channel = 0; channel < NoiseRegister; ++channel) {
-            if (!this._catchingUp[channel]) continue;
-            this._catchUpSteps[channel] = this._stepsAhead(channel, this.tonePeriod(channel));
-            if (this._catchUpSteps[channel] === 0) this._putInStep(channel);
-            // Centred, so that every adjustment is made before the window's last sample.
-            this._catchUpError[channel] = this.phaseCatchUpSamples >> 1;
-        }
-        this._catchUpSamplesLeft = this.phaseCatchUpSamples;
-    }
-
-    /** Renders from here on without the clock moving: the in-step tones wait for release. */
-    hold() {
-        if (this._held) return;
-        this._held = true;
-        this._divergeTones();
-    }
-
-    /** The clock moves again: the tones come back into step over phaseCatchUpSamples, as a jump in a tone is a click. */
-    release() {
-        if (!this._held) return;
-        this._held = false;
-        this._startCatchUp();
-    }
-
-    _divergeTones() {
-        for (let channel = 0; channel < NoiseRegister; ++channel) {
-            if (this._catchingUp[channel]) continue;
-            this._inStepCounter[channel] = this.counter[channel];
-            this._inStepOutputBit[channel] = this.outputBit[channel];
-            this._catchingUp[channel] = true;
-        }
-    }
-
-    /**
-     * Moves the in-step tones on by `samples`, as generate would, without output; the tones come into step with them
-     * over phaseCatchUpSamples. The noise's phase is not one a program can calibrate against, so it is left alone.
-     */
-    skip(samples) {
-        this._divergeTones();
-        for (let channel = 0; channel < NoiseRegister; ++channel) {
-            if (!this.channelMuted[channel]) this._advanceInStep(channel, this.tonePeriod(channel), samples);
-        }
-        this._startCatchUp();
-    }
-
-    _advanceInStep(channel, period, samples) {
-        const value = this._inStepCounter[channel] - samples * this.sampleDecrement;
-        if (value >= 0) {
-            this._inStepCounter[channel] = value;
-            return;
-        }
-        const toggles = Math.ceil(-value / period);
-        this._inStepCounter[channel] = value + toggles * period;
-        if (toggles & 1) this._inStepOutputBit[channel] = !this._inStepOutputBit[channel];
     }
 
     /** The channel's attenuation as the chip was last told it, 0 (loudest) to 15 (silent). */
@@ -520,8 +415,7 @@ export class SoundChip {
                 // High period bits.
                 this.registers[channel] = (previous & 0x0f) | ((value & 0x3f) << 4);
             }
-            // A change of note hides the jump.
-            if (this._catchingUp[channel] && this.registers[channel] !== previous) this._putInStep(channel);
+            if (this.registers[channel] !== previous) this.phaseDebt[channel] = 0;
         }
     }
 
@@ -565,8 +459,7 @@ export class SoundChip {
         this.outputBit[3] = state.outputBit[3];
         this.volume.set(state.volume);
         this.lfsr = state.lfsr;
-        this._held = false;
-        this._endCatchUp(false);
+        this.phaseDebt.fill(0);
         this.latchedRegister = state.latchedRegister;
         // Sync to current scheduler epoch to avoid a catch-up burst
         this.lastRunEpoch = this.scheduler.epoch;
@@ -596,8 +489,7 @@ export class SoundChip {
     reset(hard) {
         if (!hard) return;
         this._emit("reset", true);
-        this._held = false;
-        this._endCatchUp(false);
+        this.phaseDebt.fill(0);
         for (let i = 0; i < 4; ++i) {
             this.counter[i] = 0;
             this.registers[i] = 0;

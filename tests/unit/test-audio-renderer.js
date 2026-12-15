@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 
 import { SoundChip } from "../../src/soundchip.js";
 import { loadWorkletProcessor } from "../helpers/stub-audio-context.js";
@@ -6,7 +6,6 @@ import { goertzelAmplitude } from "./helpers.js";
 
 const OutputQuantum = 128;
 const OutputRate = 48000;
-const QuantumMs = (1000 * OutputQuantum) / OutputRate;
 
 let SoundChipProcessor;
 
@@ -16,10 +15,6 @@ beforeAll(async () => {
 
 afterAll(() => {
     vi.unstubAllGlobals();
-});
-
-afterEach(() => {
-    vi.restoreAllMocks();
 });
 
 const CyclesPerMs = 2000;
@@ -74,56 +69,6 @@ const quantum = (proc) => {
     proc.process([], outputs);
     return outputs[0][0];
 };
-
-// Calibrated sample playback: a carrier at period 7 with a volume write once a cycle of it. Records the carrier's
-// counter and output bit as each write is applied; `actions` run on the producer's chip at their cycles.
-function carrierRig(proc) {
-    const CarrierPeriod = 7;
-    const WriteCycles = 4 * CarrierPeriod * CyclesPerSample;
-    const producer = makeProducer(proc);
-    producer.poke(...toneWrites(CarrierPeriod));
-    const phases = new Set();
-    const applyEvent = proc.chip.applyEvent.bind(proc.chip);
-    vi.spyOn(proc.chip, "applyEvent").mockImplementation((event) => {
-        applyEvent(event);
-        if (event.kind === "poke") phases.add(`${proc.chip.counter[0]}/${proc.chip.outputBit[0]}`);
-    });
-    const actions = [];
-    const actUpTo = (cycle) => {
-        while (actions.length > 0 && actions[0].cycle <= cycle) {
-            const { cycle: at, act } = actions.shift();
-            producer.chip.scheduler.epoch = at;
-            act(producer.chip);
-        }
-    };
-    let nextWrite = producer.epoch;
-    const produce = (ms) => {
-        const end = producer.epoch + ms * CyclesPerMs;
-        for (; nextWrite <= end; nextWrite += WriteCycles) {
-            actUpTo(nextWrite);
-            producer.chip.scheduler.epoch = nextWrite;
-            producer.poke(0x90);
-        }
-        actUpTo(end);
-        producer.chip.scheduler.epoch = end;
-        producer.flush();
-    };
-    const play = (ms) => {
-        for (let t = 0; t < ms; t += QuantumMs) {
-            produce(QuantumMs);
-            quantum(proc);
-        }
-    };
-    const stall = (ms) => {
-        for (let t = 0; t < ms; t += QuantumMs) quantum(proc);
-    };
-    const settledPhases = () => {
-        phases.clear();
-        play(100);
-        return [...phases].sort();
-    };
-    return { producer, phases, actions, produce, play, stall, settledPhases };
-}
 
 // Producer ticks every tickMs of simulated time, consumer runs 128-frame
 // quanta. Returns the effective rates and output collected after collectAfter.
@@ -420,74 +365,37 @@ describe("SoundChipProcessor rendering", () => {
         expect(goertzelAmplitude(output.slice(1000), ToneHz, OutputRate)).toBeLessThan(0.01);
     });
 
-    it("should bring a carrier's phase at each write back into step with the write's cycle after a stall and a skip", () => {
-        const proc = new SoundChipProcessor(BoardOutput);
-        const rig = carrierRig(proc);
-        rig.play(300);
-        const steady = rig.settledPhases();
-        expect(steady).toHaveLength(1);
-        for (const { gapMs, burstMs, skips } of [
-            { gapMs: 250, burstMs: 0, skips: false },
-            { gapMs: 1001, burstMs: 61, skips: true },
-            { gapMs: 333, burstMs: 97, skips: true },
-        ]) {
-            const { stalls, skippedMs } = proc;
-            rig.stall(gapMs);
-            rig.phases.clear();
-            rig.produce(burstMs);
-            rig.play(150);
-            expect(proc.stalls).toBe(stalls + 1);
-            expect(proc.skippedMs - skippedMs > QuantumMs).toBe(skips);
-            expect([...rig.phases]).not.toEqual(steady);
-            rig.play(150);
-            expect(rig.settledPhases()).toEqual(steady);
-        }
-    });
-
-    // Each pair plays the same writes at the same cycles; only the first stalls, so the carriers must end up alike.
-    const stalledAndSteady = (stallAndQueueChanges, finishStall) => {
-        const [stalled, steady] = [0, 1].map(() => carrierRig(new SoundChipProcessor(BoardOutput)));
-        for (const rig of [stalled, steady]) rig.play(300);
-        stallAndQueueChanges(stalled, steady);
-        finishStall(stalled, steady);
-        for (const rig of [stalled, steady]) rig.play(400);
-        return [stalled.settledPhases(), steady.settledPhases()];
+    // Samples tone 0 is ahead of where its writes at cycle 0 and the clock put it, the nearer way round its cycle.
+    const tonePhaseError = (proc) => {
+        const chip = proc.chip;
+        const period = chip.tonePeriod(0);
+        const cycle = 4 * period;
+        const position = ((chip.outputBit[0] ? period : 0) - chip.counter[0]) / chip.sampleDecrement;
+        let error = (position - proc.clock * proc.samplesPerCycle) % cycle;
+        if (error > cycle / 2) error -= cycle;
+        else if (error <= -cycle / 2) error += cycle;
+        return error;
     };
 
-    it("should run a skip through a change of note at the change's own cycle", () => {
-        const [stalled, steady] = stalledAndSteady(
-            (stalled, steady) => {
-                stalled.stall(300);
-                const changeAt = stalled.producer.epoch + 20 * CyclesPerMs;
-                for (const rig of [stalled, steady])
-                    rig.actions.push({ cycle: changeAt, act: (chip) => chip.poke(...toneWrites(14).slice(0, 2)) });
-            },
-            (stalled, steady) => {
-                stalled.produce(80);
-                steady.play(80);
-            },
-        );
-        expect(stalled).toEqual(steady);
-    });
-
-    it("should hold the carrier again after a restore or reset while stalled", () => {
-        for (const resync of [
-            (chip) => chip.restoreState(chip.snapshotState()),
-            (chip) => {
-                chip.reset(true);
-                chip.poke(...toneWrites(7));
-            },
+    it("should bring a carrier back into step with the clock after a stall and after a skip", () => {
+        const CarrierPeriod = 7;
+        for (const { stallMs, burstMs } of [
+            { stallMs: 101, burstMs: 0 },
+            { stallMs: 333, burstMs: 97 },
         ]) {
-            const [stalled, steady] = stalledAndSteady(
-                (stalled, steady) => {
-                    stalled.stall(150);
-                    for (const rig of [stalled, steady])
-                        rig.actions.push({ cycle: stalled.producer.epoch, act: resync });
-                    stalled.produce(0);
-                },
-                (stalled) => stalled.stall(150),
-            );
-            expect(stalled).toEqual(steady);
+            const proc = new SoundChipProcessor(BoardOutput);
+            const producer = startedWithTone(proc, toneWrites(CarrierPeriod));
+            simulate(proc, producer, 0.1);
+            expect(Math.abs(tonePhaseError(proc))).toBeLessThan(0.5);
+            const { skippedMs } = proc;
+            simulate(proc, producer, stallMs / 1000, { ticking: () => false });
+            producer.advance(burstMs);
+            producer.flush();
+            quantum(proc);
+            expect(proc.skippedMs > skippedMs).toBe(burstMs > 0);
+            expect(Math.abs(tonePhaseError(proc))).toBeGreaterThan(0.5);
+            simulate(proc, producer, 0.1);
+            expect(Math.abs(tonePhaseError(proc))).toBeLessThan(0.5);
         }
     });
 
@@ -506,6 +414,7 @@ describe("SoundChipProcessor rendering", () => {
             for (let i = start; i < start + WindowSamples; ++i) steps.push(output[i] - output[i - PeriodOutputSamples]);
             expect(rms(steps)).toBeLessThan(0.1 * toneRms);
         }
+        expect(Math.abs(tonePhaseError(proc))).toBeLessThan(0.5);
     });
 
     it("should jump to a restored state's timeline and discard what came before it", () => {

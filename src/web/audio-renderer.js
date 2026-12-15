@@ -51,6 +51,8 @@ class SoundChipProcessor extends AudioWorkletProcessor {
         this.clock = 0;
         this.upTo = 0;
         this.stalled = true;
+        // Rendered while stalled, owed to the chip's tones once the clock moves again.
+        this.heldSamples = 0;
         this.stalls = 0;
         this.skippedMs = 0;
         this.minLeadMs = Infinity;
@@ -121,6 +123,7 @@ class SoundChipProcessor extends AudioWorkletProcessor {
                 this.eventsHead = 0;
                 this.clock = events[i].cycle;
                 this.chip.applyEvent(events[i]);
+                this.heldSamples = 0;
                 break;
             }
         }
@@ -165,28 +168,18 @@ class SoundChipProcessor extends AudioWorkletProcessor {
         this.chip.applyEvent(this.events[this.eventsHead++]);
     }
 
-    // Runs the chip silently through every queued change up to `cycle`, so
-    // the sound continues from the producer's state without a gap.
+    // Applies every queued change up to `cycle` at once and moves the clock
+    // there, so the sound continues from the producer's state without a gap.
     _skipTo(cycle) {
-        const from = this.clock;
-        while (this.eventsHead < this.events.length && this.events[this.eventsHead].cycle <= cycle) {
-            this._skipClockTo(this.events[this.eventsHead].cycle);
-            this._applyHead();
-        }
-        this._skipClockTo(cycle);
-        this.skippedMs += this._ms(this.clock - from);
-    }
-
-    // Whole samples only, as in _renderInput, so the chip's phase follows the clock.
-    _skipClockTo(cycle) {
-        const samples = Math.floor((cycle - this.clock) * this.samplesPerCycle);
-        if (samples <= 0) return;
-        this.chip.skip(samples);
-        this.clock += samples / this.samplesPerCycle;
+        while (this.eventsHead < this.events.length && this.events[this.eventsHead].cycle <= cycle) this._applyHead();
+        this.chip.addPhaseDebt((this.clock - cycle) * this.samplesPerCycle);
+        this.skippedMs += this._ms(cycle - this.clock);
+        this.clock = cycle;
     }
 
     _restart() {
-        this.chip.release();
+        this.chip.addPhaseDebt(this.heldSamples);
+        this.heldSamples = 0;
         const skipTo = this.upTo - this.targetLeadCycles;
         if (skipTo > this.clock) {
             this._notify("skip", this._ms(skipTo - this.clock));
@@ -201,8 +194,8 @@ class SoundChipProcessor extends AudioWorkletProcessor {
             this.stalls++;
             this._notify("stall", 1);
         }
-        this.chip.hold();
         this.chip.renderAt(this.clock, out, offset, length);
+        this.heldSamples += length;
     }
 
     // Input samples before the next change of state: the head event, or
