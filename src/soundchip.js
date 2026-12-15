@@ -81,6 +81,9 @@ export class SoundChip {
         this._inStepCounter = new Float32Array(NoiseRegister);
         this._inStepOutputBit = [false, false, false];
         this._catchingUp = [false, false, false];
+        // Signed: positive for a tone ahead of where it would be in step, which then holds back a step now and then.
+        this._catchUpSteps = new Int32Array(NoiseRegister);
+        this._catchUpError = new Int32Array(NoiseRegister);
         this._catchUpSamplesLeft = 0;
         this.volume = new Float32Array(4);
         /** By channel, tones 0 to 2 then noise: a muted one is not run, so it is silent and resumes where it stopped. */
@@ -202,11 +205,8 @@ export class SoundChip {
 
     toneChannel(channel, out, offset, length) {
         if (this._catchingUp[channel] && !this._held) {
-            if (!this._isInStep(channel)) {
-                this._toneChannelCatchingUp(channel, out, offset, length);
-                return;
-            }
-            this._catchingUp[channel] = false;
+            this._toneChannelCatchingUp(channel, out, offset, length);
+            return;
         }
         const reg = this.tonePeriod(channel);
         const vol = this.volume[channel];
@@ -261,6 +261,7 @@ export class SoundChip {
         for (let i = 0; i < length; ++i) {
             out[i + offset] = 0.0;
         }
+        if (this._catchUpSamplesLeft > 0 && !this._held) this._putSilentTonesInStep();
         if (this.enabled) {
             for (let i = 0; i < this.generators.length; ++i) {
                 if (!this.channelMuted[i]) this.generators[i](i, out, offset, length);
@@ -283,35 +284,42 @@ export class SoundChip {
         }
     }
 
-    // Runs the tone a step slow or fast now and then, spread over what is left of the catch-up, the shorter way
-    // round to where it would be in step.
+    // Runs the tone a step slow or fast, evenly spread over the catch-up however the samples are split.
     _toneChannelCatchingUp(channel, out, offset, length) {
         const period = this.tonePeriod(channel);
         const vol = this.volume[channel];
-        const stepsAhead = this._stepsAhead(channel, period);
+        const adjustments = Math.abs(this._catchUpSteps[channel]);
+        const adjustedSteps = this._catchUpSteps[channel] > 0 ? 0 : 2;
+        const window = this.phaseCatchUpSamples;
         const span = Math.min(length, this._catchUpSamplesLeft);
-        const adjustments = Math.min(span, Math.abs(Math.round((stepsAhead * span) / this._catchUpSamplesLeft)));
+        let error = this._catchUpError[channel];
         this._advanceInStep(channel, period, length);
-        let error = 0;
         for (let i = 0; i < length; ++i) {
             let steps = 1;
             if (i < span) {
                 error += adjustments;
-                if (error >= span) {
-                    error -= span;
-                    steps = stepsAhead > 0 ? 0 : 2;
+                if (error >= window) {
+                    error -= window;
+                    steps = adjustedSteps;
                 }
             }
             for (let step = 0; step < steps; ++step) this._doChannelStep(channel, period);
             out[i + offset] += this.outputBit[channel] * vol;
         }
+        this._catchUpError[channel] = error;
     }
 
-    _isInStep(channel) {
-        return (
-            this.counter[channel] === this._inStepCounter[channel] &&
-            this.outputBit[channel] === this._inStepOutputBit[channel]
-        );
+    _putSilentTonesInStep() {
+        for (let channel = 0; channel < NoiseRegister; ++channel) {
+            if (!this._catchingUp[channel]) continue;
+            if (!this.enabled || this.channelMuted[channel] || this.volume[channel] === 0) this._putInStep(channel);
+        }
+    }
+
+    _putInStep(channel) {
+        this.counter[channel] = this._inStepCounter[channel];
+        this.outputBit[channel] = this._inStepOutputBit[channel];
+        this._catchingUp[channel] = false;
     }
 
     // The shorter way round a cycle of the current period, which a counter covers in two toggles.
@@ -328,12 +336,20 @@ export class SoundChip {
     _endCatchUp(intoStep) {
         for (let channel = 0; channel < NoiseRegister; ++channel) {
             if (!this._catchingUp[channel]) continue;
-            this._catchingUp[channel] = false;
-            if (!intoStep) continue;
-            this.counter[channel] = this._inStepCounter[channel];
-            this.outputBit[channel] = this._inStepOutputBit[channel];
+            if (intoStep) this._putInStep(channel);
+            else this._catchingUp[channel] = false;
         }
         this._catchUpSamplesLeft = 0;
+    }
+
+    // Centred, so that every adjustment is made before the window's last sample.
+    _startCatchUp() {
+        for (let channel = 0; channel < NoiseRegister; ++channel) {
+            if (!this._catchingUp[channel]) continue;
+            this._catchUpSteps[channel] = this._stepsAhead(channel, this.tonePeriod(channel));
+            this._catchUpError[channel] = this.phaseCatchUpSamples >> 1;
+        }
+        this._catchUpSamplesLeft = this.phaseCatchUpSamples;
     }
 
     /** Renders from here on without the clock moving: the in-step tones wait for release. */
@@ -347,7 +363,7 @@ export class SoundChip {
     release() {
         if (!this._held) return;
         this._held = false;
-        this._catchUpSamplesLeft = this.phaseCatchUpSamples;
+        this._startCatchUp();
     }
 
     _divergeTones() {
@@ -366,10 +382,10 @@ export class SoundChip {
     skip(samples) {
         if (!this.enabled) return;
         this._divergeTones();
-        this._catchUpSamplesLeft = this.phaseCatchUpSamples;
         for (let channel = 0; channel < NoiseRegister; ++channel) {
             if (!this.channelMuted[channel]) this._advanceInStep(channel, this.tonePeriod(channel), samples);
         }
+        this._startCatchUp();
     }
 
     _advanceInStep(channel, period, samples) {
@@ -495,12 +511,17 @@ export class SoundChip {
             // For noise channel we always update the bottom bits.
             this.registers[channel] = value & 0x0f;
             this.noisePoked();
-        } else if (command & 0x80) {
-            // Low period bits.
-            this.registers[channel] = (this.registers[channel] & ~0x0f) | (value & 0x0f);
         } else {
-            // High period bits.
-            this.registers[channel] = (this.registers[channel] & 0x0f) | ((value & 0x3f) << 4);
+            const period = this.registers[channel];
+            if (command & 0x80) {
+                // Low period bits.
+                this.registers[channel] = (period & ~0x0f) | (value & 0x0f);
+            } else {
+                // High period bits.
+                this.registers[channel] = (period & 0x0f) | ((value & 0x3f) << 4);
+            }
+            // A change of note hides the jump.
+            if (this._catchingUp[channel] && this.registers[channel] !== period) this._putInStep(channel);
         }
     }
 

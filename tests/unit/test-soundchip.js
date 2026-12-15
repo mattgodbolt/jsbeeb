@@ -157,43 +157,89 @@ describe("SoundChip hold, release and skip", () => {
     });
     const generate = (chip, samples) => chip.generate(new Float32Array(samples), 0, samples);
     const TwoTonesAndWhiteNoise = [0x8d, 0x07, 0xa3, 0x3f, 0xc7, 0x00, 0xe5];
-    const ChangeTone0Period = [0x81, 0x02];
+    // Counter steps from b's tone 0 to a's, the shorter way round its cycle.
+    const stepsAhead = (a, b) => {
+        const period = a.tonePeriod(0);
+        const position = (chip) => (chip.outputBit[0] ? period : 0) - chip.counter[0];
+        let gap = (position(a) - position(b)) % (2 * period);
+        if (gap < 0) gap += 2 * period;
+        if (gap > period) gap -= 2 * period;
+        return Math.round(gap / a.sampleDecrement);
+    };
+    const startedPair = (writes) => {
+        const [moved, steady] = [makeSoundChip().chip, makeSoundChip().chip];
+        for (const chip of [moved, steady]) {
+            for (const value of writes) chip.poke(value);
+            generate(chip, 1000);
+        }
+        return { moved, steady };
+    };
+    const heldFor = (chip, samples) => {
+        chip.hold();
+        generate(chip, samples);
+        chip.release();
+    };
 
-    it("should bring the tones to where the clock is over phaseCatchUpSamples", () => {
-        for (const { writes, skip, samples, changeAfter } of [
-            { writes: TwoTonesAndWhiteNoise, skip: false, samples: 12345, changeAfter: null },
-            { writes: TwoTonesAndWhiteNoise, skip: false, samples: 50001, changeAfter: 30000 },
-            { writes: TwoTonesAndWhiteNoise, skip: false, samples: 3, changeAfter: 1 },
-            {
-                writes: [0x87, 0x00, 0xa3, 0x01, 0xc0, 0x00, WhiteNoiseFastestRate],
-                skip: true,
-                samples: 1,
-                changeAfter: null,
-            },
-            { writes: TwoTonesAndWhiteNoise, skip: true, samples: 100003, changeAfter: 777 },
-            { writes: [0x81, 0x00, 0xc5, 0x02, 0xe7], skip: true, samples: 54321, changeAfter: null },
-            { writes: [PeriodicNoiseFastestRate + 2], skip: true, samples: 777, changeAfter: null },
+    it("should have the tones where the clock is by the last sample of phaseCatchUpSamples", () => {
+        for (const { writes, skip, samples } of [
+            { writes: TwoTonesAndWhiteNoise, skip: false, samples: 12345 },
+            { writes: TwoTonesAndWhiteNoise, skip: false, samples: 3 },
+            { writes: [0x87, 0x00, 0xa3, 0x01, 0xc0, 0x00, WhiteNoiseFastestRate], skip: true, samples: 1 },
+            { writes: TwoTonesAndWhiteNoise, skip: true, samples: 100003 },
+            { writes: [0x81, 0x00, 0xc5, 0x02, 0xe7], skip: true, samples: 54321 },
+            { writes: [PeriodicNoiseFastestRate + 2], skip: true, samples: 777 },
         ]) {
-            const [moved, steady] = [makeSoundChip().chip, makeSoundChip().chip];
-            for (const chip of [moved, steady]) {
-                for (const value of writes) chip.poke(value);
-                generate(chip, 1000);
-            }
+            const { moved, steady } = startedPair(writes);
             if (skip) {
                 moved.skip(samples);
                 generate(steady, samples);
             } else {
-                moved.hold();
-                generate(moved, samples);
-                moved.release();
+                heldFor(moved, samples);
             }
             expect(tonePhaseOf(moved)).not.toEqual(tonePhaseOf(steady));
-            const firstPart = changeAfter ?? moved.phaseCatchUpSamples;
-            for (const chip of [moved, steady]) {
-                generate(chip, firstPart);
-                if (changeAfter !== null) {
-                    for (const value of ChangeTone0Period) chip.poke(value);
-                    generate(chip, chip.phaseCatchUpSamples - firstPart);
+            for (const chip of [moved, steady]) generate(chip, chip.phaseCatchUpSamples - 1);
+            expect(tonePhaseOf(moved)).toEqual(tonePhaseOf(steady));
+        }
+    });
+
+    it("should spread the correction evenly through dense writes, and drop it at a change of note or silence", () => {
+        const OneKiloHertzTone = [0x8d, 0x07, 0x90];
+        const ChunkSamples = [7, 13, 28, 9, 21];
+        const IntervalSamples = 1000;
+        for (const { heldSamples, change } of [
+            { heldSamples: 37, change: null },
+            { heldSamples: 200, change: null },
+            { heldSamples: 37, change: [0x88, 0x3e] },
+            { heldSamples: 200, change: [0x9f] },
+        ]) {
+            const { moved, steady } = startedPair(OneKiloHertzTone);
+            heldFor(moved, heldSamples);
+            const gap = stepsAhead(moved, steady);
+            expect(Math.abs(gap)).toBe(heldSamples);
+            const window = moved.phaseCatchUpSamples;
+            const changeAt = window * 0.9;
+            let rendered = 0;
+            let measuredAt = 0;
+            let measuredGap = gap;
+            let changed = false;
+            for (let chunk = 0; rendered < window - 1; ++chunk) {
+                const samples = Math.min(ChunkSamples[chunk % ChunkSamples.length], window - 1 - rendered);
+                for (const chip of [moved, steady]) {
+                    generate(chip, samples);
+                    chip.poke(0x90 | chip.attenuation(0));
+                }
+                rendered += samples;
+                if (changed) expect(stepsAhead(moved, steady)).toBe(0);
+                if (change && !changed && rendered >= changeAt) {
+                    for (const chip of [moved, steady]) for (const value of change) chip.poke(value);
+                    changed = true;
+                    [measuredAt, measuredGap] = [rendered, 0];
+                }
+                if (rendered - measuredAt >= IntervalSamples) {
+                    const nowGap = stepsAhead(moved, steady);
+                    const allowed = Math.ceil((Math.abs(gap) * (rendered - measuredAt)) / window) + 1;
+                    expect(Math.abs(nowGap - measuredGap)).toBeLessThanOrEqual(allowed);
+                    [measuredAt, measuredGap] = [rendered, nowGap];
                 }
             }
             expect(tonePhaseOf(moved)).toEqual(tonePhaseOf(steady));
