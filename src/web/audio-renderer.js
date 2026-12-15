@@ -51,7 +51,7 @@ class SoundChipProcessor extends AudioWorkletProcessor {
         this.clock = 0;
         this.upTo = 0;
         this.stalled = true;
-        // The held sound runs the chip on while the clock waits; _restart puts its phase back.
+        // The held sound runs the chip on while the clock waits; _restart brings its phase back.
         this.phaseSaved = false;
         this.stalls = 0;
         this.skippedMs = 0;
@@ -190,7 +190,7 @@ class SoundChipProcessor extends AudioWorkletProcessor {
 
     _restart() {
         if (this.phaseSaved) {
-            this.chip.restorePhase();
+            this.chip.resumePhase();
             this.phaseSaved = false;
         }
         const skipTo = this.upTo - this.targetLeadCycles;

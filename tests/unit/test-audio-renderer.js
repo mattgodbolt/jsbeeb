@@ -6,6 +6,7 @@ import { goertzelAmplitude } from "./helpers.js";
 
 const OutputQuantum = 128;
 const OutputRate = 48000;
+const QuantumMs = (1000 * OutputQuantum) / OutputRate;
 
 let SoundChipProcessor;
 
@@ -365,10 +366,9 @@ describe("SoundChipProcessor rendering", () => {
         expect(goertzelAmplitude(output.slice(1000), ToneHz, OutputRate)).toBeLessThan(0.01);
     });
 
-    it("should keep a carrier's phase at each write tied to the write's cycle through a stall and a skip", () => {
+    it("should bring a carrier's phase at each write back into step with the write's cycle after a stall and a skip", () => {
         const CarrierPeriod = 7;
         const WriteCycles = 4 * CarrierPeriod * CyclesPerSample;
-        const QuantumMs = (1000 * OutputQuantum) / OutputRate;
         const proc = new SoundChipProcessor(BoardOutput);
         const producer = makeProducer(proc);
         producer.poke(...toneWrites(CarrierPeriod));
@@ -394,7 +394,9 @@ describe("SoundChipProcessor rendering", () => {
                 quantum(proc);
             }
         };
-        play(200);
+        play(300);
+        phases.clear();
+        play(100);
         const steady = [...phases];
         expect(steady).toHaveLength(1);
         for (const { gapMs, burstMs, skips } of [
@@ -406,11 +408,46 @@ describe("SoundChipProcessor rendering", () => {
             for (let t = 0; t < gapMs; t += QuantumMs) quantum(proc);
             phases.clear();
             produce(burstMs);
-            play(200);
+            play(150);
             expect(proc.stalls).toBe(stalls + 1);
             expect(proc.skippedMs - skippedMs > QuantumMs).toBe(skips);
+            expect([...phases]).not.toEqual(steady);
+            play(150);
+            phases.clear();
+            play(100);
             expect([...phases]).toEqual(steady);
         }
+    });
+
+    it("should make no step in a steady tone where a stall ends", () => {
+        const PeriodOutputSamples = OutputRate / ToneHz;
+        const proc = new SoundChipProcessor(BoardOutput);
+        proc._effectiveSampleRate = () => proc.inputSampleRate;
+        const producer = startedWithTone(proc);
+        const output = [];
+        const play = (quanta, producing) => {
+            for (let i = 0; i < quanta; ++i) {
+                if (producing) {
+                    producer.advance(QuantumMs);
+                    producer.flush();
+                }
+                output.push(...quantum(proc));
+            }
+        };
+        play(60, true);
+        play(100, false);
+        expect(proc.stalled).toBe(true);
+        const { skippedMs } = proc;
+        producer.advance(proc.targetLatencyMs - QuantumMs);
+        producer.flush();
+        const resumed = output.length;
+        play(60, true);
+        expect(proc.stalls).toBe(1);
+        expect(proc.skippedMs).toBeCloseTo(skippedMs, 1);
+        const rms = (values) => Math.sqrt(values.reduce((sum, v) => sum + v * v, 0) / values.length);
+        const after = output.slice(resumed - PeriodOutputSamples);
+        const steps = after.slice(PeriodOutputSamples).map((v, i) => v - after[i]);
+        expect(rms(steps)).toBeLessThan(0.05 * rms(after));
     });
 
     it("should jump to a restored state's timeline and discard what came before it", () => {
@@ -456,7 +493,7 @@ describe("SoundChipProcessor rendering", () => {
         expect(proc.stalled).toBe(false);
         const { output } = simulate(proc, producer, 0.1, { tickMs: TickMs });
         for (const heard of [waiting.output, output]) {
-            expect(goertzelAmplitude(heard, AliasToneHz, OutputRate)).toBeGreaterThan(0.05);
+            expect(goertzelAmplitude(heard, AliasToneHz, OutputRate)).toBeGreaterThan(0.1);
             expect(goertzelAmplitude(heard, ToneHz, OutputRate)).toBeLessThan(0.01);
         }
     });
