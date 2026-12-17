@@ -202,14 +202,24 @@ describe("SoundChip phase debt", () => {
         expect(Math.abs(previous)).toBeLessThan(1);
     });
 
-    it("should forget a tone's debt when its period changes", () => {
-        const { owing, steady } = pairOn(125);
-        owing.addPhaseDebt(100);
-        for (const chip of [owing, steady]) {
-            for (const value of toneWrites(0, 200)) chip.poke(value);
-            generate(chip, 10000);
+    it("should forget a tone's debt only when a write changes its period", () => {
+        const debt = 3;
+        for (const { writes, keepsDebt } of [
+            { writes: toneWrites(0, 200), keepsDebt: false },
+            { writes: toneWrites(0, 125), keepsDebt: true },
+            { writes: [0x95], keepsDebt: true },
+        ]) {
+            const { owing, steady } = pairOn(125);
+            owing.addPhaseDebt(debt);
+            for (const chip of [owing, steady]) {
+                generate(chip, 50);
+                for (const value of writes) chip.poke(value);
+            }
+            const aheadAtWrite = samplesAhead(owing, steady);
+            for (let block = 0; block < 20; ++block) for (const chip of [owing, steady]) generate(chip, 500);
+            if (keepsDebt) expect(Math.abs(owed(owing, steady, debt))).toBeLessThan(0.5);
+            else expect(samplesAhead(owing, steady)).toBe(aheadAtWrite);
         }
-        expect(samplesAhead(owing, steady)).toBe(0);
     });
 });
 
