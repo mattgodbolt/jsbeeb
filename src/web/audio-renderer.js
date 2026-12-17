@@ -51,6 +51,8 @@ class SoundChipProcessor extends AudioWorkletProcessor {
         this.clock = 0;
         this.upTo = 0;
         this.stalled = true;
+        // Rendered while stalled, owed to the chip's tones once the clock moves again.
+        this.heldSamples = 0;
         this.stalls = 0;
         this.skippedMs = 0;
         this.minLeadMs = Infinity;
@@ -121,6 +123,7 @@ class SoundChipProcessor extends AudioWorkletProcessor {
                 this.eventsHead = 0;
                 this.clock = events[i].cycle;
                 this.chip.applyEvent(events[i]);
+                this.heldSamples = 0;
                 break;
             }
         }
@@ -169,11 +172,14 @@ class SoundChipProcessor extends AudioWorkletProcessor {
     // there, so the sound continues from the producer's state without a gap.
     _skipTo(cycle) {
         while (this.eventsHead < this.events.length && this.events[this.eventsHead].cycle <= cycle) this._applyHead();
+        this.chip.addPhaseDebt((this.clock - cycle) * this.samplesPerCycle);
         this.skippedMs += this._ms(cycle - this.clock);
         this.clock = cycle;
     }
 
     _restart() {
+        this.chip.addPhaseDebt(this.heldSamples);
+        this.heldSamples = 0;
         const skipTo = this.upTo - this.targetLeadCycles;
         if (skipTo > this.clock) {
             this._notify("skip", this._ms(skipTo - this.clock));
@@ -189,6 +195,7 @@ class SoundChipProcessor extends AudioWorkletProcessor {
             this._notify("stall", 1);
         }
         this.chip.renderAt(this.clock, out, offset, length);
+        this.heldSamples += length;
     }
 
     // Input samples before the next change of state: the head event, or

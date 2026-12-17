@@ -20,6 +20,12 @@ const EventProgressCycles = 4000;
 export const ToneCounterSteps = 1024;
 
 const Channels = 4;
+// A tone out of step with the clock is pulled back in, first order, with this time constant.
+const PhasePullInSeconds = 0.005;
+// The most the pull bends a tone's pitch, as a fraction of it.
+const MaxPhasePullFraction = 0.005;
+// Counter units: a multiple of this below ToneCounterSteps is exact in a Float32Array, so pulling never rounds.
+const PhasePullQuantum = 2 ** -14;
 const SilenceChannelBytes = [0x9f, 0xbf, 0xdf, 0xff];
 const NoiseRegister = 3;
 const LatchedRegisterShift = 4;
@@ -67,6 +73,7 @@ export class SoundChip {
         // Each sample in the buffer represents (1/sampleRate) time, so each time
         // we generate a sample, we need to decrement the counters by this amount:
         this.sampleDecrement = this.waveDecrementPerSecond / sampleRate;
+        this.phasePullInSamples = PhasePullInSeconds * sampleRate;
         // How many samples are generated per CPU cycle.
         this.samplesPerCycle = sampleRate / 2000000;
         this.minCyclesWELow = 14; // Somewhat empirically derived; Repton 2 has only 14 cycles between WE low and WE high (@0x2caa)
@@ -74,6 +81,8 @@ export class SoundChip {
         this.registers = new Uint16Array(4);
         this.counter = new Float32Array(4);
         this.outputBit = [false, false, false, false];
+        /** By tone, the samples it has run ahead of the clock (negative behind), folded to the nearer way round. */
+        this.phaseDebt = new Float64Array(NoiseRegister);
         this.volume = new Float32Array(4);
         /** By channel, tones 0 to 2 then noise: a muted one is not run, so it is silent and resumes where it stopped. */
         this.channelMuted = [false, false, false, false];
@@ -176,8 +185,8 @@ export class SoundChip {
         while (this.sineTime > this.sineTable.length) this.sineTime -= this.sineTable.length;
     }
 
-    _doChannelStep(channel, addAmount) {
-        const newValue = this.counter[channel] - this.sampleDecrement;
+    _doChannelStep(channel, addAmount, decrement) {
+        const newValue = this.counter[channel] - decrement;
         if (newValue < 0) {
             this.counter[channel] = Math.max(0, newValue + addAmount);
             this.outputBit[channel] = !this.outputBit[channel];
@@ -192,13 +201,42 @@ export class SoundChip {
         return this.registers[channel] === 0 ? ToneCounterSteps : this.registers[channel];
     }
 
+    /** Samples in a full cycle of the tone: its counter runs down twice. */
+    toneCycleSamples(channel) {
+        return (2 * this.tonePeriod(channel)) / this.sampleDecrement;
+    }
+
     toneChannel(channel, out, offset, length) {
         const reg = this.tonePeriod(channel);
         const vol = this.volume[channel];
+        const decrement = this._decrementPayingPhaseDebt(channel, length);
         for (let i = 0; i < length; ++i) {
-            this._doChannelStep(channel, reg);
+            this._doChannelStep(channel, reg, decrement);
             out[i + offset] += this.outputBit[channel] * vol;
         }
+    }
+
+    /** For samples rendered with the clock held (positive) or the clock moved without rendering (negative). */
+    addPhaseDebt(samples) {
+        for (let channel = 0; channel < NoiseRegister; ++channel) {
+            const cycle = this.toneCycleSamples(channel);
+            let debt = (this.phaseDebt[channel] + samples) % cycle;
+            if (debt > cycle / 2) debt -= cycle;
+            else if (debt <= -cycle / 2) debt += cycle;
+            this.phaseDebt[channel] = debt;
+        }
+    }
+
+    // Never pays more than the debt in one block, however long, so the pull cannot overshoot. A debt too small to pull
+    // at the counters' resolution is dropped.
+    _decrementPayingPhaseDebt(channel, length) {
+        const debt = this.phaseDebt[channel];
+        if (debt === 0) return this.sampleDecrement;
+        const pull = Math.min(MaxPhasePullFraction, Math.abs(debt) / Math.max(this.phasePullInSamples, length));
+        const slower =
+            Math.sign(debt) * Math.trunc((pull * this.sampleDecrement) / PhasePullQuantum) * PhasePullQuantum;
+        this.phaseDebt[channel] = slower === 0 ? 0 : debt - (slower / this.sampleDecrement) * length;
+        return this.sampleDecrement - slower;
     }
 
     shiftLfsrWhiteNoise() {
@@ -235,7 +273,7 @@ export class SoundChip {
         const add = this.addFor(channel),
             vol = this.volume[channel];
         for (let i = 0; i < length; ++i) {
-            if (this._doChannelStep(channel, add)) this.shiftLfsr();
+            if (this._doChannelStep(channel, add, this.sampleDecrement)) this.shiftLfsr();
             out[i + offset] += (this.lfsr & 1) * vol;
         }
     }
@@ -376,12 +414,16 @@ export class SoundChip {
             // For noise channel we always update the bottom bits.
             this.registers[channel] = value & 0x0f;
             this.noisePoked();
-        } else if (command & 0x80) {
-            // Low period bits.
-            this.registers[channel] = (this.registers[channel] & ~0x0f) | (value & 0x0f);
         } else {
-            // High period bits.
-            this.registers[channel] = (this.registers[channel] & 0x0f) | ((value & 0x3f) << 4);
+            const previous = this.registers[channel];
+            if (command & 0x80) {
+                // Low period bits.
+                this.registers[channel] = (previous & ~0x0f) | (value & 0x0f);
+            } else {
+                // High period bits.
+                this.registers[channel] = (previous & 0x0f) | ((value & 0x3f) << 4);
+            }
+            if (this.registers[channel] !== previous) this.phaseDebt[channel] = 0;
         }
     }
 
@@ -425,6 +467,7 @@ export class SoundChip {
         this.outputBit[3] = state.outputBit[3];
         this.volume.set(state.volume);
         this.lfsr = state.lfsr;
+        this.phaseDebt.fill(0);
         this.latchedRegister = state.latchedRegister;
         // Sync to current scheduler epoch to avoid a catch-up burst
         this.lastRunEpoch = this.scheduler.epoch;
@@ -454,6 +497,7 @@ export class SoundChip {
     reset(hard) {
         if (!hard) return;
         this._emit("reset", true);
+        this.phaseDebt.fill(0);
         for (let i = 0; i < 4; ++i) {
             this.counter[i] = 0;
             this.registers[i] = 0;

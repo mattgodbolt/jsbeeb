@@ -306,6 +306,26 @@ export function goertzelAmplitude(samples, freq, sampleRate) {
     return (2 * Math.sqrt(s1 * s1 + s2 * s2 - coeff * s1 * s2)) / samples.length;
 }
 
+/** The SN76489 writes setting a tone's period, then its attenuation (0 loudest, 15 silent) if one is given. */
+export const toneWrites = (channel, period, attenuation) => [
+    0x80 | (channel << 5) | (period & 0x0f),
+    period >> 4,
+    ...(attenuation === undefined ? [] : [0x90 | (channel << 5) | attenuation]),
+];
+
+/** `samples` folded into (-cycle / 2, cycle / 2]. */
+export function nearerWayRound(samples, cycle) {
+    const folded = samples % cycle;
+    if (folded > cycle / 2) return folded - cycle;
+    return folded <= -cycle / 2 ? folded + cycle : folded;
+}
+
+/** How far through its cycle a tone is, in samples, from its counter and output bit alone. */
+export function tonePositionSamples(chip, channel) {
+    const period = chip.tonePeriod(channel);
+    return ((chip.outputBit[channel] ? period : 0) - chip.counter[channel]) / chip.sampleDecrement;
+}
+
 export const ViaRegister = {
     ORB: 0x0,
     ORA: 0x1,
