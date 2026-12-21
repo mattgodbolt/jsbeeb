@@ -328,7 +328,9 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
   - [x] The facets built, and both ported onto them on a branch
   - [x] Both ports released
   - [x] A drive's disc as an image, `media.saveDisc()`
-  - [ ] Owlet's disc export test on `media.saveDisc()`, once a release of jsbeeb has it
+  - [x] Owlet's disc export test on `media.saveDisc()` (mattgodbolt/owlet-editor#463)
+  - [ ] `video.onFrame` on a `MachineSession`, and Owlet's overlay test on it in place of `_completeFb8` and `_video`
+        (#2133)
 - [ ] `saveSnapshotFile()` and `loadSnapshotFile()` on a `Beeb`, so that a page can store a snapshot or send it to its
       server: the object `saveSnapshot()` gives does not survive `JSON.stringify`
 - [ ] ROMs that come before the model's own, or replace them, in options and URL: today a ROM for a bank the model fills
