@@ -38,7 +38,7 @@ import {
     snapshotToFile,
 } from "./snapshot.js";
 import { SessionKeyboard, SessionMedia, SessionSound, embeddedDisc } from "./session-facets.js";
-import { MachineDebug, MachineMemory, registersOf, setRegistersOf, videoStateOf } from "./machine-facets.js";
+import { FrameHook, MachineDebug, MachineMemory, registersOf, setRegistersOf, videoStateOf } from "./machine-facets.js";
 
 // BBC framebuffer is 1024×625 pixels
 const FB_WIDTH = 1024;
@@ -176,16 +176,19 @@ export class MachineSession {
         this._isAtom = modelObj.isAtom;
         this._keyboardBufferOffsets = modelObj.isMaster ? MasterKeyboardBufferOffsets : KeyboardBufferOffsets;
         const session = this;
+        const frameHook = new FrameHook();
         this._video = new Video(
             modelObj.isMaster,
             FB_WIDTH * FB_HEIGHT,
-            function (minx, miny, maxx, maxy) {
+            function (minx, miny, maxx, maxy, paintedTo) {
                 session._lastPaint = { minx, miny, maxx, maxy };
                 session._frameDirty = true;
                 // Snapshot the complete frame now, before clearPaintBuffer() wipes it.
                 // This mirrors what the browser does: paint_ext fires → canvas updated → fb32 cleared.
                 const { fb32 } = this;
                 session._completeFb8.set(new Uint8Array(fb32.buffer, fb32.byteOffset, fb32.byteLength));
+                if (paintedTo === undefined && frameHook.wanted)
+                    frameHook.tell(this, { minx, miny, maxx, maxy }, Object.freeze(this.displayedArea()));
                 session._frameCount++;
                 if (session._frameCount >= session._stopAtFrame) session._machine.processor.stop();
             },
@@ -236,7 +239,10 @@ export class MachineSession {
         this.memory = new MachineMemory(this.processor);
         this.debug = new MachineDebug(this.processor, this.memory);
         this.sound = new SessionSound(this._isAtom ? null : this._soundChip);
-        this.video = { state: () => videoStateOf(this.processor) };
+        this.video = {
+            state: () => videoStateOf(this.processor),
+            onFrame: (callback) => frameHook.add(callback),
+        };
     }
 
     /** The model, from models.js. */

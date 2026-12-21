@@ -17,6 +17,8 @@ const AccconShadowBit = 4;
 const CrtcRegisters = 18;
 const ScreenWrapUnit = 0x800;
 const RegisterNames = ["pc", "a", "x", "y", "s", "p"];
+export const FrameWidth = 1024;
+export const FrameHeight = 625;
 
 /** The Master's private RAM at &8000 to &8FFF, where a `bank` is asked for or given. */
 export const Andy = "andy";
@@ -246,4 +248,56 @@ export function videoStateOf(cpu) {
         wrap: video.screenSubtract * ScreenWrapUnit,
         shadow: !!cpu.videoDisplayPage,
     };
+}
+
+// Node has no reportError; an error thrown from a microtask is just as uncaught there.
+const reportUncaught = (error) =>
+    globalThis.reportError
+        ? globalThis.reportError(error)
+        : queueMicrotask(() => {
+              throw error;
+          });
+
+/** The callbacks of `beeb.video.onFrame` and `session.video.onFrame`, the frame hook docs/embedding.md describes. */
+export class FrameHook {
+    constructor() {
+        this._callbacks = new Set();
+    }
+
+    get wanted() {
+        return this._callbacks.size > 0;
+    }
+
+    /** @returns {{ remove: () => void }} */
+    add(callback) {
+        this._callbacks.add(callback);
+        return { remove: () => this._callbacks.delete(callback) };
+    }
+
+    /** Tells each callback of the whole frame `video` has just painted, `displayed` being its displayedArea() then. */
+    tell(video, { minx, miny, maxx, maxy }, displayed) {
+        const frame = {
+            pixels: new Uint8ClampedArray(video.fb32.buffer, video.fb32.byteOffset, FrameWidth * FrameHeight * 4),
+            width: FrameWidth,
+            height: FrameHeight,
+            minx,
+            miny,
+            maxx,
+            maxy,
+            fieldCount: video.fieldCount,
+            displayed,
+        };
+        // A hook that throws is the page's error, not the machine's: the chip is part way through its flyback.
+        for (const callback of [...this._callbacks]) {
+            try {
+                callback(frame);
+            } catch (error) {
+                reportUncaught(error);
+            }
+        }
+    }
+
+    clear() {
+        this._callbacks.clear();
+    }
 }

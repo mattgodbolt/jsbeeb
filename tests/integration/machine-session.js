@@ -37,6 +37,15 @@ async function frameAlignedSession() {
 const Irq1v = 0x204;
 const ResetVector = 0xfffc;
 
+/** The [x, y] of each pixel in `pixels`, rows `width` long, that is not black. */
+function litPixels(pixels, width) {
+    const lit = [];
+    pixels.forEach((pixel, i) => {
+        if (pixel & 0xffffff) lit.push([i % width, Math.floor(i / width)]);
+    });
+    return lit;
+}
+
 function vectorAt(session, address) {
     const [lo, hi] = session.readMemory(address, 2);
     return lo | (hi << 8);
@@ -110,6 +119,45 @@ describe("MachineSession frame stepping", () => {
         expect(result.framesRun).toBeLessThan(5);
         expect(hit).toMatchObject({ id, type: "execute" });
     });
+});
+
+describe("MachineSession frame hook", () => {
+    let session;
+
+    beforeAll(async () => {
+        session = await bootedSession();
+    }, BootTimeout);
+
+    afterAll(() => session.destroy());
+
+    it.each([
+        ["MODE 1", { x: 200, y: 64, width: 640, height: 512, teletext: false }],
+        ["MODE 7", { x: 216, y: 64, width: 640, height: 500, teletext: true }],
+    ])(
+        "tells of each whole frame painted in %s, its pixels inside where its displayed area landed",
+        async (mode, area) => {
+            await session.type(mode);
+            await session.runUntilPrompt();
+            const frames = [];
+            const lit = [];
+            const hook = session.video.onFrame(({ pixels, width, height, fieldCount, displayed }) => {
+                frames.push({ width, height, fieldCount, displayed });
+                lit.push(...litPixels(new Uint32Array(pixels.buffer, pixels.byteOffset, width * height), width));
+            });
+            await session.runFrames(2);
+            hook.remove();
+            await session.runFrames();
+
+            const [{ fieldCount }] = frames;
+            expect(frames).toEqual([
+                { width: 1024, height: 625, fieldCount, displayed: area },
+                { width: 1024, height: 625, fieldCount: fieldCount + 1, displayed: area },
+            ]);
+            const { x, y, width, height } = area;
+            expect(lit.length).toBeGreaterThan(0);
+            expect(lit.filter(([px, py]) => px < x || px >= x + width || py < y || py >= y + height)).toEqual([]);
+        },
+    );
 });
 
 describe("MachineSession running for cycles", () => {
