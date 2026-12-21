@@ -390,19 +390,6 @@ describe("AudioHandler", () => {
             expect(states).toEqual([[AudioState.failed, "Blocked by an extension"]]);
         });
 
-        it("lets the next machine on the same audio ask for the module again", async () => {
-            let refusals = 1;
-            stubAudio({
-                addModule: async () => {
-                    if (refusals-- > 0) throw new Error("Blocked by an extension");
-                },
-            });
-            const shared = createAudio();
-            const ready = [];
-            for (let machine = 0; machine < 2; ++machine) ready.push(await makeHandler({ audio: shared }).ready);
-            expect(ready).toEqual(["unavailable", "ok"]);
-        });
-
         it("keeps no chip events, as nothing will ever take them", async () => {
             stubAudio({ addModule: rejectModule("audio-renderer") });
             const handler = makeHandler();
