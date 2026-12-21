@@ -181,21 +181,23 @@ export class MachineSession {
         this._isAtom = modelObj.isAtom;
         this._keyboardBufferOffsets = modelObj.isMaster ? MasterKeyboardBufferOffsets : KeyboardBufferOffsets;
         const session = this;
-        const frameHook = new FrameHook();
+        const frameHook = new FrameHook((error) => {
+            throw error;
+        });
         this._video = new Video(
             modelObj.isMaster,
             FrameWidth * FrameHeight,
-            function (minx, miny, maxx, maxy, paintedTo) {
+            function (minx, miny, maxx, maxy) {
                 session._lastPaint = { minx, miny, maxx, maxy };
                 session._frameDirty = true;
                 // Snapshot the complete frame now, before clearPaintBuffer() wipes it.
                 // This mirrors what the browser does: paint_ext fires → canvas updated → fb32 cleared.
                 const { fb32 } = this;
                 session._completeFb8.set(new Uint8Array(fb32.buffer, fb32.byteOffset, fb32.byteLength));
-                if (paintedTo === undefined && frameHook.wanted)
-                    frameHook.tell(this, { minx, miny, maxx, maxy }, Object.freeze(this.displayedArea()));
                 session._frameCount++;
                 if (session._frameCount >= session._stopAtFrame) session._machine.processor.stop();
+                if (frameHook.wanted)
+                    frameHook.tell(this, { minx, miny, maxx, maxy }, Object.freeze(this.displayedArea()));
             },
             { isAtom: modelObj.isAtom, hasVideoNula: opts.hasVideoNula },
         );

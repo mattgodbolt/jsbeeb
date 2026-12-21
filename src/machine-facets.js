@@ -250,18 +250,12 @@ export function videoStateOf(cpu) {
     };
 }
 
-// Node has no reportError; an error thrown from a microtask is just as uncaught there.
-const reportUncaught = (error) =>
-    globalThis.reportError
-        ? globalThis.reportError(error)
-        : queueMicrotask(() => {
-              throw error;
-          });
-
 /** The callbacks of `beeb.video.onFrame` and `session.video.onFrame`, the frame hook docs/embedding.md describes. */
 export class FrameHook {
-    constructor() {
+    /** @param {(error: unknown) => void} onError given what a callback throws */
+    constructor(onError) {
         this._callbacks = new Set();
+        this._onError = onError;
     }
 
     get wanted() {
@@ -287,12 +281,11 @@ export class FrameHook {
             fieldCount: video.fieldCount,
             displayed,
         };
-        // A hook that throws is the page's error, not the machine's: the chip is part way through its flyback.
         for (const callback of [...this._callbacks]) {
             try {
                 callback(frame);
             } catch (error) {
-                reportUncaught(error);
+                this._onError(error);
             }
         }
     }

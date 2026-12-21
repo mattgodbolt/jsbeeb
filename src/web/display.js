@@ -90,7 +90,8 @@ export class Display {
         this.fieldMs = 1000 / (model.isAtom ? 60 : 50);
         this.frames = 0;
         this.frameSkip = frameSkip;
-        this._frameHook = new FrameHook();
+        // A hook that throws is the page's error, not the machine's: the chip is part way through its flyback.
+        this._frameHook = new FrameHook((error) => reportError(error));
         // The last whole frame, kept while the debugger paints part of the next over it, and where its displayed area
         // landed, which the chip has moved on from by the time it paints that part.
         this._heldFrame = null;

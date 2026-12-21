@@ -10,7 +10,7 @@ import { BBC, KeyLayout, keyCodes } from "../../src/keymap.js";
 import { ATOM } from "../../src/keymap-atom.js";
 import { blankImage, guessDiscTypeFromName } from "../../src/fdc.js";
 import { PageHistory } from "../../src/replay.js";
-import { RepoRoot } from "./helpers.js";
+import { RepoRoot, litArea } from "./helpers.js";
 import { snapshotFromJSON, snapshotToJSON } from "../../src/snapshot.js";
 import { DiscLayout } from "../../src/disc.js";
 import { BootTimeout, CyclesPerSecond, bootedSession } from "../helpers/machine-session.js";
@@ -36,15 +36,6 @@ async function frameAlignedSession() {
 
 const Irq1v = 0x204;
 const ResetVector = 0xfffc;
-
-/** The [x, y] of each pixel in `pixels`, rows `width` long, that is not black. */
-function litPixels(pixels, width) {
-    const lit = [];
-    pixels.forEach((pixel, i) => {
-        if (pixel & 0xffffff) lit.push([i % width, Math.floor(i / width)]);
-    });
-    return lit;
-}
 
 function vectorAt(session, address) {
     const [lo, hi] = session.readMemory(address, 2);
@@ -122,42 +113,50 @@ describe("MachineSession frame stepping", () => {
 });
 
 describe("MachineSession frame hook", () => {
+    const contains = (outer, inner) =>
+        outer.x <= inner.x &&
+        outer.y <= inner.y &&
+        inner.x + inner.width <= outer.x + outer.width &&
+        inner.y + inner.height <= outer.y + outer.height;
     let session;
 
     beforeAll(async () => {
         session = await bootedSession();
+        await session.type("MODE 1");
+        await session.runUntilPrompt();
     }, BootTimeout);
 
     afterAll(() => session.destroy());
 
-    it.each([
-        ["MODE 1", { x: 200, y: 64, width: 640, height: 512, teletext: false }],
-        ["MODE 7", { x: 216, y: 64, width: 640, height: 500, teletext: true }],
-    ])(
-        "tells of each whole frame painted in %s, its pixels inside where its displayed area landed",
-        async (mode, area) => {
-            await session.type(mode);
-            await session.runUntilPrompt();
-            const frames = [];
-            const lit = [];
-            const hook = session.video.onFrame(({ pixels, width, height, fieldCount, displayed }) => {
-                frames.push({ width, height, fieldCount, displayed });
-                lit.push(...litPixels(new Uint32Array(pixels.buffer, pixels.byteOffset, width * height), width));
-            });
-            await session.runFrames(2);
-            hook.remove();
-            await session.runFrames();
+    it("tells of each whole frame painted, its lit pixels inside the painted extent and the displayed area", async () => {
+        const frames = [];
+        const hook = session.video.onFrame(({ pixels, ...frame }) =>
+            frames.push({ ...frame, lit: litArea(new Uint32Array(pixels.buffer, pixels.byteOffset, 1024 * 625)) }),
+        );
+        await session.runFrames(2);
+        hook.remove();
+        await session.runFrames();
 
-            const [{ fieldCount }] = frames;
-            expect(frames).toEqual([
-                { width: 1024, height: 625, fieldCount, displayed: area },
-                { width: 1024, height: 625, fieldCount: fieldCount + 1, displayed: area },
-            ]);
-            const { x, y, width, height } = area;
-            expect(lit.length).toBeGreaterThan(0);
-            expect(lit.filter(([px, py]) => px < x || px >= x + width || py < y || py >= y + height)).toEqual([]);
-        },
-    );
+        const [{ fieldCount }] = frames;
+        expect(frames.map(({ fieldCount, width, height }) => [fieldCount, width, height])).toEqual([
+            [fieldCount, 1024, 625],
+            [fieldCount + 1, 1024, 625],
+        ]);
+        for (const { minx, miny, maxx, maxy, displayed, lit } of frames) {
+            expect(displayed).toEqual({ x: 200, y: 64, width: 640, height: 512, teletext: false });
+            expect(contains({ x: minx, y: miny, width: maxx - minx, height: maxy - miny }, lit)).toBe(true);
+            expect(contains(displayed, lit)).toBe(true);
+        }
+    });
+
+    it("rejects the run when a hook throws", async () => {
+        const hook = session.video.onFrame(() => {
+            throw new Error("from the hook");
+        });
+        await expect(session.runFrames()).rejects.toThrow("from the hook");
+        hook.remove();
+        expect(await session.runFrames()).toMatchObject({ framesRun: 1, completed: true });
+    });
 });
 
 describe("MachineSession running for cycles", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TestMachine } from "../../src/test-machine.js";
 import { FakeVideo, Video } from "../../src/video.js";
 import { FbHeight, FbWidth, FrameCapturingVideo } from "../helpers/frame-capturing-video.js";
-import { bootedTestMachine } from "./helpers.js";
+import { bootedTestMachine, boxWhere, litArea } from "./helpers.js";
 
 // Three fields: both of an interlaced picture, whatever field the run starts in.
 const PictureCycles = 120000;
@@ -14,21 +14,6 @@ const TeletextBlank = 0x20;
 const TeletextW = 0x57;
 // White on black in every bitmap mode: in MODE 2 both pixels are colour 7, not flashing 15.
 const litByte = (mode) => (mode === 2 ? 0x3f : 0xff);
-
-/** The bounding box of the framebuffer offsets `isIn` accepts, or null if it accepts none. */
-function boxWhere(isIn) {
-    let box = null;
-    for (let y = 0; y < FbHeight; ++y) {
-        for (let x = 0; x < FbWidth; ++x) {
-            if (!isIn(y * FbWidth + x)) continue;
-            box ??= { left: x, top: y, right: x, bottom: y };
-            box.left = Math.min(box.left, x);
-            box.right = Math.max(box.right, x);
-            box.bottom = y;
-        }
-    }
-    return box;
-}
 
 /** The bounding box of the pixels that differ between two frames, or null if none do. */
 const changedBox = (before, after) => boxWhere((offset) => before[offset] !== after[offset]);
@@ -107,12 +92,6 @@ describe("the address of the byte drawn at a point of the screen", () => {
         expect(new FakeVideo().addressShownAt(0.5, 0.5)).toBeNull();
     });
 });
-
-/** The bounding box of the pixels that are not black, as a rectangle. */
-function litArea(fb32) {
-    const box = boxWhere((offset) => (fb32[offset] & 0xffffff) !== 0);
-    return { x: box.left, y: box.top, width: box.right + 1 - box.left, height: box.bottom + 1 - box.top };
-}
 
 /** A booted machine whose `painted` lists what displayedArea() said as each field was painted. */
 async function machineNotingAreas(model) {
