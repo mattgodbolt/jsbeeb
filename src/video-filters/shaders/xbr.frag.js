@@ -209,7 +209,7 @@ void main() {
     Lane4 f4 = lane(F4, B1, D0, H5);
 
     // Packed forms, for the exact-inequality tests. "fP" and "hP" are already in
-    // hand from the early-out above, and "b" is "f" rotated, so "bP" is too —
+    // hand from the early-out above, and "b" is "f" rotated, so "bP" is too;
     // packing it again would cost eight multiplies for the same bits.
     vec4 bP = fP.yzwx;
     vec4 cP = pack4(c);

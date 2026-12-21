@@ -6,7 +6,7 @@ import globals from "globals";
 
 export default [
     {
-        ignores: ["lib/", "out/", "dist/", "bundle/", "public/worklets/", "coverage/"],
+        ignores: ["lib/", "out/", "dist/", "bundle/", "public/worklets/", "examples/*/dist/", "coverage/"],
     },
     js.configs.recommended,
     eslintConfigPrettier,

@@ -600,8 +600,9 @@ const beeb = await createBeeb({ canvas, media: { disc1: "https://example.org/gam
 A bundler that follows `new URL("…", import.meta.url)`, as Vite and webpack do, builds it with no configuration and
 copies the ROMs, sounds and audio worklets it needs; [examples/embed-vite](examples/embed-vite) is such a page. With
 esbuild, or to fit teletext or Econet, serve the package's `public/` folder and name it in the `assets` option. A page
-with no build step can [import it from a CDN](docs/embedding.md#from-a-cdn) instead. To run one in Node, use `MachineSession` from `jsbeeb`.
-[docs/embedding.md](docs/embedding.md) has the options of the first, how the last differs, and what is planned.
+with no build step can [import it from a CDN](docs/embedding.md#from-a-cdn) instead. To run one in Node, use
+`MachineSession` from `jsbeeb`. [docs/embedding.md](docs/embedding.md) has the options of the first, how the last
+differs, and what is planned.
 
 With no script at all, put `https://bbc.xania.org/?embed&autoboot&disc=` and the disc's URL, URI-encoded, in an iframe
 with `allow="autoplay; fullscreen; gamepad"`.

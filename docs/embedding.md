@@ -170,11 +170,13 @@ await beeb.keyboard.type("RUN\n");
   and document for focus and visibility.
 - Several machines per page; `destroy()` leaves nothing behind but an `audio` object the page passed in.
 - The ROMs, sounds and audio worklets are each named by a `new URL("…", import.meta.url)` into the package's `public/`
-  (`src/web/built-in-files.js`), which a page's bundler that follows them copies into its build, and which find
-  `public/` beside `src/` or `bundle/web/` where nothing does. The teletext pages and the Econet file server's files,
-  which are large, are found only through `assets`, so a page fitting either sets it.
+  (`src/web/built-in-files.js`). A page's bundler that follows them copies them into its build; where no bundler
+  rewrites them, they resolve to `public/` beside `src/` or `bundle/web/`. The teletext pages and the Econet file
+  server's files, which are large, are not named so, and are found only in `public/` beside the code: a bundled page
+  fitting either sets `assets`.
 - `assets` overrides them all, once per page: a machine naming another base than the one in use throws, and one naming
-  none uses it. The package leaves out the site's `public/discs` and `public/tapes`, so a disc or tape given by its
+  none uses it. A page's own copy of `public/` there needs `worklets/` as well, which only a packed package has, not a
+  checkout. The package leaves out the site's `public/discs` and `public/tapes`, so a disc or tape given by its
   built-in name needs `assets` naming somewhere that has it.
 - `buildMachine` is internal: the site and the tests use it, and it is not exported.
 - Ships types and a prebuilt bundle (no bundler needed). The on-screen keyboard is a separate reusable part.

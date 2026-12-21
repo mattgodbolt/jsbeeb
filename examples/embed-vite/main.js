@@ -10,7 +10,7 @@ document.querySelector("button").addEventListener(
         const audio = createAudio();
         const media = disc ? { disc1: new URL(disc, location.href).href } : {};
         const boot = disc ? Boot.disc : Boot.none;
-        // On the window, to try from the console.
+        // On the window for the console, and for tests/playwright/packed-package.spec.js.
         window.audio = audio;
         window.beebs = [
             await createBeeb({ canvas: first, audio, media, boot, fittings: { music5000: true } }),
