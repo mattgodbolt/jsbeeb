@@ -8,7 +8,7 @@ import {
 } from "../../src/soundchip.js";
 import { Scheduler } from "../../src/scheduler.js";
 import { expectSnapshotRoundTrips } from "../helpers/snapshot-round-trip.js";
-import { goertzelAmplitude } from "./helpers.js";
+import { goertzelAmplitude, nearerWayRound, tonePositionSamples, toneWrites } from "./helpers.js";
 
 const WhiteNoiseFastestRate = 0xe4;
 const PeriodicNoiseFastestRate = 0xe0;
@@ -147,6 +147,79 @@ describe("SoundChip tone period 0", () => {
         const { chip } = makeSoundChip();
         for (const value of [0xc0, 0x00, ...pokes]) chip.poke(value);
         expect(risingEdgeSpacings(chip, 5 * spacing)).toEqual(new Set([spacing]));
+    });
+});
+
+describe("SoundChip phase debt", () => {
+    const generate = (chip, samples) => chip.generate(new Float32Array(samples), 0, samples);
+    const pairOn = (period) => {
+        const [owing, steady] = [makeSoundChip().chip, makeSoundChip().chip];
+        for (const chip of [owing, steady]) for (const value of toneWrites(0, period, 0)) chip.poke(value);
+        return { owing, steady };
+    };
+    const samplesAhead = (a, b) =>
+        nearerWayRound(tonePositionSamples(a, 0) - tonePositionSamples(b, 0), a.toneCycleSamples(0));
+    // What is still owed: the debt, less the samples the owing tone has fallen behind by.
+    const owed = (owing, steady, debt) => nearerWayRound(debt + samplesAhead(owing, steady), owing.toneCycleSamples(0));
+
+    it("should pull a tone back into step, the nearer way round, without bending its pitch by more than half a percent", () => {
+        const MaxPitchBend = 0.005;
+        const IntervalSamples = 500;
+        for (const { period, debt, settledBySamples } of [
+            { period: 7, debt: 3, settledBySamples: 7500 },
+            { period: 125, debt: -3, settledBySamples: 7500 },
+            { period: 125, debt: 450, settledBySamples: 25000 },
+            { period: 125, debt: -460, settledBySamples: 25000 },
+            { period: 1023, debt: 2046, settledBySamples: 450000 },
+            { period: 1023, debt: -2045, settledBySamples: 450000 },
+        ]) {
+            const { owing, steady } = pairOn(period);
+            owing.addPhaseDebt(debt);
+            for (let rendered = 0; rendered < settledBySamples; rendered += IntervalSamples) {
+                const before = samplesAhead(owing, steady);
+                for (const chip of [owing, steady]) generate(chip, IntervalSamples);
+                const bend = nearerWayRound(samplesAhead(owing, steady) - before, owing.toneCycleSamples(0));
+                expect(Math.abs(bend / IntervalSamples)).toBeLessThanOrEqual(MaxPitchBend);
+            }
+            expect(Math.abs(owed(owing, steady, debt))).toBeLessThan(0.5);
+        }
+    });
+
+    it("should pay a debt off in long blocks without overshooting it", () => {
+        const BlockSamples = 6000;
+        const debt = 200;
+        const { owing, steady } = pairOn(125);
+        owing.addPhaseDebt(debt);
+        let signChanges = 0;
+        let previous = debt;
+        for (let rendered = 0; rendered < 100 * BlockSamples; rendered += BlockSamples) {
+            for (const chip of [owing, steady]) generate(chip, BlockSamples);
+            const now = owed(owing, steady, debt);
+            if (Math.sign(now) * Math.sign(previous) < 0) ++signChanges;
+            previous = now;
+        }
+        expect(signChanges).toBeLessThanOrEqual(1);
+        expect(Math.abs(previous)).toBeLessThan(1);
+    });
+
+    it("should forget a tone's debt only when a write changes its period", () => {
+        const debt = 3;
+        for (const { writes, keepsDebt } of [
+            { writes: toneWrites(0, 200), keepsDebt: false },
+            { writes: toneWrites(0, 125), keepsDebt: true },
+            { writes: [0x95], keepsDebt: true },
+        ]) {
+            const { owing, steady } = pairOn(125);
+            owing.addPhaseDebt(debt);
+            for (const chip of [owing, steady]) {
+                generate(chip, 50);
+                for (const value of writes) chip.poke(value);
+            }
+            const aheadAtWrite = samplesAhead(owing, steady);
+            for (let block = 0; block < 20; ++block) for (const chip of [owing, steady]) generate(chip, 500);
+            if (keepsDebt) expect(Math.abs(owed(owing, steady, debt))).toBeLessThan(0.5);
+            else expect(samplesAhead(owing, steady)).toBe(aheadAtWrite);
+        }
     });
 });
 

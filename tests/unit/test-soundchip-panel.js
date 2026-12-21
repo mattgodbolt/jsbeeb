@@ -5,7 +5,7 @@ import { Scheduler } from "../../src/scheduler.js";
 import { AtomSoundChip, FakeSoundChip, SoundChip } from "../../src/soundchip.js";
 import { PanelArrangement } from "../../src/web/floating-panel.js";
 import { SoundChipPanel } from "../../src/web/soundchip-panel.js";
-import { decodedMeanings, decodedRow, teardownDom } from "./helpers.js";
+import { decodedMeanings, decodedRow, teardownDom, toneWrites } from "./helpers.js";
 
 const A440Period = 284;
 const TwoOctavesBelowA440ByPeriodicNoise = 76;
@@ -15,8 +15,6 @@ const NoiseControl = 0xe0;
 const NoiseWhite = 4;
 const NoiseFollowsTone2 = 3;
 const Silent = 0x0f;
-
-const toneWrites = (channel, period) => [0x80 | (channel << 5) | (period & 0x0f), period >> 4];
 
 describe("SoundChipPanel", () => {
     let scheduler;
