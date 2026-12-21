@@ -268,8 +268,8 @@ export class FrameHook {
         return { remove: () => this._callbacks.delete(callback) };
     }
 
-    /** Tells each callback of the whole frame `video` has just painted, `displayed` being its displayedArea() then. */
-    tell(video, { minx, miny, maxx, maxy }, displayed) {
+    /** Tells each callback of the whole frame `video` has just painted. */
+    tell(video, { minx, miny, maxx, maxy }) {
         const frame = {
             pixels: new Uint8ClampedArray(video.fb32.buffer, video.fb32.byteOffset, FrameWidth * FrameHeight * 4),
             width: FrameWidth,
@@ -279,7 +279,7 @@ export class FrameHook {
             maxx,
             maxy,
             fieldCount: video.fieldCount,
-            displayed,
+            displayed: Object.freeze(video.displayedArea()),
         };
         for (const callback of [...this._callbacks]) {
             try {

@@ -194,8 +194,7 @@ export class MachineSession {
                 session._completeFb8.set(new Uint8Array(fb32.buffer, fb32.byteOffset, fb32.byteLength));
                 session._frameCount++;
                 if (session._frameCount >= session._stopAtFrame) session._machine.processor.stop();
-                if (frameHook.wanted)
-                    frameHook.tell(this, { minx, miny, maxx, maxy }, Object.freeze(this.displayedArea()));
+                if (frameHook.wanted) frameHook.tell(this, { minx, miny, maxx, maxy });
             },
             { isAtom: modelObj.isAtom, hasVideoNula: opts.hasVideoNula },
         );
@@ -720,6 +719,7 @@ export class MachineSession {
         return this._asReplay(() => {
             const refusal = replay(this._history);
             if (refusal === null) this.resetBreakpointHits();
+            else this._machine.takeKeptError();
             return refusal;
         });
     }
@@ -727,12 +727,18 @@ export class MachineSession {
     // Throws, once the replay is done, what a frame hook threw during it.
     _asReplay(run) {
         const frameCount = this._frameCount;
+        let result;
         try {
-            return this._isAtom ? run() : this._soundChip.withoutCapturing(run);
+            result = this._isAtom ? run() : this._soundChip.withoutCapturing(run);
+        } catch (error) {
+            this._machine.takeKeptError();
+            throw error;
         } finally {
             this._frameCount = frameCount;
-            this._machine.throwKeptError();
         }
+        const kept = this._machine.takeKeptError();
+        if (kept) throw kept;
+        return result;
     }
 
     /**

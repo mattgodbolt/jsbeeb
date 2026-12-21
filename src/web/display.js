@@ -225,7 +225,7 @@ export class Display {
         this.lastPaintedFieldCount = video.fieldCount;
         this.paintMsThisTick += performance.now() - start;
         this._presentSoon();
-        if (wholeFrame && this._frameHook.wanted) this._frameHook.tell(video, this.pendingFrame, this._frameArea);
+        if (wholeFrame && this._frameHook.wanted) this._frameHook.tell(video, this.pendingFrame);
     }
 
     _presentSoon() {

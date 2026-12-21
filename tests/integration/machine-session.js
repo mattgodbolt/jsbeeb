@@ -167,6 +167,25 @@ describe("MachineSession frame hook", () => {
         expect([run, told - run]).toEqual([3, 2]);
     });
 
+    it("lands a step back whose replay a hook throws in, with no breakpoint hit left, then throws", async () => {
+        session.keepHistory({ recent: 0, seconds: 2 });
+        await session.runFrames();
+        const landing = session.elapsedCycles;
+        const id = session.addBreakpoint("execute", vectorAt(session, Irq1v));
+        await session.runFrames(2);
+        expect(session.hitBreakpoint()).toMatchObject({ id });
+        const hook = session.video.onFrame(() => {
+            throw new Error("from the hook");
+        });
+
+        expect(() => session.stepBackTo(landing)).toThrow("from the hook");
+        const landed = [session.elapsedCycles, session.hitBreakpoint()];
+        hook.remove();
+        session.removeBreakpoint(id);
+        session.keepHistory({ recent: 0, seconds: 0 });
+        expect(landed).toEqual([landing, null]);
+    });
+
     it(
         "rejects the run when a hook throws, and runs on as a machine whose hook did not",
         async () => {

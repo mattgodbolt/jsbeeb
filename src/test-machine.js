@@ -65,19 +65,19 @@ export class TestMachine {
     }
 
     /**
-     * Stops the run at the end of the instruction under way and rejects it with `error`. In a replay, which has to
-     * reach where it lands, it only keeps the error for throwKeptError.
+     * Called from inside a run: stops it at the end of the instruction under way, and the run rejects with `error`. In
+     * a replay, which has to reach where it lands, it only keeps the error for whoever ran the replay to take.
      */
     stopWith(error) {
         this._keptError ??= error;
         if (!this.processor.replaying) this.processor.stop();
     }
 
-    /** Throws the error stopWith kept, if there is one, and forgets it. */
-    throwKeptError() {
+    /** The error stopWith kept, or null, forgetting it. */
+    takeKeptError() {
         const error = this._keptError;
         this._keptError = null;
-        if (error) throw error;
+        return error;
     }
 
     async initialise() {
@@ -161,8 +161,10 @@ export class TestMachine {
                 if (todo) {
                     try {
                         stopped = !cpu.execute(todo);
-                        this.throwKeptError();
+                        const kept = this.takeKeptError();
+                        if (kept) throw kept;
                     } catch (e) {
+                        this.takeKeptError();
                         cpu.targetCycles = cpu.currentCycles;
                         reject(e);
                         return;
