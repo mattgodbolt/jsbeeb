@@ -157,9 +157,11 @@ await beeb.keyboard.type("RUN\n");
   `resume()`, `state`, `audiostate` and `close()`; `context`, the machines' `AudioContext`, or null without one that
   can play, which the page may suspend while its sound is off; and `reason`, why `state` is `failed`. Machines given
   the same one share its contexts, each with its own sound chip and nodes, so a page that swaps machines keeps its
-  sound running and its permission to play. The page closes it once the machines on it are destroyed; a machine built
-  on a closed one is silent. Without one, a machine makes its own and closes it on `destroy()`. The microphone keeps a
-  context of its own.
+  sound running and its permission to play. Its `state` is the contexts'. A machine whose sound chip's worklet will not
+  load says `failed` in its own `audiostate`, and the next machine on the same `BeebAudio` asks for the worklet again;
+  a Music 5000 whose worklet will not load sends a `notice`. The page closes it once the machines on it are destroyed;
+  a machine built on a closed one is silent. Without one, a machine makes its own and closes it on `destroy()`. The
+  microphone keeps a context of its own.
 - Needs only the canvas: no stylesheet, markup or element ids. It sets the drawing size; the page may set the displayed
   size. The monitor picture, toasts and lights bar belong to the full site; the library reports through
   its events.
@@ -198,7 +200,7 @@ A page with no build step can import the bundle in the npm package, which has th
   from that version too. `https://unpkg.com/jsbeeb@<version>/bundle/web/index.js` is the same file.
 - To serve it from elsewhere, keep the package's `bundle/web/` and `public/` folders as they are beside each other. If
   that is another origin than the page's, send `Access-Control-Allow-Origin` with every file in them. If only the
-  worklets in `bundle/web/assets/` are refused, the machine runs silently.
+  worklets in `bundle/web/assets/` are refused, the machine runs silently and its `audiostate` says `failed`.
 - A page with a Content Security Policy has to allow `'unsafe-eval'` as well as the CDN.
 - Safari is untested: it may not start sound after a click that first has to download the bundle. Chrome and Firefox do.
 
