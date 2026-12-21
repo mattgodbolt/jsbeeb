@@ -92,7 +92,7 @@ export const looksLikeHtml = (data) =>
 export function refuseHtml(url, data) {
     if (looksLikeHtml(data))
         throw new Error(
-            `${url} gave an HTML page, not the file: a page whose bundler does not copy it serves jsbeeb's public/ folder and names it in assets`,
+            `${url} gave an HTML page, not the file: serve jsbeeb's public/ folder and give its URL as createBeeb's assets option`,
         );
     return data;
 }

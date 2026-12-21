@@ -18,8 +18,8 @@ const Unloaded = /(^|\/)README$|\.txt$/;
 
 /** The files under public/ that machines load, as git tracks them, by their paths from public/. */
 export const trackedFiles = () =>
-    execFileSync("git", ["ls-files", "--", ...ListedFolders], { encoding: "utf8" })
-        .split("\n")
+    execFileSync("git", ["ls-files", "-z", "--", ...ListedFolders], { encoding: "utf8" })
+        .split("\0")
         .filter((file) => file && !Unloaded.test(file))
         .map((file) => file.slice("public/".length));
 

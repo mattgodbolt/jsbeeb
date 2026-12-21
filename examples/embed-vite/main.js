@@ -1,6 +1,5 @@
 import { Boot, createAudio, createBeeb } from "jsbeeb/web";
 
-// The first machine boots the disc named by ?disc=, a URL relative to the page.
 const disc = new URLSearchParams(location.search).get("disc");
 
 document.querySelector("button").addEventListener(

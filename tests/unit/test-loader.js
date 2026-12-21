@@ -223,7 +223,7 @@ describe("built-in assets", () => {
             }
             vi.spyOn(console, "error").mockImplementation(() => {});
             setAssetBase(pathToFileURL(`${served}/`).href);
-            expect(await failure()).toMatch(/gave an HTML page.*names it in assets/);
+            expect(await failure()).toMatch(/gave an HTML page.*createBeeb's assets option/);
         } finally {
             rmSync(served, { recursive: true });
         }
