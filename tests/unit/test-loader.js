@@ -214,20 +214,25 @@ describe("built-in assets", () => {
                     (error) => error.message,
                 ),
         ],
-    ])("refuses an HTML page served in place of %s, saying to name the files in assets", async (_, failure) => {
-        const served = mkdtempSync(path.join(tmpdir(), "html-for-everything-"));
-        try {
-            for (const file of ["teletext/txt0.dat", "econet/L3FS.dat", "econet/scsi.dat"]) {
-                mkdirSync(path.join(served, path.dirname(file)), { recursive: true });
-                writeFileSync(path.join(served, file), "<!doctype html><html></html>");
+    ])(
+        "refuses an HTML page served in place of %s, saying the server lacks public/ and what a createBeeb page can do",
+        async (_, failure) => {
+            const served = mkdtempSync(path.join(tmpdir(), "html-for-everything-"));
+            try {
+                for (const file of ["teletext/txt0.dat", "econet/L3FS.dat", "econet/scsi.dat"]) {
+                    mkdirSync(path.join(served, path.dirname(file)), { recursive: true });
+                    writeFileSync(path.join(served, file), "<!doctype html><html></html>");
+                }
+                vi.spyOn(console, "error").mockImplementation(() => {});
+                setAssetBase(pathToFileURL(`${served}/`).href);
+                expect(await failure()).toMatch(
+                    /gave an HTML page.*lacks jsbeeb's public\/ folder; a page using createBeeb can give that folder's URL as its assets option/,
+                );
+            } finally {
+                rmSync(served, { recursive: true });
             }
-            vi.spyOn(console, "error").mockImplementation(() => {});
-            setAssetBase(pathToFileURL(`${served}/`).href);
-            expect(await failure()).toMatch(/gave an HTML page.*lacks jsbeeb's public\/ folder/);
-        } finally {
-            rmSync(served, { recursive: true });
-        }
-    });
+        },
+    );
 
     it.each([PALCompositeFilter, PassthroughFilter, XbrFilter].map((filter) => [filter.name, filter]))(
         "shows %s's monitor from the asset base",

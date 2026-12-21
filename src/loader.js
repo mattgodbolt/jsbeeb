@@ -92,7 +92,8 @@ export const looksLikeHtml = (data) =>
 export function refuseHtml(url, data) {
     if (looksLikeHtml(data))
         throw new Error(
-            `${url} gave an HTML page, not the file: the server lacks jsbeeb's public/ folder (a page using createBeeb can give that folder's URL as its assets option)`,
+            `${url} gave an HTML page, not the file: the server lacks jsbeeb's public/ folder; ` +
+                "a page using createBeeb can give that folder's URL as its assets option",
         );
     return data;
 }
