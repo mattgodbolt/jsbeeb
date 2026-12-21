@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 
 import { Disc, DiscConfig, discReport, loadAdf, sniffSurfaceLayout, toSsdOrDsd } from "../../src/disc.js";
 import { loadHfe, sniffHfeLayout, toHfe, convertTrackToHfeV3 } from "../../src/disc-hfe.js";
+import { discFor } from "../../src/fdc.js";
 import { SectorBytes, fmDiscWithSector, mfmDiscWithSector, ssdDisc } from "../helpers/disc-builders.js";
 import * as fs from "node:fs";
 
@@ -250,6 +251,21 @@ describe("HFE export", function () {
         // Every track of every side is decoded twice, which coverage instrumentation slows a lot.
         60000,
     );
+
+    it.each([5, 20, 40])("leaves a %i track ADFS S disc's tracks where they were spread", (tracks) => {
+        const config = new DiscConfig();
+        config.expandTo80 = true;
+        const source = loadAdf(new Disc(true, config, "source.ads"), new Uint8Array(tracks * 16 * SectorBytes), false);
+
+        const copy = discFor("copy.hfe", toHfe(source));
+
+        expect(copy.is40Track).toBe(true);
+        for (let trackNum = 0; trackNum < source.tracksUsed; ++trackNum) {
+            expect(sectorsOf(copy.getTrack(false, trackNum)), `track ${trackNum}`).toEqual(
+                sectorsOf(source.getTrack(false, trackNum)),
+            );
+        }
+    });
 
     it.each([
         ["single", () => fmDiscWithSector(), 1, 1],

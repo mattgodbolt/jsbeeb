@@ -15,6 +15,7 @@ const HfeV3OpcodeSetBitrate = 0xf2;
 const HfeV3OpcodeSkipBits = 0xf3;
 const HfeV3OpcodeRand = 0xf4;
 const HfeTrackCountOffset = 9;
+const FortyTrackSurfaceTracks = 2 * 40 - 1;
 // SETBITRATE's argument is 72 for 250 kbit/s, the BBC's rate; these are as far from it as is believable.
 const MinBitRate = 64;
 const MaxBitRate = 80;
@@ -316,7 +317,8 @@ export function convertTrackToHfeV3(pulses) {
  */
 export function toHfe(disc) {
     const numSides = disc.isDoubleSided ? 2 : 1;
-    const numTracks = disc.tracksUsed;
+    // A disc already spread across the surface must not read back as a 40 track capture to spread again.
+    const numTracks = disc.is40Track ? Math.max(disc.tracksUsed, FortyTrackSurfaceTracks) : disc.tracksUsed;
 
     // Pre-calculate sizes for each track to properly support variable track lengths
     const trackSizes = [];
