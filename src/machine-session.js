@@ -38,11 +38,16 @@ import {
     snapshotToFile,
 } from "./snapshot.js";
 import { SessionKeyboard, SessionMedia, SessionSound, embeddedDisc } from "./session-facets.js";
-import { FrameHook, MachineDebug, MachineMemory, registersOf, setRegistersOf, videoStateOf } from "./machine-facets.js";
-
-// BBC framebuffer is 1024×625 pixels
-const FB_WIDTH = 1024;
-const FB_HEIGHT = 625;
+import {
+    FrameHeight,
+    FrameHook,
+    FrameWidth,
+    MachineDebug,
+    MachineMemory,
+    registersOf,
+    setRegistersOf,
+    videoStateOf,
+} from "./machine-facets.js";
 
 export const MaxLoggedHits = 10000;
 const BreakpointUpdateFields = ["bank", "end", "line", "condition", "hitCount", "action", "enabled"];
@@ -164,8 +169,8 @@ export class MachineSession {
 
         // _completeFb8 is a snapshot taken at paint time (the equivalent of the browser canvas)
         // and is what screenshot() reads from, always a complete frame, never mid-render.
-        this._completeFb8 = new Uint8Array(FB_WIDTH * FB_HEIGHT * 4);
-        this._lastPaint = { minx: 0, miny: 0, maxx: FB_WIDTH, maxy: FB_HEIGHT };
+        this._completeFb8 = new Uint8Array(FrameWidth * FrameHeight * 4);
+        this._lastPaint = { minx: 0, miny: 0, maxx: FrameWidth, maxy: FrameHeight };
         this._frameDirty = false;
         this._frameCount = 0;
         this._stopAtFrame = Infinity;
@@ -179,7 +184,7 @@ export class MachineSession {
         const frameHook = new FrameHook();
         this._video = new Video(
             modelObj.isMaster,
-            FB_WIDTH * FB_HEIGHT,
+            FrameWidth * FrameHeight,
             function (minx, miny, maxx, maxy, paintedTo) {
                 session._lastPaint = { minx, miny, maxx, maxy };
                 session._frameDirty = true;
@@ -1252,8 +1257,8 @@ export class MachineSession {
         const top = v.topBorder;
         const right = v.rightBorder;
         const bottom = v.bottomBorder;
-        const w = FB_WIDTH - left - right;
-        const h = FB_HEIGHT - top - bottom;
+        const w = FrameWidth - left - right;
+        const h = FrameHeight - top - bottom;
 
         return (await this._completeFrame())
             .extract({ left, top, width: w, height: h })
@@ -1266,7 +1271,7 @@ export class MachineSession {
     async _completeFrame() {
         const { default: sharp } = await import("sharp");
         return sharp(Buffer.from(this._completeFb8.buffer), {
-            raw: { width: FB_WIDTH, height: FB_HEIGHT, channels: 4 },
+            raw: { width: FrameWidth, height: FrameHeight, channels: 4 },
         });
     }
 

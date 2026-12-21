@@ -211,8 +211,9 @@ A page with no build step can import the bundle in the npm package, which has th
   painted, whether or not that frame is presented; a skipped frame calls nothing, nor does the debugger's paint of
   part of a frame while single-stepping, though a repaint of the same frame (a change of display mode, say) calls it
   again. An Atom paints one field in five. Rows the chip did not paint are left transparent. A callback that throws is
-  reported as the page's uncaught error (in Node, an uncaught exception), and the machine runs on. `display: null`,
-  for a host that draws the picture itself, comes later.
+  reported as the page's uncaught error, and the machine runs on; in Node it is an uncaught exception, which ends the
+  process unless it handles `uncaughtException`. `display: null`, for a host that draws the picture itself, comes
+  later.
 - `video` also has `state()`: `crtc`, the 6845's registers; `palette`, the video ULA's colours; `wrap`, the bytes taken
   off a screen address that passes &8000; and `shadow`, whether a Master shows shadow RAM. It is null on an Atom. On a
   `Beeb`, `paintToBeam()` shows a paused machine's frame as far as it has been drawn, and `showWholeFrame()` puts the
