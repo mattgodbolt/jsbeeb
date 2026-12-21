@@ -155,13 +155,13 @@ await beeb.keyboard.type("RUN\n");
   dispatched in a task after, so a listener added then hears it.
 - Audio: `createAudio()` makes a `BeebAudio`, an EventTarget that owns the audio contexts and worklets, with
   `resume()`, `state`, `audiostate` and `close()`; `context`, the machines' `AudioContext`, or null without one that
-  can play, which the page may suspend while its sound is off; and `reason`, why `state` is `failed`. That `state` is
-  the contexts'; a machine whose own sound cannot start, because a worklet will not load say, says `failed` in its own
-  `audiostate`, and the next machine on the same `BeebAudio` asks for the worklet again. Machines given the same one
-  share its contexts, each with its own sound chip and nodes, so a page that swaps machines keeps its sound running
-  and its permission to play. The page closes it once the machines on it are destroyed; a machine built
-  on a closed one is silent. Without one, a machine makes its own and closes it on `destroy()`. The microphone keeps a
-  context of its own.
+  can play, which the page may suspend while its sound is off; and `reason`, why `state` is `failed`. Machines given
+  the same one share its contexts, each with its own sound chip and nodes, so a page that swaps machines keeps its
+  sound running and its permission to play. Its `state` is the contexts'. A machine whose sound chip cannot start,
+  because, say, its worklet will not load, says `failed` in its own `audiostate`, and the next machine on the same
+  `BeebAudio` asks for the worklet again; a Music 5000 that cannot start sends a `notice`. The page closes it once
+  the machines on it are destroyed; a machine built on a closed one is silent. Without one, a machine makes its own
+  and closes it on `destroy()`. The microphone keeps a context of its own.
 - Needs only the canvas: no stylesheet, markup or element ids. It sets the drawing size; the page may set the displayed
   size. The monitor picture, toasts and lights bar belong to the full site; the library reports through
   its events.
