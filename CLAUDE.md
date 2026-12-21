@@ -28,7 +28,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run build:vdfs-rom` - Assemble the VDFS ROM from `roms-src/vdfs` with Baron (`$BARON` or on the PATH) into
   `public/roms/vdfs.rom`, which is checked in; `npm run check:vdfs-rom` says whether it is what the source gives, and
   CI runs that in `.github/workflows/vdfs-rom.yml`. See `docs/vdfs.md`
-- `npm run build:fir-shader` - Rewrite the FIR coefficients checked into `pal-composite.frag.glsl` from the parameters
+- `npm run build:fir-shader` - Rewrite the FIR coefficients checked into `pal-composite.frag.js` from the parameters
   between its markers; `npm run check:fir-shader` says whether they are what the generators give, and the unit suite
   fails if not
 - `npm run ci-checks` - Run ESLint, Prettier and the check that every `test:*` script has a CI workflow step

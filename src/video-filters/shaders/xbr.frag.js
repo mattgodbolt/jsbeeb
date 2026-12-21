@@ -1,4 +1,4 @@
-// xBR-lv2 edge-directed upscaling, applied to the BBC's *logical* pixels.
+export default `// xBR-lv2 edge-directed upscaling, applied to the BBC's *logical* pixels.
 //
 // Ported from Hyllian's xbr-lv2-standalone.slang (MIT, Copyright (C) 2011-2022
 // Hyllian <sergiogdb@gmail.com>); see that for the original. tests/shader runs
@@ -89,7 +89,7 @@ vec4 weightedDistance(Lane4 a, Lane4 b, Lane4 c, Lane4 d, Lane4 e, Lane4 f, Lane
 
 /**
  * Pack a colour so exact equality is one comparison rather than three, matching
- * the reference shader's `v2f` trick.
+ * the reference shader's "v2f" trick.
  */
 vec4 pack4(Lane4 a) {
     return a.r * 65536.0 + a.g * 256.0 + a.b;
@@ -164,7 +164,7 @@ void main() {
     // Returning here also puts every texture2D below inside non-uniform
     // control flow, which GLSL ES 1.0 section 8.7 leaves undefined for lookups
     // needing implicit derivatives. It is defined here only because there is
-    // no level of detail to choose: XbrFilter asks for `nearestSampling`, so
+    // no level of detail to choose: XbrFilter asks for "nearestSampling", so
     // canvas.js gives this texture NEAREST for both filters, and it has no
     // mipmaps. Move this filter back to LINEAR, or give the texture mipmaps,
     // and this shortcut stops being merely faster and starts being undefined.
@@ -208,8 +208,8 @@ void main() {
     Lane4 h5 = lane(H5, F4, B1, D0);
     Lane4 f4 = lane(F4, B1, D0, H5);
 
-    // Packed forms, for the exact-inequality tests. `fP` and `hP` are already in
-    // hand from the early-out above, and `b` is `f` rotated, so `bP` is too —
+    // Packed forms, for the exact-inequality tests. "fP" and "hP" are already in
+    // hand from the early-out above, and "b" is "f" rotated, so "bP" is too —
     // packing it again would cost eight multiplies for the same bits.
     vec4 bP = fP.yzwx;
     vec4 cP = pack4(c);
@@ -276,3 +276,4 @@ void main() {
 
     gl_FragColor = vec4(furtherFrom(E, resA, resB), 1.0);
 }
+`;

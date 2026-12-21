@@ -6,11 +6,11 @@ import { applyFirCoefficients } from "../../../tools/build-fir-shader.js";
 
 const SampleRateHz = 16e6;
 
-/** What pal-composite.frag.glsl asks for; a test below checks it still does. */
+/** What pal-composite.frag.js asks for; a test below checks it still does. */
 const ShaderTaps = 21;
 const ShaderCutoffMhz = 1.108;
 
-const ShaderPath = new URL("../../../src/video-filters/shaders/pal-composite.frag.glsl", import.meta.url);
+const ShaderPath = new URL("../../../src/video-filters/shaders/pal-composite.frag.js", import.meta.url);
 
 /** The numbers out of the generated GLSL, in tap order; an index never assigned is left undefined. */
 function coefficientsOf(code) {

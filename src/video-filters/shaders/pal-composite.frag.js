@@ -1,4 +1,4 @@
-precision highp float;
+export default `precision highp float;
 
 varying vec2 vTexCoord;
 
@@ -176,3 +176,4 @@ void main() {
     vec3 rgb_out = yuv_to_rgb(vec3(y_out, filtered_uv.x, filtered_uv.y));
     gl_FragColor = vec4(lit * clamp(rgb_out, 0.0, 1.0), 1.0);
 }
+`;

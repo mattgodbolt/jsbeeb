@@ -6,7 +6,7 @@ lines rather than staircases. Select it from the display menu or with
 `?displayMode=xbr`.
 
 This note covers the part that is specific to jsbeeb. The algorithm itself is a
-port of a published shader, and `src/video-filters/shaders/xbr.frag.glsl`
+port of a published shader, and `src/video-filters/shaders/xbr.frag.js`
 carries its own commentary.
 
 ## The logical pixel grid
@@ -109,7 +109,7 @@ fragments and buys nothing, and this shader is expensive per fragment.
 xBR-lv2 is from `edge-smoothing/xbr/shaders/xbr-lv2-standalone.slang` in
 libretro's slang-shaders, Copyright (C) 2011-2022 Hyllian
 \<sergiogdb@gmail.com\>, MIT licensed, incorporating ideas from Joshua Street's
-SABR shader. The notice is kept in `xbr.frag.glsl`.
+SABR shader. The notice is kept in `xbr.frag.js`.
 
 Note the older `xbr/shaders/xbr-lv2.glsl` in libretro's **glsl**-shaders
 repository declares `f4` and never assigns it, so it reads an uninitialised

@@ -1,8 +1,8 @@
-// The xBR-lv2 display mode. See shaders/xbr.frag.glsl for the algorithm, and
+// The xBR-lv2 display mode. See shaders/xbr.frag.js for the algorithm, and
 // tests/shader, which runs it in a browser and asserts on what it draws.
 
-import VERT_SHADER from "./shaders/xbr.vert.glsl?raw";
-import FRAG_SHADER from "./shaders/xbr.frag.glsl?raw";
+import VERT_SHADER from "./shaders/xbr.vert.js";
+import FRAG_SHADER from "./shaders/xbr.frag.js";
 import { compileProgram } from "./shader-program.js";
 import { assetUrl } from "../loader.js";
 import { LineGridRows } from "./pixel-grid.js";
@@ -34,7 +34,7 @@ export class XbrFilter {
             // hardware interpolation would only blur what it reads. It is also
             // what makes the shader's early return legal: with no LOD to
             // choose, its texture lookups need no implicit derivatives. See
-            // the note beside that return in xbr.frag.glsl before changing it.
+            // the note beside that return in xbr.frag.js before changing it.
             nearestSampling: true,
         };
     }

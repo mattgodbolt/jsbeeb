@@ -5,15 +5,13 @@
 // browser. Every pattern in a run is drawn by a single Chrome invocation:
 // launching one costs far more than drawing into it.
 
-import { existsSync, readFileSync } from "fs";
+import { existsSync } from "fs";
 import path from "path";
 
 import { chromium } from "@playwright/test";
 
 /** Framebuffer stride, and the size of the square GL texture it is uploaded into. */
 export const TextureSize = 1024;
-
-const ShaderDir = new URL("../../src/video-filters/shaders/", import.meta.url);
 
 /**
  * How to draw through one of the project's filters. The `setup` and `bind`
@@ -22,8 +20,8 @@ const ShaderDir = new URL("../../src/video-filters/shaders/", import.meta.url);
  * scope, only their arguments and `constants`.
  *
  * @typedef {object} FilterHarness
- * @property {string} vert vertex shader file name within src/video-filters/shaders
- * @property {string} frag fragment shader file name within src/video-filters/shaders
+ * @property {string} vert vertex shader
+ * @property {string} frag fragment shader
  * @property {boolean} [nearestSampling] as the filter's display config says
  * @property {object} [constants] JSON-serialisable values `setup` and `bind` may read
  * @property {(gl: WebGLRenderingContext, program: WebGLProgram, constants: object) => object} setup
@@ -135,8 +133,7 @@ export function buildPattern({
  * content: no module imports, no dev server.
  */
 function buildHarness(filter, jobs) {
-    const vert = readFileSync(new URL(filter.vert, ShaderDir), "utf8");
-    const frag = readFileSync(new URL(filter.frag, ShaderDir), "utf8");
+    const { vert, frag } = filter;
 
     const toBase64 = (bytes) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
     // A method written in shorthand prints without the keyword that would make

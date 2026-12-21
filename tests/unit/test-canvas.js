@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { GlCanvas, Canvas, bestCanvas, DisplayMode, getFilterForMode, useBestFilter } from "../../src/web/canvas.js";
-import PAL_FRAG_SHADER from "../../src/video-filters/shaders/pal-composite.frag.glsl?raw";
+import PAL_FRAG_SHADER from "../../src/video-filters/shaders/pal-composite.frag.js";
 import { PassthroughFilter } from "../../src/video-filters/passthrough-filter.js";
 import { PALCompositeFilter } from "../../src/video-filters/pal-composite.js";
 import { XbrFilter } from "../../src/video-filters/xbr-filter.js";

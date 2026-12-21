@@ -144,7 +144,7 @@ export function applyLumaCoefficients(code) {
     return replaced === null ? null : { code: replaced, taps: LumaTaps };
 }
 
-export const ShaderPath = "src/video-filters/shaders/pal-composite.frag.glsl";
+export const ShaderPath = "src/video-filters/shaders/pal-composite.frag.js";
 
 /**
  * @param {string} code - GLSL source with both marked sections
