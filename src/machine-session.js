@@ -744,6 +744,7 @@ export class MachineSession {
     /**
      * Step the machine back one instruction, or with `over` back over the call the instruction before returned
      * from, replaying the history keepHistory keeps. Returns why it could not, leaving the machine as it was, or null.
+     * A frame hook that throws during the replay is thrown once the step back has landed.
      *
      * This and the other steps back leave the breakpoints' hit flags clear, as what stopped the machine is now in
      * its future. They and whoWrote count no frames and capture no sound writes as they replay, and leave the
