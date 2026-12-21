@@ -3,11 +3,10 @@ import { DdNoise, FakeDdNoise } from "../ddnoise.js";
 import { RelayNoise, FakeRelayNoise } from "../relaynoise.js";
 import { Music5000, FakeMusic5000 } from "../music5000.js";
 import { DefaultTargetLatencyMs } from "../audio-latency.js";
+import { assetUrl } from "../loader.js";
 import { createAudioContext } from "./audio-utils.js";
 import { toggle } from "./dom-utils.js";
-
-import rendererUrl from "./audio-renderer.js?worker&url";
-import music5000WorkletUrl from "../music5000-worklet.js?worker&url";
+import { Worklets } from "./worklets.js";
 
 // Skips plot as the milliseconds skipped, on the lead scale; stalls as a fixed spike.
 const StallSpikeHeight = 20;
@@ -234,7 +233,7 @@ export class AudioHandler {
         if (!context) return new FakeMusic5000();
         this.audioContextM5000 = context;
         this.audio
-            .addModule(context, music5000WorkletUrl)
+            .addModule(context, assetUrl(Worklets.music5000.file))
             .then(() => {
                 if (this._stopped) return;
                 this._music5000workletnode = new AudioWorkletNode(context, "music5000", {
@@ -274,7 +273,7 @@ export class AudioHandler {
     }
 
     async _setup({ audioOutput, audioFilterFreq, audioFilterQ, speakerAmount }) {
-        await this.audio.addModule(this.audioContext, rendererUrl);
+        await this.audio.addModule(this.audioContext, assetUrl(Worklets.soundChip.file));
         if (this._stopped) return this._audioUnavailable();
         this._jsAudioNode = new AudioWorkletNode(this.audioContext, "sound-chip-processor", {
             processorOptions: {

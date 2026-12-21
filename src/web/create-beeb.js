@@ -1,11 +1,12 @@
 import { Boot } from "./autoboot.js";
 import { buildMachine, TopLevelOptions } from "./build-machine.js";
+import { BuiltInFiles } from "./built-in-files.js";
 import { setAssetBase } from "../loader.js";
 import { DefaultModel, findModel, legacyModel } from "../models.js";
 
-// Through a name, which Vite leaves alone; it would make a literal one an asset URL of its own.
+// Through a name, which Vite leaves alone (it would make a literal one an asset URL of its own) and webpack is told to.
 const PublicFolder = "../../public/";
-const DefaultAssets = new URL(PublicFolder, import.meta.url).href;
+const DefaultAssets = new URL(/* webpackIgnore: true */ PublicFolder, import.meta.url).href;
 export const CreateBeebOptions = [...TopLevelOptions, "media", "boot", "text", "start", "audio", "assets", "signal"];
 export const MediaOptions = ["disc1", "disc2", "tape", "basic", "mmc"];
 
@@ -40,15 +41,20 @@ export const LinkOptions = Object.freeze({
     attribution: [],
 });
 
-// The base the page's machines load their built-in files from, once one has been asked for.
+// The base the page's machines load their built-in files from, once one has been asked for, and the files that a page
+// naming none finds where its bundler put them.
 let pageAssets = null;
+let pageFiles = null;
 
 function useAssets(assets) {
     const asked = assets == null ? null : new URL(String(assets).replace(/\/?$/, "/"), document.baseURI).href;
     if (pageAssets && asked && asked !== pageAssets)
         throw new Error(`This page's machines load their assets from ${pageAssets}, so cannot load them from ${asked}`);
-    pageAssets ??= asked ?? DefaultAssets;
-    setAssetBase(pageAssets);
+    if (!pageAssets) {
+        pageAssets = asked ?? DefaultAssets;
+        pageFiles = asked ? {} : BuiltInFiles;
+    }
+    setAssetBase(pageAssets, pageFiles);
 }
 
 const given = (options) => Object.fromEntries(Object.entries(options ?? {}).filter(([, value]) => value != null));

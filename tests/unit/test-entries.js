@@ -86,7 +86,7 @@ describe("jsbeeb/web", () => {
         ["a Node built-in", 'import { readFileSync } from "node:fs";', "node:fs"],
         ["a Node built-in", 'import assert from "assert";', "assert"],
         ["a package not known to bundle for the browser", 'const { default: sharp } = await import("sharp");', "sharp"],
-        ["a Vite query beyond those allowed", 'import shader from "./a.glsl?inline";', "?inline"],
+        ["a bundler's query", 'import shader from "./a.glsl?raw";', "?raw"],
         ["an import of JSON", 'import discs from "./discs.json";', "./discs.json"],
         ["an import of JSON", 'import discs from "./discs.json" with { type: "json" };', "./discs.json"],
         ["an import() of a name not written out", "await import(`./${name}.js`);", "import(`./${name}.js`)"],

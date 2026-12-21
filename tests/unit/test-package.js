@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { filesUnder, RepoRoot } from "../helpers/repo-files.js";
 
 const AssetFolders = ["public/econet", "public/sounds", "public/teletext"];
+const BuiltAsItPacks = "bundle/";
 const Manifest = JSON.parse(readFileSync(path.join(RepoRoot, "package.json"), "utf8"));
 
 function packedFiles() {
@@ -24,8 +25,8 @@ describe("the npm package", () => {
 
     it("carries every module its exports name", () => {
         const named = Object.values(Manifest.exports)
-            .filter((target) => !target.includes("*"))
-            .map((target) => path.posix.normalize(target));
+            .map((target) => path.posix.normalize(target))
+            .filter((target) => !target.includes("*") && !target.startsWith(BuiltAsItPacks));
         expect(packedFiles()).toEqual(expect.arrayContaining(named));
     });
 

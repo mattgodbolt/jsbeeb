@@ -65,17 +65,20 @@ function loadDataHttp(url) {
 }
 
 let _assetBase = "";
+let _assetFiles = {};
 
 /**
- * Where the emulator's own files (ROMs, built-in discs and tapes, sounds, pictures) are served from: a URL or path
- * ending in a slash, or "" for paths relative to the page (in Node, to where readLocalFile looks).
+ * Where the emulator's own files (ROMs, built-in discs and tapes, sounds, pictures, worklets) are served from: a URL or
+ * path ending in a slash, or "" for paths relative to the page (in Node, to where readLocalFile looks). `files` gives
+ * some of them URLs of their own, by their paths under public/.
  */
-export function setAssetBase(base) {
+export function setAssetBase(base, files = {}) {
     _assetBase = base;
+    _assetFiles = files;
 }
 
-/** The URL of `path`, a file under public/, from the asset base. */
-export const assetUrl = (path) => `${_assetBase}${path}`;
+/** The URL of `path`, a file under public/. */
+export const assetUrl = (path) => _assetFiles[path] ?? `${_assetBase}${path}`;
 
 let _nodeBasePath = null;
 

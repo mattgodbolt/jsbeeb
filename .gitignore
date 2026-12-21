@@ -13,6 +13,7 @@
 coverage
 /dist
 /bundle
+/public/worklets
 /.sth-mirror
 /.bbcdiscs-mirror
 /.bbcdiscs-sheet.csv

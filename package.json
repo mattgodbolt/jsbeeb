@@ -21,6 +21,7 @@
     ".": "./src/index.js",
     "./machine-session": "./src/machine-session.js",
     "./web": "./src/web/index.js",
+    "./bundle/web": "./bundle/web/index.js",
     "./basic": "./src/exports/basic.js",
     "./keymap": "./src/exports/keymap.js",
     "./src/*": "./src/*"
@@ -37,6 +38,7 @@
     "public/sounds/",
     "public/econet/",
     "public/teletext/",
+    "public/worklets/",
     "bundle/web/"
   ],
   "dependencies": {
@@ -122,7 +124,8 @@
     "prepare": "husky",
     "start": "vite",
     "build": "vite build",
-    "build:web-bundle": "vite build --config vite.web-bundle.config.js",
+    "build:web-bundle": "npm run build:worklets && vite build --config vite.web-bundle.config.js",
+    "build:worklets": "node tools/build-worklets.js",
     "prepack": "npm run build:web-bundle",
     "preview": "vite preview",
     "ci-checks": "npm-run-all lint format:check check-workflow-suites",
@@ -148,6 +151,8 @@
     "check:vdfs-rom": "node tools/build-vdfs-rom.js --check",
     "build:fir-shader": "node tools/build-fir-shader.js",
     "check:fir-shader": "node tools/build-fir-shader.js --check",
+    "build:built-in-files": "node tools/build-built-in-files.js",
+    "check:built-in-files": "node tools/build-built-in-files.js --check",
     "benchmark:workloads": "node tools/make-benchmark-workloads.js",
     "benchmark:ab": "exec node tools/node-ab.js",
     "benchmark:browser-ab": "exec node tools/browser-ab.js",
@@ -168,7 +173,7 @@
     "electron:build": "electron-builder",
     "electron:mac": "npm run build && electron-builder --mac",
     "test:e2e": "GA_MEASUREMENT_ID=G-E2ETEST npm run build && playwright test --project \"${E2E_PROJECT:-chrome}\"",
-    "test:dist-syntax": "npm run build && npm run build:web-bundle && es-check checkBrowser './{dist,bundle}/**/*.js' --module && es-check checkBrowser './{dist,bundle}/**/*.js' --module --checkFeatures && es-check es5 src/web/browser-floor.js"
+    "test:dist-syntax": "npm run build && npm run build:web-bundle && es-check checkBrowser './{dist,bundle,public/worklets}/**/*.js' --module && es-check checkBrowser './{dist,bundle,public/worklets}/**/*.js' --module --checkFeatures && es-check es5 src/web/browser-floor.js"
   },
   "lint-staged": {
     "*.js": [
