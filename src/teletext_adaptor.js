@@ -1,5 +1,5 @@
 import { IrqSource } from "./6502.js";
-import { assetUrl, loadData } from "./loader.js";
+import { assetUrl, loadData, refuseHtml } from "./loader.js";
 import { NoticeEvent } from "./notice.js";
 
 // Code ported from Beebem (C to .js) by Jason Robson
@@ -72,7 +72,8 @@ export class TeletextAdaptor extends EventTarget {
         const request = ++this.streamRequest;
         let data;
         try {
-            data = await loadData(assetUrl(`teletext/txt${channel}.dat`));
+            const url = assetUrl(`teletext/txt${channel}.dat`);
+            data = refuseHtml(url, await loadData(url));
         } catch (error) {
             if (request !== this.streamRequest) return;
             console.error(`Teletext adaptor: failed to load channel ${channel}`, error);

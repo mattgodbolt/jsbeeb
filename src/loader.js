@@ -80,6 +80,23 @@ export function setAssetBase(base, files = {}) {
 /** The URL of `path`, a file under public/. */
 export const assetUrl = (path) => _assetFiles[path] ?? `${_assetBase}${path}`;
 
+const HtmlSniffBytes = 64;
+
+/** Whether `data` starts as an HTML page does. */
+export const looksLikeHtml = (data) =>
+    String.fromCharCode(...data.subarray(0, HtmlSniffBytes))
+        .trimStart()
+        .startsWith("<");
+
+/** `data`, loaded from `url`, failing if it is an HTML page, which a server gives in place of a file it lacks. */
+export function refuseHtml(url, data) {
+    if (looksLikeHtml(data))
+        throw new Error(
+            `${url} gave an HTML page, not the file: a page whose bundler does not copy it serves jsbeeb's public/ folder and names it in assets`,
+        );
+    return data;
+}
+
 let _nodeBasePath = null;
 
 export function setNodeBasePath(basePath) {
