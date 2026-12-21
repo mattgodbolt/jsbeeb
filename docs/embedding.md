@@ -324,11 +324,11 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
   - [ ] Two machines boot, and one is destroyed, from each
 - [ ] Safari known to start sound after a click that has first to download the bundle (#2088)
 - [ ] Types, plus a test that snapshots the public API; with them, the list of `createBeeb` options that are kept
-- [ ] Owlet and jsbeeb-mcp import nothing from `jsbeeb/src` and use no private member (#1958, #2062):
+- [x] Owlet and jsbeeb-mcp import nothing from `jsbeeb/src` and use no private member (#1958, #2062):
   - [x] The facets built, and both ported onto them on a branch
   - [x] Both ports released
   - [x] A drive's disc as an image, `media.saveDisc()`
-  - [ ] Owlet's disc export test on `media.saveDisc()`, once a release of jsbeeb has it
+  - [x] Owlet's disc export test on `media.saveDisc()` (mattgodbolt/owlet-editor#463)
 - [ ] `saveSnapshotFile()` and `loadSnapshotFile()` on a `Beeb`, so that a page can store a snapshot or send it to its
       server: the object `saveSnapshot()` gives does not survive `JSON.stringify`
 - [ ] ROMs that come before the model's own, or replace them, in options and URL: today a ROM for a bank the model fills
