@@ -737,7 +737,7 @@ export class MachineSession {
             this._frameCount = frameCount;
         }
         const kept = this._machine.takeKeptError();
-        if (kept) throw kept;
+        if (kept) throw kept.error;
         return result;
     }
 

@@ -204,6 +204,11 @@ describe("MachineSession frame hook", () => {
                 memory: machine.memory.peekRange(0, 0x8000),
             });
             expect(state(thrown)).toEqual(state(plain));
+            const throwsNull = thrown.video.onFrame(() => {
+                throw null;
+            });
+            await expect(thrown.runFrames(3)).rejects.toBeNull();
+            throwsNull.remove();
             thrown.destroy();
             plain.destroy();
         },
