@@ -205,15 +205,16 @@ A page with no build step can import the bundle in the npm package, which has th
 #### Reading and steering the machine
 
 - Frame hook, on a `Beeb` and a `MachineSession`: `video.onFrame(callback)` returns `{ remove }`. The callback is
-  given `pixels` (the 1024 by 625 picture as RGBA bytes, reused once the call returns, so copy it to keep it), `width`,
-  `height`, the painted extent `minx`, `miny`, `maxx` and `maxy` (whatever the `crop`), `fieldCount`, and `displayed`,
-  where the 6845's displayed area landed (`x`, `y`, `width`, `height` and `teletext`, or null). It is called once for
-  each frame painted, including those a step back replays. An Atom paints one field in five. Rows the chip did not
-  paint are left transparent. On a `Beeb` only: it is called whether or not the frame is presented; a skipped frame
-  calls nothing, nor does the debugger's paint of part of a frame while single-stepping; and a repaint of the same
-  frame (a change of display mode, say) calls it again. A callback that throws rejects a `MachineSession`'s run; on a
-  `Beeb` it is reported as the page's uncaught error, and the machine runs on. `display: null`, for a host that draws
-  the picture itself, comes later.
+  given `pixels` (the 1024 by 625 picture as RGBA bytes, reused once the call returns, so copy it to keep it),
+  `width`, `height`, the painted extent `minx`, `miny`, `maxx` and `maxy` (whatever the `crop`), `fieldCount`, and
+  `displayed`, where the 6845's displayed area landed (`x`, `y`, `width`, `height` and `teletext`, or null). It is
+  called once for each frame painted, including those a step back replays. An Atom paints one field in five. Rows the
+  chip did not paint are left transparent. On a `Beeb` only: it is called whether or not the frame is presented; a
+  skipped frame calls nothing, nor does the debugger's paint of part of a frame while single-stepping; and a repaint
+  of the same frame (a change of display mode, say) calls it again. In a `MachineSession`, a callback that throws
+  stops the run once the instruction under way has finished, and the run rejects with the error; a step back still
+  lands, then throws it. On a `Beeb` it is reported as the page's uncaught error, and the machine runs on.
+  `display: null`, for a host that draws the picture itself, comes later.
 - `video` also has `state()`: `crtc`, the 6845's registers; `palette`, the video ULA's colours; `wrap`, the bytes taken
   off a screen address that passes &8000; and `shadow`, whether a Master shows shadow RAM. It is null on an Atom. On a
   `Beeb`, `paintToBeam()` shows a paused machine's frame as far as it has been drawn, and `showWholeFrame()` puts the

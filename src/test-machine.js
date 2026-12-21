@@ -61,6 +61,23 @@ export class TestMachine {
         this._captureHookInstalled = false;
         /** Called after each execute a run makes, where the CPU is between instructions, or null. */
         this.betweenExecutes = null;
+        this._keptError = null;
+    }
+
+    /**
+     * Stops the run at the end of the instruction under way and rejects it with `error`. In a replay, which has to
+     * reach where it lands, it only keeps the error for throwKeptError.
+     */
+    stopWith(error) {
+        this._keptError ??= error;
+        if (!this.processor.replaying) this.processor.stop();
+    }
+
+    /** Throws the error stopWith kept, if there is one, and forgets it. */
+    throwKeptError() {
+        const error = this._keptError;
+        this._keptError = null;
+        if (error) throw error;
     }
 
     async initialise() {
@@ -144,6 +161,7 @@ export class TestMachine {
                 if (todo) {
                     try {
                         stopped = !cpu.execute(todo);
+                        this.throwKeptError();
                     } catch (e) {
                         cpu.targetCycles = cpu.currentCycles;
                         reject(e);

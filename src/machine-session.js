@@ -181,9 +181,7 @@ export class MachineSession {
         this._isAtom = modelObj.isAtom;
         this._keyboardBufferOffsets = modelObj.isMaster ? MasterKeyboardBufferOffsets : KeyboardBufferOffsets;
         const session = this;
-        const frameHook = new FrameHook((error) => {
-            throw error;
-        });
+        const frameHook = new FrameHook((error) => this._machine.stopWith(error));
         this._video = new Video(
             modelObj.isMaster,
             FrameWidth * FrameHeight,
@@ -719,17 +717,21 @@ export class MachineSession {
     _replaying(replay) {
         const refused = this._replayRefusal();
         if (refused) return refused;
-        const refusal = this._asReplay(() => replay(this._history));
-        if (refusal === null) this.resetBreakpointHits();
-        return refusal;
+        return this._asReplay(() => {
+            const refusal = replay(this._history);
+            if (refusal === null) this.resetBreakpointHits();
+            return refusal;
+        });
     }
 
+    // Throws, once the replay is done, what a frame hook threw during it.
     _asReplay(run) {
         const frameCount = this._frameCount;
         try {
             return this._isAtom ? run() : this._soundChip.withoutCapturing(run);
         } finally {
             this._frameCount = frameCount;
+            this._machine.throwKeptError();
         }
     }
 

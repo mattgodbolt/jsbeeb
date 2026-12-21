@@ -14,6 +14,7 @@ import { RepoRoot, litArea } from "./helpers.js";
 import { snapshotFromJSON, snapshotToJSON } from "../../src/snapshot.js";
 import { DiscLayout } from "../../src/disc.js";
 import { BootTimeout, CyclesPerSecond, bootedSession } from "../helpers/machine-session.js";
+import { FbHeight, FbWidth } from "../helpers/frame-capturing-video.js";
 
 const CyclesPerInterlacedFrame = 40000;
 const CyclesPerNonInterlacedFrame = 39936;
@@ -131,7 +132,10 @@ describe("MachineSession frame hook", () => {
     it("tells of each whole frame painted, its lit pixels inside the painted extent and the displayed area", async () => {
         const frames = [];
         const hook = session.video.onFrame(({ pixels, ...frame }) =>
-            frames.push({ ...frame, lit: litArea(new Uint32Array(pixels.buffer, pixels.byteOffset, 1024 * 625)) }),
+            frames.push({
+                ...frame,
+                lit: litArea(new Uint32Array(pixels.buffer, pixels.byteOffset, FbWidth * FbHeight)),
+            }),
         );
         await session.runFrames(2);
         hook.remove();
@@ -139,8 +143,8 @@ describe("MachineSession frame hook", () => {
 
         const [{ fieldCount }] = frames;
         expect(frames.map(({ fieldCount, width, height }) => [fieldCount, width, height])).toEqual([
-            [fieldCount, 1024, 625],
-            [fieldCount + 1, 1024, 625],
+            [fieldCount, FbWidth, FbHeight],
+            [fieldCount + 1, FbWidth, FbHeight],
         ]);
         for (const { minx, miny, maxx, maxy, displayed, lit } of frames) {
             expect(displayed).toEqual({ x: 200, y: 64, width: 640, height: 512, teletext: false });
@@ -149,14 +153,43 @@ describe("MachineSession frame hook", () => {
         }
     });
 
-    it("rejects the run when a hook throws", async () => {
-        const hook = session.video.onFrame(() => {
-            throw new Error("from the hook");
-        });
-        await expect(session.runFrames()).rejects.toThrow("from the hook");
+    it("is told of the frames a step back replays", async () => {
+        await session.runFrames();
+        session.keepHistory({ recent: 0, seconds: 2 });
+        let told = 0;
+        const hook = session.video.onFrame(() => told++);
+        await session.runFrames(3);
+        const run = told;
+        expect(session.stepBack(false)).toBeNull();
         hook.remove();
-        expect(await session.runFrames()).toMatchObject({ framesRun: 1, completed: true });
+        session.keepHistory({ recent: 0, seconds: 0 });
+        // The step back lands before the instruction during which the last frame was painted.
+        expect([run, told - run]).toEqual([3, 2]);
     });
+
+    it(
+        "rejects the run when a hook throws, and runs on as a machine whose hook did not",
+        async () => {
+            const [thrown, plain] = await Promise.all([bootedSession(), bootedSession()]);
+            const hook = thrown.video.onFrame(() => {
+                throw new Error("from the hook");
+            });
+            await expect(thrown.runFrames(3)).rejects.toThrow("from the hook");
+            hook.remove();
+            await plain.runFrames();
+            await Promise.all([thrown.runFrames(5), plain.runFrames(5)]);
+            const state = (machine) => ({
+                registers: machine.registers(),
+                cycles: machine.elapsedCycles,
+                frames: machine.frameCount,
+                memory: machine.memory.peekRange(0, 0x8000),
+            });
+            expect(state(thrown)).toEqual(state(plain));
+            thrown.destroy();
+            plain.destroy();
+        },
+        BootTimeout,
+    );
 });
 
 describe("MachineSession running for cycles", () => {
