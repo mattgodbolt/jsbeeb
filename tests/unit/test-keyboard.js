@@ -72,6 +72,16 @@ describe("Keyboard", () => {
             expect(mockProcessor.setReset).not.toHaveBeenCalled();
         });
 
+        test.each([
+            ["setMachineBreak(false)", () => keyboard.setMachineBreak(false)],
+            ["clearKeys", () => keyboard.clearKeys()],
+        ])("holds BREAK for a host until %s", (_, letGo) => {
+            keyboard.setMachineBreak(true);
+            letGo();
+            keyboard.clearKeys();
+            expect(input.setReset.mock.calls).toEqual([[true], [false]]);
+        });
+
         test("lets go of only this person's keys when clearing", () => {
             keyboard.keyDown(keyEvent(keyCodes.A));
             keyboard.clearKeys();

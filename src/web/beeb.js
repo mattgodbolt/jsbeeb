@@ -82,6 +82,11 @@ class BeebKeyboard {
         if (!this._destroyed) this._keyboard.releaseMachineKey(key);
     }
 
+    /** Holds BREAK down, or with false lets it go. */
+    setBreak(down) {
+        if (!this._destroyed) this._keyboard.setMachineBreak(down);
+    }
+
     /** Lets go of every key, and drops any typing still to come. */
     releaseAll() {
         if (this._destroyed) return;

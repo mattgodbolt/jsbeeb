@@ -437,6 +437,17 @@ describe("Beeb", () => {
                 expect(input.keyUp.mock.calls).toEqual([[keyCodes.A]]);
             });
 
+            it.each([
+                ["setBreak(false)", (beeb) => beeb.keyboard.setBreak(false)],
+                ["releaseAll", (beeb) => beeb.keyboard.releaseAll()],
+                ["destroy", (beeb) => beeb.destroy()],
+            ])("holds BREAK until %s", (_what, letGo) => {
+                const input = throughASession();
+                parts.beeb.keyboard.setBreak(true);
+                letGo(parts.beeb);
+                expect(input.setReset.mock.calls).toEqual([[true], [false]]);
+            });
+
             it("presses and lets go of keys by their host code, and all of them at once", () => {
                 const { beeb, processor } = parts;
                 beeb.keyboard.keyDown(keyCodes.A);
