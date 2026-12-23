@@ -2477,6 +2477,24 @@ describe("Video", () => {
             expect([v2.hadVSyncThisRow, v2.hadHalfLineVSyncThisRow]).toEqual([true, true]);
         });
 
+        it("keeps the field count in a snapshot, and takes it as zero from one without it", () => {
+            const v = fresh();
+            v.fieldCount = 4064;
+            const saved = v.snapshotState();
+            expect(saved.fieldCount).toBe(4064);
+
+            const v2 = fresh();
+            v2.fieldCount = 4070;
+            v2.restoreState(saved);
+            expect(v2.fieldCount).toBe(4064);
+
+            const older = { ...saved };
+            delete older.fieldCount;
+            v2.fieldCount = 4070;
+            v2.restoreState(older);
+            expect(v2.fieldCount).toBe(0);
+        });
+
         it("should paint afresh after a restore", () => {
             const v = fresh();
             expect(v.paintsAfresh).toBe(false);

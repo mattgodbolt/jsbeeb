@@ -219,4 +219,13 @@ describe("Video6847 snapshot", () => {
         video.restoreState(older);
         expect(video.video6847.snapshotState()).toEqual(before);
     });
+
+    it("keeps the field count across a snapshot", () => {
+        const original = makeAtomVideo();
+        original.video.polltime(Math.ceil(CpuCyclesPerField * 1.1));
+        expect(original.video.fieldCount).toBe(1);
+
+        const restored = restoreInto(original);
+        expect(restored.video.fieldCount).toBe(1);
+    });
 });

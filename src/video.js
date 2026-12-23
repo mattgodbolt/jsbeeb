@@ -668,6 +668,7 @@ export class Video {
             frameStartX: this.frameStartX,
             oddClock: this.oddClock,
             frameCount: this.frameCount,
+            fieldCount: this.fieldCount,
             hsyncCount: this.hsyncCount,
             subcarrierPhase: this.subcarrierPhase,
             lineBaseEven: this.lineBaseEven,
@@ -732,6 +733,7 @@ export class Video {
         this.frameStartX = state.frameStartX ?? state.bitmapX;
         this.oddClock = state.oddClock;
         this.frameCount = state.frameCount;
+        this.fieldCount = state.fieldCount ?? 0;
         this.hsyncCount = state.hsyncCount ?? 0;
         this.subcarrierPhase = state.subcarrierPhase ?? 0;
         this.lineBaseEven = state.lineBaseEven ?? 0;
