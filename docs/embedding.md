@@ -270,6 +270,8 @@ Each runs in Node and the browser.
     `statementRead` and `statementStart`, the addresses where it reads and starts each statement. It is null for a ROM
     that is not a BASIC it knows. `romTitle(rom)` is the ROM's title.
   - `readPointers(peek)`, `readVariables(peek)` and `readResidentIntegers(peek)` read BASIC's workspace.
+    `readVariables(peek).definitions` gives each procedure and function called so far as `{ name, address }`, the
+    address being in the line that defines it.
     `readReportedError(peek, keywords)` is the error BASIC last reported, or null.
   - `findLine(peek, page, number)` and `lineHolding(peek, page, address)` find a program line by its number or by an
     address in it, or give null; `page` is `readPointers(peek).page`. `holds(line, address)` is whether the address is

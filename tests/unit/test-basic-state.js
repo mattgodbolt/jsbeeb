@@ -145,6 +145,10 @@ describe("readWait", () => {
         [0xfd, "UNTIL"],
         [0xd4, "SOUND"],
         [0xf1, "PRINT"],
+        [0x84, "OR"],
+        [0xba, "USR"],
+        [0xd6, "CALL"],
+        [0xff, "OSCLI"],
     ]);
     const tokens = Object.fromEntries([...keywords].map(([token, keyword]) => [keyword, token]));
     const Text = 0x1904;
@@ -189,6 +193,9 @@ describe("readWait", () => {
         ["the statement after the colon", ["A=", "GET", ":", "INPUT", " B"], { reading: 4 }, "INPUT"],
         ["a statement read from the colon before it", ["X=1", ":", "A=", "GET"], { reading: 1, expression: 3 }, "GET"],
         ["none in this statement", ["INPUT", " A:", "X=USR(&FFE0)"], { reading: 2 }, null],
+        ["none for OSCLI after THEN", ["IF", "INKEY", "(-1) ", "THEN", "OSCLI", ' "MENU"'], { reading: 5 }, null],
+        ["none for CALL after THEN", ["IF", "INKEY", "(-1) ", "THEN", "CALL", " &FFE0"], { reading: 5 }, null],
+        ["one after USR", ["A=", "USR", "&FFF4+", "GET"], { reading: 0, expression: 3 }, "GET"],
     ])("names the keyword a key is waited for in: %s", (_, parts, pointers, keyword) => {
         const { cpu, line } = machine(parts, pointers);
         expect(readWait(cpu, line, keywords)).toEqual({ kind: "keyboard", keyword });
