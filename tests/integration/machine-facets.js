@@ -65,6 +65,52 @@ describe.each(["B-DFS1.2", "Master"])("the facets of a %s", (model) => {
         await session.runFor(Stop);
     });
 
+    it("says whether any listener is still attached", () => {
+        const { debug } = session;
+        const hooks = [debug.onWrite(() => {}), debug.onInstruction(() => {})];
+        expect(debug.listening).toBe(true);
+        hooks[0].remove();
+        hooks[0].remove();
+        expect(debug.listening).toBe(true);
+        hooks[1].remove();
+        expect(debug.listening).toBe(false);
+    });
+
+    it("interrupts the program when asked for a vsync", async () => {
+        // Too few cycles for a frame's own vsync, the timer's interrupt being the only other to hand.
+        const VsyncCounter = 0x0240;
+        const before = session.memory.peek(VsyncCounter);
+        session.debug.vsync();
+        await session.runFor(1000);
+        expect((before - session.memory.peek(VsyncCounter)) & 0xff).toBeGreaterThanOrEqual(1);
+    });
+
+    it("loads a sideways bank over all it held", () => {
+        const { memory } = session;
+        const bank = model === "Master" ? 4 : 0;
+        memory.loadBank(bank, new Uint8Array(0x4000).fill(1));
+        memory.loadBank(bank, [2, 3]);
+        expect([...memory.peekRange(0x8000, 4, { bank })]).toEqual([2, 3, 0, 0]);
+        expect([...memory.peekRange(0xbfff, 1, { bank })]).toEqual([0]);
+        expect(() => memory.loadBank(bank, new Uint8Array(0x4001))).toThrow(RangeError);
+        expect(() => memory.loadBank(16, [])).toThrow();
+    });
+
+    it("holds BREAK down until let go of", async () => {
+        const marker = () => session.memory.peek(Program);
+        const spin = [0xee, Program & 0xff, Program >> 8, 0x4c, 0x01, Program >> 8];
+        session.memory.write(Program + 1, spin);
+        session.setRegisters({ pc: Program + 1 });
+        session.keyboard.setBreak(true);
+        await session.runFor(Stop);
+        session.drainOutput();
+        const stuck = marker();
+        await session.runFor(Stop);
+        expect(marker()).toBe(stuck);
+        session.keyboard.releaseAll();
+        expect((await session.runUntilPrompt()).screenText).toContain("BASIC");
+    });
+
     it("tells of instructions, writes and interrupts until removed", async () => {
         const told = { instructions: [], writes: [], interrupts: new Set() };
         const hooks = [
@@ -153,6 +199,24 @@ describe("a Master's paged memory", () => {
         }
         session.removeBreakpoint(inVduDriver);
         await session.runFor(Stop);
+    });
+
+    it("says where the program sees shadow RAM", async () => {
+        const { memory } = session;
+        await session.type("MODE 129");
+        await session.runUntilPrompt();
+        const inShadowMode = memory.shadowAt(0x3000);
+        const acccon = memory.peek(0xfe34);
+        memory.write(0xfe34, [acccon | 4]);
+        expect([memory.shadowAt(0x2fff), memory.shadowAt(0x3000), memory.shadowAt(0x8000)]).toEqual([
+            false,
+            true,
+            false,
+        ]);
+        memory.write(0xfe34, [acccon & ~4]);
+        expect(memory.shadowAt(0x3000)).toBe(false);
+        memory.write(0xfe34, [acccon]);
+        expect(memory.shadowAt(0x3000)).toBe(inShadowMode);
     });
 
     it("shows shadow RAM in a shadow mode, with the mode's screen size and palette", async () => {

@@ -33,6 +33,11 @@ export class SessionKeyboard {
         this._session.keyUp(code);
     }
 
+    /** Holds BREAK down, or with false lets it go. */
+    setBreak(down) {
+        this._session._machine.processor.setReset(down);
+    }
+
     /** Releases every key, and cancels any typing still pending. */
     releaseAll() {
         this._session.releaseAllKeys();

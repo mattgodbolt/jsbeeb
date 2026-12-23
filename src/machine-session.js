@@ -390,6 +390,7 @@ export class MachineSession {
     releaseAllKeys() {
         this.cancelTyping();
         this._keyboard.clearKeys();
+        this._machine.processor.setReset(false);
     }
 
     /**

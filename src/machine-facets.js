@@ -10,10 +10,11 @@ import {
     SidewaysEnd,
     SidewaysStart,
 } from "./paging.js";
-import { RomselAndy } from "./6502.js";
+import { RomBankBytes, RomselAndy } from "./6502.js";
 
 // Bit X of ACCCON: shadow RAM in place of main at &3000 to &7FFF.
 const AccconShadowBit = 4;
+const ShadowStart = 0x3000;
 const CrtcRegisters = 18;
 const ScreenWrapUnit = 0x800;
 const RegisterNames = ["pc", "a", "x", "y", "s", "p"];
@@ -133,6 +134,31 @@ export class MachineMemory {
     }
 
     /**
+     * Whether the running program sees shadow RAM rather than main RAM at `address`: only ever at &3000 to &7FFF on a
+     * Master. Code in the MOS's VDU driver may see the other, as `read` does when stopped there.
+     */
+    shadowAt(address) {
+        const { model, acccon } = this._cpu;
+        return model.isMaster && address >= ShadowStart && address < SidewaysStart && !!(acccon & AccconShadowBit);
+    }
+
+    /**
+     * Puts `bytes`, at most 16K, in sideways bank `bank` in place of all it held, the rest of the bank zeroed, as a
+     * change of ROM chip would. The MOS only looks at what a bank holds at a reset.
+     */
+    loadBank(bank, bytes) {
+        const cpu = this._cpu;
+        if (cpu.model.isAtom) throw new Error("An Atom has no sideways banks");
+        requireBank(bank ?? null, cpu.model);
+        if (bytes.length > RomBankBytes) throw new RangeError(`A sideways bank holds ${RomBankBytes} bytes at most`);
+        cpu.inputLog?.refuse("a sideways bank being loaded");
+        const held = cpu.romBank(bank);
+        held.fill(0);
+        held.set(bytes);
+        cpu.fitBank(bank);
+    }
+
+    /**
      * The bank a program pages in by writing `number` to ROMSEL, as &F4 holds: a Model B may have only four, and an
      * Atom has none, so null.
      */
@@ -160,6 +186,21 @@ export class MachineDebug {
     constructor(cpu, memory) {
         this._cpu = cpu;
         this._memory = memory;
+        this._listeners = 0;
+    }
+
+    /** Whether any listener added here has yet to be removed. */
+    get listening() {
+        return this._listeners > 0;
+    }
+
+    /** Pulses the system VIA's vertical sync input, as the 6845 does each frame, so a program may be interrupted. */
+    vsync() {
+        const cpu = this._cpu;
+        if (cpu.model.isAtom) throw new Error("An Atom has no system VIA to give a vsync");
+        cpu.inputLog?.refuse("a vsync from the host");
+        cpu.sysvia.setca1(true);
+        cpu.sysvia.setca1(false);
     }
 
     _listen(hook, call) {
@@ -167,10 +208,13 @@ export class MachineDebug {
             call(...args);
         });
         let removed = false;
+        this._listeners++;
         return {
             remove: () => {
-                if (!removed) handler.remove();
+                if (removed) return;
+                handler.remove();
                 removed = true;
+                this._listeners--;
             },
         };
     }
