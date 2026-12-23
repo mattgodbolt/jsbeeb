@@ -248,8 +248,7 @@ page, built by Vite.
   - `shadowAt(address)` is whether the running program sees a Master's shadow RAM there. `read` sees memory as the
     processor does at that instant, which in a Master's VDU driver can differ from what `peek` gives.
   - `loadBank(bank, bytes)` replaces all a sideways bank holds, ROM or RAM, with up to 16K of `bytes`, zeroing the
-    rest. The MOS notices at the next reset. A snapshot keeps sideways RAM and not ROM, so does not keep what is loaded
-    into a ROM socket.
+    rest. The MOS notices at the next reset. A `Beeb`'s snapshot keeps sideways RAM and not ROM, so does not keep what is loaded into a ROM socket.
 - `debug`: `onInstruction(pc, opcode)`, `onWrite(address, value, pc)` and `onInterrupt(kind, returnsTo)` each take a
   listener for those, and return `{ remove }`. The machine runs more slowly while it has any. Moving `pc` from
   `onInstruction` does not stop the instruction it was told of. `listening` is whether any of those is still attached.

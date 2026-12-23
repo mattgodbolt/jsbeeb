@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { basicRom, LanguageRomNumber, lineHolding, readPointers, readWait, romTitle } from "../../src/exports/basic.js";
 import { BootTimeout, bootedSession } from "../helpers/machine-session.js";
@@ -91,6 +91,15 @@ describe.each(["B-DFS1.2", "Master"])("the facets of a %s", (model) => {
         session.debug.vsync();
         await session.runFor(1000);
         expect((before - session.memory.peek(VsyncCounter)) & 0xff).toBe(alone + 1);
+    });
+
+    it("gives both edges when asked during a frame's own vsync", async () => {
+        const { sysvia } = session.processor;
+        while (!sysvia.ca1) await session.runFor(100);
+        const setca1 = vi.spyOn(sysvia, "setca1");
+        session.debug.vsync();
+        expect(setca1.mock.calls).toEqual([[false], [true]]);
+        expect(sysvia.ca1).toBe(true);
     });
 
     it.each([

@@ -143,8 +143,8 @@ export class MachineMemory {
     }
 
     /**
-     * Puts `bytes`, an ArrayBuffer or array of at most 16K, in sideways bank `bank` in place of all it held, the rest of the bank zeroed, as a
-     * change of ROM chip would. The MOS only looks at what a bank holds at a reset.
+     * Puts `bytes`, an ArrayBuffer or array of at most 16K, in sideways bank `bank` in place of all it held, the rest
+     * of the bank zeroed, as a change of ROM chip would. The MOS only looks at what a bank holds at a reset.
      */
     loadBank(bank, bytes) {
         const cpu = this._cpu;
