@@ -83,6 +83,8 @@ const DispatchCompareOffset = 6;
 const FirstKeyword = [0x41, 0x4e, 0x44, FirstToken];
 const KeywordCharacters = /^[A-Z][A-Z$(]*$/;
 const KeyboardKeywords = new Set(["GET", "GET$", "INKEY", "INKEY$", "INPUT", "INPUT LINE"]);
+// Machine code called from BASIC can wait for a key itself, whatever keyword came before the call.
+const CodeCalls = new Set(["CALL", "USR"]);
 const SoundOrBranch = new Set(["SOUND", "THEN", "ELSE"]);
 
 function findBytes(rom, pattern) {
@@ -208,7 +210,9 @@ function variable(peek, name, address) {
 }
 
 /**
- * BASIC's variables, from its workspace: its dynamic variables in order of name, and its procedures and functions.
+ * BASIC's variables, from its workspace: its dynamic variables in order of name, and its procedures and functions, by
+ * name in `routines` and each with where it is defined in `definitions`: the address of the byte after its name in its
+ * DEF, which `lineHolding` takes.
  * @param {(address: number) => number} peek
  */
 export function readVariables(peek) {
@@ -220,8 +224,10 @@ export function readVariables(peek) {
             variables.push(variable(peek, first + name, value));
     }
     variables.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    const named = (prefix, head) => [...chain(peek, head, heap)].map(({ name }) => prefix + name);
-    return { variables, routines: [...named("PROC", ProcedureChain), ...named("FN", FunctionChain)] };
+    const defined = (prefix, head) =>
+        [...chain(peek, head, heap)].map(({ name, value }) => ({ name: prefix + name, address: word(peek, value) }));
+    const definitions = [...defined("PROC", ProcedureChain), ...defined("FN", FunctionChain)];
+    return { variables, routines: definitions.map(({ name }) => name), definitions };
 }
 
 /**
@@ -334,7 +340,8 @@ function keywordsUpTo(peek, line, keywords, { reading, expression }) {
 /**
  * Where the machine is, of the places a program can wait, or null:
  * - "keyboard": in the OS's read-character routine, as GET, INKEY with a time limit and INPUT are, with the last of
- *   those keywords in the statement BASIC is in, up to its pointer, or null where there is none (as with no `line`);
+ *   those keywords in the statement BASIC is in, up to its pointer, or null where there is none (as with no `line`)
+ *   or where USR or CALL comes after it;
  * - "vsync": in a tight loop on the OS's count of vsyncs, as *FX19 is;
  * - "filing system": running the filing system's ROM, as the OS also does for a moment for each service call it
  *   offers every ROM; a sample in an interrupt taken there is null, as is the tape filing system, which is in the OS
@@ -351,8 +358,10 @@ export function readWait(cpu, line, keywords) {
     const peek = (address) => cpu.peekmemAsLanguage(address);
     const { pc } = cpu;
     const spelt = line ? keywordsUpTo(peek, line, keywords, readPointers(peek)) : [];
-    if (readingCharacter(peek, pc, cpu.s))
-        return { kind: "keyboard", keyword: spelt.findLast((keyword) => KeyboardKeywords.has(keyword)) ?? null };
+    if (readingCharacter(peek, pc, cpu.s)) {
+        const last = spelt.findLast((keyword) => KeyboardKeywords.has(keyword) || CodeCalls.has(keyword));
+        return { kind: "keyboard", keyword: KeyboardKeywords.has(last) ? last : null };
+    }
     if (tightLoopAt(cpu.disassembler, pc)?.reads.includes(VsyncCounter)) return { kind: "vsync", keyword: null };
     const filingSystem = filingSystemRom(peek);
     if (filingSystem !== null && pc >= RomBase && pc < RomEnd && cpu.isBankPagedAt(cpu.bankPagedBy(filingSystem), pc))

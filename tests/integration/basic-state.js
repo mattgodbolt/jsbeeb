@@ -6,6 +6,7 @@ import {
     lineHolding,
     readPointers,
     readReportedError,
+    readVariables,
     readWait,
 } from "../../src/basic-state.js";
 import { bootedTestMachine } from "./helpers.js";
@@ -70,6 +71,32 @@ describe.each(["B-DFS1.2", "Master"])("readReportedError on a %s", (model) => {
     });
 });
 
+describe.each(["B-DFS1.2", "Master"])("readVariables on a %s", (model) => {
+    it("finds the line that defines each procedure and function called", async () => {
+        const program = [
+            "10 PROCshow(FNtwice(1)):END",
+            "30 DEF FNtwice(A)=A*2",
+            "40 DEFPROCshow(B)",
+            "50 ENDPROC",
+        ].join("\n");
+        const machine = await bootedTestMachine(model);
+        const cpu = machine.processor;
+        const peek = (address) => cpu.peekmemAsLanguage(address);
+        await machine.loadBasic(program);
+        await machine.type("RUN");
+        await machine.runUntilInput();
+        const { page } = readPointers(peek);
+        const lines = readVariables(peek).definitions.map(({ name, address }) => [
+            name,
+            lineHolding(peek, page, address).number,
+        ]);
+        expect(lines).toEqual([
+            ["PROCshow", 40],
+            ["FNtwice", 30],
+        ]);
+    });
+});
+
 describe.each(["B-DFS1.2", "Master"])("readWait on a %s", (model) => {
     const running = (program) => runningOn(model, program);
 
@@ -82,6 +109,7 @@ describe.each(["B-DFS1.2", "Master"])("readWait on a %s", (model) => {
         ["10 REPEAT INPUT A$ UNTIL FALSE", Keyboard("INPUT")],
         ["10 X=GET:INPUT A$", Keyboard("GET")],
         ["10 CALL &FFE0", Keyboard(null)],
+        ["10 REPEAT UNTIL INKEY(-1 OR USR&FFE0)", Keyboard(null)],
         ["10 IF TRUE THEN SOUND 1,-15,100,200:GOTO 10", { kind: "sound", keyword: null }],
         // Machine code that leaves the filing system's ROM paged in while it runs in RAM.
         ["10 DIM C% 20:P%=C%\n20 [OPT 0:LDA &DBC:STA &F4:STA &FE30:.l JMP l:]\n30 CALL C%", null],
