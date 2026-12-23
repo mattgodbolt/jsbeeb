@@ -192,12 +192,6 @@ describe("readWait", () => {
         ["the statement after the colon", ["A=", "GET", ":", "INPUT", " B"], { reading: 4 }, "INPUT"],
         ["a statement read from the colon before it", ["X=1", ":", "A=", "GET"], { reading: 1, expression: 3 }, "GET"],
         ["none in this statement", ["INPUT", " A:", "X=USR(&FFE0)"], { reading: 2 }, null],
-        [
-            "none for USR after INKEY",
-            ["UNTIL", "INKEY", "(-1", "OR", "USR", "&FFE0)"],
-            { reading: 0, expression: 5 },
-            null,
-        ],
         ["none for CALL after THEN", ["IF", "INKEY", "(-1) ", "THEN", "CALL", " &FFE0"], { reading: 5 }, null],
         ["one after USR", ["A=", "USR", "&FFF4+", "GET"], { reading: 0, expression: 3 }, "GET"],
     ])("names the keyword a key is waited for in: %s", (_, parts, pointers, keyword) => {

@@ -74,9 +74,9 @@ describe.each(["B-DFS1.2", "Master"])("readReportedError on a %s", (model) => {
 describe.each(["B-DFS1.2", "Master"])("readVariables on a %s", (model) => {
     it("finds the line that defines each procedure and function called", async () => {
         const program = [
-            "10 PROCshow(FNtwice(1)):END",
+            "10 PROCshow:PRINT FNtwice(1):END",
             "30 DEF FNtwice(A)=A*2",
-            "40 DEFPROCshow(B)",
+            "40 DEFPROCshow",
             "50 ENDPROC",
         ].join("\n");
         const machine = await bootedTestMachine(model);
@@ -86,13 +86,14 @@ describe.each(["B-DFS1.2", "Master"])("readVariables on a %s", (model) => {
         await machine.type("RUN");
         await machine.runUntilInput();
         const { page } = readPointers(peek);
-        const lines = readVariables(peek).definitions.map(({ name, address }) => [
+        const found = readVariables(peek).definitions.map(({ name, address }) => [
             name,
             lineHolding(peek, page, address).number,
+            String.fromCharCode(peek(address - 1)),
         ]);
-        expect(lines).toEqual([
-            ["PROCshow", 40],
-            ["FNtwice", 30],
+        expect(found).toEqual([
+            ["PROCshow", 40, "w"],
+            ["FNtwice", 30, "e"],
         ]);
     });
 });
