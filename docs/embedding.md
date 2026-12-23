@@ -349,7 +349,9 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
   - [x] A drive's disc as an image, `media.saveDisc()`
   - [x] Owlet's disc export test on `media.saveDisc()` (mattgodbolt/owlet-editor#463)
   - [x] `video.onFrame` on a `MachineSession` (#2133)
-  - [ ] Owlet's overlay test on it, once a release of jsbeeb has it (mattgodbolt/owlet-editor#474)
+  - [x] Owlet's overlay test on it, once a release of jsbeeb has it (mattgodbolt/owlet-editor#474)
+  - [ ] Facets for what Owlet's tests still reach `processor` for: replacing a ROM bank, raising an interrupt, a debug
+        listener, the Master's shadow RAM, a peek as the CPU sees memory, and holding BREAK (#2135)
 - [ ] `saveSnapshotFile()` and `loadSnapshotFile()` on a `Beeb`, so that a page can store a snapshot or send it to its
       server: the object `saveSnapshot()` gives does not survive `JSON.stringify`
 - [ ] ROMs that come before the model's own, or replace them, in options and URL: today a ROM for a bank the model fills
