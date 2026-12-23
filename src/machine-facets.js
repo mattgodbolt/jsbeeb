@@ -143,18 +143,19 @@ export class MachineMemory {
     }
 
     /**
-     * Puts `bytes`, at most 16K, in sideways bank `bank` in place of all it held, the rest of the bank zeroed, as a
+     * Puts `bytes`, an ArrayBuffer or array of at most 16K, in sideways bank `bank` in place of all it held, the rest of the bank zeroed, as a
      * change of ROM chip would. The MOS only looks at what a bank holds at a reset.
      */
     loadBank(bank, bytes) {
         const cpu = this._cpu;
         if (cpu.model.isAtom) throw new Error("An Atom has no sideways banks");
         requireBank(bank ?? null, cpu.model);
-        if (bytes.length > RomBankBytes) throw new RangeError(`A sideways bank holds ${RomBankBytes} bytes at most`);
+        const data = new Uint8Array(bytes);
+        if (data.length > RomBankBytes) throw new RangeError(`A sideways bank holds ${RomBankBytes} bytes at most`);
         cpu.inputLog?.refuse("a sideways bank being loaded");
         const held = cpu.romBank(bank);
         held.fill(0);
-        held.set(bytes);
+        held.set(data);
         cpu.fitBank(bank);
     }
 
@@ -199,8 +200,10 @@ export class MachineDebug {
         const cpu = this._cpu;
         if (cpu.model.isAtom) throw new Error("An Atom has no system VIA to give a vsync");
         cpu.inputLog?.refuse("a vsync from the host");
-        cpu.sysvia.setca1(true);
-        cpu.sysvia.setca1(false);
+        // Both edges, leaving the line as the 6845 has it, so it counts even during a frame's own pulse.
+        const { ca1 } = cpu.sysvia;
+        cpu.sysvia.setca1(!ca1);
+        cpu.sysvia.setca1(ca1);
     }
 
     _listen(hook, call) {

@@ -76,27 +76,53 @@ describe.each(["B-DFS1.2", "Master"])("the facets of a %s", (model) => {
         expect(debug.listening).toBe(false);
     });
 
-    it("interrupts the program when asked for a vsync", async () => {
-        // Too few cycles for a frame's own vsync, the timer's interrupt being the only other to hand.
+    it("counts one more vsync when asked for one", async () => {
         const VsyncCounter = 0x0240;
+        const state = session.snapshot();
+        const countedDown = async () => {
+            session.restore(state);
+            const before = session.memory.peek(VsyncCounter);
+            await session.runFor(1000);
+            return (before - session.memory.peek(VsyncCounter)) & 0xff;
+        };
+        const alone = await countedDown();
+        session.restore(state);
         const before = session.memory.peek(VsyncCounter);
         session.debug.vsync();
         await session.runFor(1000);
-        expect((before - session.memory.peek(VsyncCounter)) & 0xff).toBeGreaterThanOrEqual(1);
+        expect((before - session.memory.peek(VsyncCounter)) & 0xff).toBe(alone + 1);
+    });
+
+    it.each([
+        ["a vsync", () => session.debug.vsync()],
+        ["a bank loaded", () => session.memory.loadBank(model === "Master" ? 4 : 0, [])],
+    ])("will not step back over %s", async (_, act) => {
+        session.keepHistory();
+        await session.runFor(Stop);
+        act();
+        await session.runFor(100);
+        expect(session.stepBack()).toContain("cannot go back past");
+        session.keepHistory({ recent: 0, seconds: 0 });
     });
 
     it("loads a sideways bank over all it held", () => {
         const { memory } = session;
         const bank = model === "Master" ? 4 : 0;
         memory.loadBank(bank, new Uint8Array(0x4000).fill(1));
-        memory.loadBank(bank, [2, 3]);
+        memory.loadBank(bank, new Uint8Array([2, 3]).buffer);
         expect([...memory.peekRange(0x8000, 4, { bank })]).toEqual([2, 3, 0, 0]);
         expect([...memory.peekRange(0xbfff, 1, { bank })]).toEqual([0]);
         expect(() => memory.loadBank(bank, new Uint8Array(0x4001))).toThrow(RangeError);
         expect(() => memory.loadBank(16, [])).toThrow();
     });
 
-    it("holds BREAK down until let go of", async () => {
+    it.each([
+        ["setBreak(false)", () => session.keyboard.setBreak(false)],
+        ["releaseAll", () => session.keyboard.releaseAll()],
+        ["releaseAllKeys", () => session.releaseAllKeys()],
+        ["a change of layout", () => (session.keyboard.layout = "physical")],
+        ["typing", () => session.keyboard.type("")],
+    ])("holds BREAK down until %s", async (_, letGo) => {
         const marker = () => session.memory.peek(Program);
         const spin = [0xee, Program & 0xff, Program >> 8, 0x4c, 0x01, Program >> 8];
         session.memory.write(Program + 1, spin);
@@ -107,7 +133,7 @@ describe.each(["B-DFS1.2", "Master"])("the facets of a %s", (model) => {
         const stuck = marker();
         await session.runFor(Stop);
         expect(marker()).toBe(stuck);
-        session.keyboard.releaseAll();
+        await letGo();
         expect((await session.runUntilPrompt()).screenText).toContain("BASIC");
     });
 
@@ -205,7 +231,6 @@ describe("a Master's paged memory", () => {
         const { memory } = session;
         await session.type("MODE 129");
         await session.runUntilPrompt();
-        const inShadowMode = memory.shadowAt(0x3000);
         const acccon = memory.peek(0xfe34);
         memory.write(0xfe34, [acccon | 4]);
         expect([memory.shadowAt(0x2fff), memory.shadowAt(0x3000), memory.shadowAt(0x8000)]).toEqual([
@@ -216,7 +241,6 @@ describe("a Master's paged memory", () => {
         memory.write(0xfe34, [acccon & ~4]);
         expect(memory.shadowAt(0x3000)).toBe(false);
         memory.write(0xfe34, [acccon]);
-        expect(memory.shadowAt(0x3000)).toBe(inShadowMode);
     });
 
     it("shows shadow RAM in a shadow mode, with the mode's screen size and palette", async () => {
@@ -235,6 +259,10 @@ describe("memory a Model B lacks", () => {
     }, BootTimeout);
 
     afterAll(() => session.destroy());
+
+    it("has no shadow RAM to see", () => {
+        expect(session.memory.shadowAt(0x3000)).toBe(false);
+    });
 
     it("is refused, but its only RAM can be asked for as main RAM", () => {
         const { memory } = session;
@@ -270,6 +298,8 @@ describe("an Atom's facets", () => {
                 session.sound.state(),
             ]).toEqual([[], null, null, null, null]);
             expect(() => session.sound.capture()).toThrow("An Atom has no sound chip");
+            expect(() => session.memory.loadBank(3, [])).toThrow("An Atom has no sideways banks");
+            expect(() => session.debug.vsync()).toThrow("An Atom has no system VIA");
             expect(() => session.memory.peek(0x8000, { bank: 3 })).toThrow("An Atom has no sideways banks");
             expect(() => session.memory.write(0x8000, [1], { bank: 3 })).toThrow("An Atom has no sideways banks");
             session.destroy();

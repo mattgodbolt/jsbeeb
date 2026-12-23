@@ -112,7 +112,7 @@ await beeb.keyboard.type("RUN\n");
     overtaken by another `type`, cut off by a reset or `loadSnapshot`, or by `destroy()`. `keyDown(key, shift)` and
     `keyUp(key)`, a key named by its `KeyboardEvent.code`, or in the natural layout by the character it types;
     `releaseAll()`, `typing`, `cancelTyping()`, and `layout`, a `KeyLayout`. `setBreak(down)` holds BREAK down or
-    lets it go, and `releaseAll()` lets it go too. Keys pressed while it types are
+    lets it go, as letting go of the keys does; it stays down through `reset()`. Keys pressed while it types are
     dropped, and held keys are let go as the page's are: on typing, a change of layout, focus leaving the key target
     or the window, and `destroy()`.
   - `media`: `loadDisc(source, { drive })` resolves `{ name, ref }`; `loadTape(source)`, `ejectDisc(drive)`,
@@ -248,7 +248,8 @@ page, built by Vite.
   - `shadowAt(address)` is whether the running program sees a Master's shadow RAM there. `read` sees memory as the
     processor does at that instant, which in a Master's VDU driver can differ from what `peek` gives.
   - `loadBank(bank, bytes)` replaces all a sideways bank holds, ROM or RAM, with up to 16K of `bytes`, zeroing the
-    rest. The MOS notices at the next reset.
+    rest. The MOS notices at the next reset. A snapshot keeps sideways RAM and not ROM, so does not keep what is loaded
+    into a ROM socket.
 - `debug`: `onInstruction(pc, opcode)`, `onWrite(address, value, pc)` and `onInterrupt(kind, returnsTo)` each take a
   listener for those, and return `{ remove }`. The machine runs more slowly while it has any. Moving `pc` from
   `onInstruction` does not stop the instruction it was told of. `listening` is whether any of those is still attached.
