@@ -343,13 +343,14 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
   - [x] Two machines boot, and one is destroyed, from each
 - [ ] Safari known to start sound after a click that has first to download the bundle (#2088)
 - [ ] Types, plus a test that snapshots the public API; with them, the list of `createBeeb` options that are kept
-- [ ] Owlet and jsbeeb-mcp import nothing from `jsbeeb/src` and use no private member (#1958, #2062):
+- [ ] Owlet and jsbeeb-mcp import nothing from `jsbeeb/src`, use no private member and do not use `processor`
+      (#1958, #2062):
   - [x] The facets built, and both ported onto them on a branch
   - [x] Both ports released
   - [x] A drive's disc as an image, `media.saveDisc()`
   - [x] Owlet's disc export test on `media.saveDisc()` (mattgodbolt/owlet-editor#463)
   - [x] `video.onFrame` on a `MachineSession` (#2133)
-  - [x] Owlet's overlay test on it, once a release of jsbeeb has it (mattgodbolt/owlet-editor#474)
+  - [x] Owlet's overlay test on it (mattgodbolt/owlet-editor#477)
   - [ ] Facets for what Owlet's tests still reach `processor` for: replacing a ROM bank, raising an interrupt, a debug
         listener, the Master's shadow RAM, a peek as the CPU sees memory, and holding BREAK (#2135)
 - [ ] `saveSnapshotFile()` and `loadSnapshotFile()` on a `Beeb`, so that a page can store a snapshot or send it to its
