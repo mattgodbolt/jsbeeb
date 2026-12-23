@@ -84,7 +84,7 @@ const FirstKeyword = [0x41, 0x4e, 0x44, FirstToken];
 const KeywordCharacters = /^[A-Z][A-Z$(]*$/;
 const KeyboardKeywords = new Set(["GET", "GET$", "INKEY", "INKEY$", "INPUT", "INPUT LINE"]);
 // Machine code called from BASIC can wait for a key itself, whatever keyword came before the call.
-const CodeCalls = new Set(["CALL", "USR"]);
+const CodeCalls = new Set(["CALL", "OSCLI", "USR"]);
 const SoundOrBranch = new Set(["SOUND", "THEN", "ELSE"]);
 
 function findBytes(rom, pattern) {
@@ -341,7 +341,7 @@ function keywordsUpTo(peek, line, keywords, { reading, expression }) {
  * Where the machine is, of the places a program can wait, or null:
  * - "keyboard": in the OS's read-character routine, as GET, INKEY with a time limit and INPUT are, with the last of
  *   those keywords in the statement BASIC is in, up to its pointer, or null where there is none (as with no `line`)
- *   or where USR or CALL comes after it;
+ *   or where CALL, OSCLI or USR comes after it;
  * - "vsync": in a tight loop on the OS's count of vsyncs, as *FX19 is;
  * - "filing system": running the filing system's ROM, as the OS also does for a moment for each service call it
  *   offers every ROM; a sample in an interrupt taken there is null, as is the tape filing system, which is in the OS
