@@ -7,8 +7,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm start` - Start development server (IMPORTANT: Never run this command directly; ask the user to start the server
   as needed)
 - `npm run build` - Build production version
-- `npm run build:web-bundle` - Build `jsbeeb/web` into `bundle/web`, for pages that import it from a CDN; `npm pack` and
-  `npm publish` run it
+- `npm run build:web-bundle` - Build the audio worklets into `public/worklets` (`npm run build:worklets`), then
+  `jsbeeb/web` into `bundle/web`, for pages that import it from a CDN; `npm pack` and `npm publish` run it. Neither
+  folder is checked in, and the site bundles the worklets from their source
 - `npm run lint` - Run ESLint (check only)
 - `npm run lint-fix` - Run ESLint with auto-fix
 - `npm run format` - Run Prettier (writes changes; `npm run format:check` checks only)
@@ -28,9 +29,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run build:vdfs-rom` - Assemble the VDFS ROM from `roms-src/vdfs` with Baron (`$BARON` or on the PATH) into
   `public/roms/vdfs.rom`, which is checked in; `npm run check:vdfs-rom` says whether it is what the source gives, and
   CI runs that in `.github/workflows/vdfs-rom.yml`. See `docs/vdfs.md`
-- `npm run build:fir-shader` - Rewrite the FIR coefficients checked into `pal-composite.frag.glsl` from the parameters
+- `npm run build:fir-shader` - Rewrite the FIR coefficients checked into `pal-composite.frag.js` from the parameters
   between its markers; `npm run check:fir-shader` says whether they are what the generators give, and the unit suite
   fails if not
+- `npm run build:built-in-files` - Rewrite `src/web/built-in-files.js`, which names each ROM, sound and worklet under
+  `public/` for a page's bundler to find, after a change to `public/roms` or `public/sounds`;
+  `npm run check:built-in-files` says whether it is current, and the unit suite fails if not
 - `npm run ci-checks` - Run ESLint, Prettier and the check that every `test:*` script has a CI workflow step
 - `npm run benchmark` - Time the benchmark workloads in Node (`tests/bench`, one file per model and kind of video,
   run one after another); CI does not run it

@@ -205,6 +205,23 @@ describe("createBeeb", () => {
             );
             await expect(created({}, onThisPage)).rejects.toThrow("roms/os.rom");
         });
+
+        it.each([
+            ["the base asked for", PublicFolder],
+            ["where the bundler put them, for a page asking for none", undefined],
+        ])("loads the audio worklets from %s", async (_, assets) => {
+            const addModule = vi.fn(async () => {});
+            stubWebAudio({ addModule });
+            const { createBeeb: onThisPage } = await import("../../src/web/create-beeb.js");
+            const { BuiltInFiles } = await import("../../src/web/built-in-files.js");
+            const urlOf = (file) => (assets ? `${assets}${file}` : BuiltInFiles[file]);
+            await kept(created({ assets, fittings: { music5000: true }, start: false }, onThisPage));
+            await vi.waitFor(() =>
+                expect(addModule.mock.calls.map(([url]) => url).sort()).toEqual(
+                    [urlOf("worklets/audio-renderer.js"), urlOf("worklets/music5000.js")].sort(),
+                ),
+            );
+        });
     });
 
     describe("Link parameters", () => {

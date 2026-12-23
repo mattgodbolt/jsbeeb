@@ -65,17 +65,38 @@ function loadDataHttp(url) {
 }
 
 let _assetBase = "";
+let _assetFiles = {};
 
 /**
- * Where the emulator's own files (ROMs, built-in discs and tapes, sounds, pictures) are served from: a URL or path
- * ending in a slash, or "" for paths relative to the page (in Node, to where readLocalFile looks).
+ * Where the emulator's own files (ROMs, built-in discs and tapes, sounds, pictures, worklets) are served from: a URL or
+ * path ending in a slash, or "" for paths relative to the page (in Node, to where readLocalFile looks). `files` gives
+ * some of them URLs of their own, by their paths under public/.
  */
-export function setAssetBase(base) {
+export function setAssetBase(base, files = {}) {
     _assetBase = base;
+    _assetFiles = files;
 }
 
-/** The URL of `path`, a file under public/, from the asset base. */
-export const assetUrl = (path) => `${_assetBase}${path}`;
+/** The URL of `path`, a file under public/. */
+export const assetUrl = (path) => _assetFiles[path] ?? `${_assetBase}${path}`;
+
+const HtmlSniffBytes = 64;
+
+/** Whether `data` starts as an HTML page does. */
+export const looksLikeHtml = (data) =>
+    String.fromCharCode(...data.subarray(0, HtmlSniffBytes))
+        .trimStart()
+        .startsWith("<");
+
+/** `data`, loaded from `url`, failing if it is an HTML page, which a server gives in place of a file it lacks. */
+export function refuseHtml(url, data) {
+    if (looksLikeHtml(data))
+        throw new Error(
+            `${url} gave an HTML page, not the file: the server lacks jsbeeb's public/ folder; ` +
+                "a page using createBeeb can give that folder's URL as its assets option",
+        );
+    return data;
+}
 
 let _nodeBasePath = null;
 

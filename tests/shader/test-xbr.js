@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { buildPattern, eachPixel, pixelAt, renderJobs, TextureSize } from "./render.js";
 import { encodeLineGrid, LineGridRows } from "../../src/video-filters/pixel-grid.js";
+import FragShader from "../../src/video-filters/shaders/xbr.frag.js";
+import VertShader from "../../src/video-filters/shaders/xbr.vert.js";
 
 // These assert the xBR shader's behaviour by running the shader itself: the
 // GLSL is what ships, and Node cannot execute it, so the patterns are drawn in
@@ -36,8 +38,8 @@ const Padding = Margin + 2;
 
 /** WebGL setup as XbrFilter does it; see render.js for why these run in the page. */
 const XbrHarness = {
-    vert: "xbr.vert.glsl",
-    frag: "xbr.frag.glsl",
+    vert: VertShader,
+    frag: FragShader,
     nearestSampling: true,
     constants: { LineGridRows, TextureSize },
     setup(gl, program, constants) {

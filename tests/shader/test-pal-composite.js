@@ -3,6 +3,8 @@ import { buildPattern, eachPixel, pixelAt, renderJobs, TextureSize } from "./ren
 import { LumaTaps } from "../../tools/luma-fir-generator.js";
 import { PalCyclesPerLine, PalPhasePerLine } from "../../src/video.js";
 import { ModelBChromaThreshold } from "../../src/video-filters/pal-composite.js";
+import FragShader from "../../src/video-filters/shaders/pal-composite.frag.js";
+import VertShader from "../../src/video-filters/shaders/pal-composite.vert.js";
 
 // These run the PAL composite shader itself, as shipped, and assert on what it
 // draws; see test-xbr.js for why that means headless Chrome. The properties
@@ -61,8 +63,8 @@ const LineBases = [0, 1, 2, 3, FarLine - 1];
 
 /** WebGL setup as PALCompositeFilter does it; see render.js for why these run in the page. */
 const PalHarness = {
-    vert: "pal-composite.vert.glsl",
-    frag: "pal-composite.frag.glsl",
+    vert: VertShader,
+    frag: FragShader,
     constants: { cyclesPerLine: PalCyclesPerLine, phasePerLine: PalPhasePerLine },
     setup(gl, program, constants) {
         return {

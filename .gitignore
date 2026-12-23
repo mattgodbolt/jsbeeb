@@ -12,7 +12,11 @@
 **/.DS_Store
 coverage
 /dist
+/examples/*/node_modules
+/examples/*/dist
+/examples/*/package-lock.json
 /bundle
+/public/worklets
 /.sth-mirror
 /.bbcdiscs-mirror
 /.bbcdiscs-sheet.csv

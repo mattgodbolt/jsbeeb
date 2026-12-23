@@ -72,13 +72,19 @@ import { webRtcTransport } from "./web/session-transport.js";
 import { createRendezvousClient } from "./web/rendezvous-client.js";
 import { SymbolSets } from "./symbol-sets.js";
 import { LabelFiles } from "./label-files.js";
-import { loadData } from "./loader.js";
+import { loadData, setAssetBase } from "./loader.js";
+import { Worklets } from "./web/worklets.js";
+import soundChipWorklet from "./web/audio-renderer.js?worker&url";
+import music5000Worklet from "./music5000-worklet.js?worker&url";
 import { configureAnalytics, noteError, noteFeature, noteMachineStart, silenceAnalytics } from "./web/analytics.js";
 import { answerMissingVideoNula, answerNulaOverComposite, VideoNulaFeature } from "./web/video-nula-notice.js";
 import { BenchmarkPage } from "./web/benchmark-page.js";
 import { hostAndRun, startAsTheUrlAsks, startupPlan } from "./web/startup.js";
 
 const SymbolsBaseUrl = "https://bbc.xania.org/meta/symbols/";
+
+// The site's build bundles the worklets from their source; the rest of public/ is served beside the page.
+setAssetBase("", { [Worklets.soundChip.file]: soundChipWorklet, [Worklets.music5000.file]: music5000Worklet });
 
 // ------------------------------------------------------------------------
 // What the URL asked for.

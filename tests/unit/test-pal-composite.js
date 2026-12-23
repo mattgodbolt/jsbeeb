@@ -1,10 +1,6 @@
-import { readFileSync } from "fs";
 import { describe, it, expect } from "vitest";
 
-const Shader = readFileSync(
-    new URL("../../src/video-filters/shaders/pal-composite.frag.glsl", import.meta.url),
-    "utf8",
-);
+import Shader from "../../src/video-filters/shaders/pal-composite.frag.js";
 
 /** Signal level of white: BT.470's 0.7 V, which the shader bakes into its matrices. */
 const WhiteLevel = 0.7;

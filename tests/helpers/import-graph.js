@@ -9,7 +9,6 @@ const DynamicImport = /\bimport\(\s*"([^"]+)"\s*\)/g;
 const PackageImports = JSON.parse(readFileSync(path.join(RepoRoot, "package.json"), "utf8")).imports;
 const NodeBuiltins = new Set(builtinModules);
 const BrowserPackages = ["pako", "smoothie"];
-const ViteQueries = ["raw", "worker&url"];
 
 /** The comment-free code of `file`, a path from the repository's root. */
 const codeOf = (file) => readFileSync(path.join(RepoRoot, file), "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
@@ -66,8 +65,7 @@ export const BrowserRules = Object.freeze({
             .map(({ specifier }) => specifier)
             .filter((specifier) => !isOurs(specifier) && !isBuiltin(specifier))
             .filter((specifier) => !BrowserPackages.includes(packageName(specifier))),
-    "a Vite query beyond those allowed": ({ imports }) =>
-        imports.filter(({ query }) => query && !ViteQueries.includes(query)).map(({ query }) => `?${query}`),
+    "a bundler's query": ({ imports }) => imports.filter(({ query }) => query).map(({ query }) => `?${query}`),
     "an import of JSON": ({ imports }) =>
         imports.map(({ specifier }) => specifier).filter((specifier) => specifier.endsWith(".json")),
     "an import() of a name not written out": ({ code }) =>

@@ -169,11 +169,15 @@ await beeb.keyboard.type("RUN\n");
 - Touches no storage, URL, service worker or analytics. Listens only on the element it is given, and on the window
   and document for focus and visibility.
 - Several machines per page; `destroy()` leaves nothing behind but an `audio` object the page passed in.
-- Assets resolve via `import.meta.url`, to the package's `public/`, which holds while its `src/` is served as it is
-  (as with Vite's `optimizeDeps.exclude`) and not bundled into the page's own; `assets` overrides, once per page: a
-  machine naming another base than the one in use throws, and one naming none uses it.
-- The prebuilt bundle, `bundle/web/`, finds `public/` the same way. The package leaves out the site's `public/discs` and
-  `public/tapes`, so a disc or tape given by its built-in name needs `assets` naming somewhere that has it.
+- The ROMs, sounds and audio worklets are each named by a `new URL("…", import.meta.url)` into the package's `public/`
+  (`src/web/built-in-files.js`). A page's bundler that follows them copies them into its build; where no bundler
+  rewrites them, they resolve to `public/` beside `src/` or `bundle/web/`. The teletext pages and the Econet file
+  server's files, which are large, are not named so, and are found only in `public/` beside the code: a bundled page
+  fitting either sets `assets`.
+- `assets` overrides them all, once per page: a machine naming another base than the one in use throws, and one naming
+  none uses it. A page's own copy of `public/` there needs `worklets/` as well, which only a packed package has, not a
+  checkout. The package leaves out the site's `public/discs` and `public/tapes`, so a disc or tape given by its
+  built-in name needs `assets` naming somewhere that has it.
 - `buildMachine` is internal: the site and the tests use it, and it is not exported.
 - Ships types and a prebuilt bundle (no bundler needed). The on-screen keyboard is a separate reusable part.
 
@@ -200,9 +204,19 @@ A page with no build step can import the bundle in the npm package, which has th
   from that version too. `https://unpkg.com/jsbeeb@<version>/bundle/web/index.js` is the same file.
 - To serve it from elsewhere, keep the package's `bundle/web/` and `public/` folders as they are beside each other. If
   that is another origin than the page's, send `Access-Control-Allow-Origin` with every file in them. If only the
-  worklets in `bundle/web/assets/` are refused, the machine runs silently and its `audiostate` says `failed`.
+  worklets in `public/worklets/` are refused, the machine runs silently and its `audiostate` says `failed`.
 - A page with a Content Security Policy has to allow `'unsafe-eval'` as well as the CDN.
 - Safari is untested: it may not start sound after a click that first has to download the bundle. Chrome and Firefox do.
+
+#### With a bundler
+
+`jsbeeb/web` is plain modules, which a page's own bundler builds with no configuration. `examples/embed-vite` is such a
+page, built by Vite.
+
+- Vite, in development as well as in a build, and webpack 5 find the ROMs, sounds and worklets, and copy them into a
+  build under names of their own.
+- esbuild finds none of them: copy the package's `public/` to where the page is served and name it in `assets`.
+- `jsbeeb/bundle/web` is the prebuilt bundle, which finds its files in the same ways.
 
 #### Reading and steering the machine
 
@@ -322,11 +336,11 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
       #1958 and #2062), added to the kept exports, with `MachineSession` in place of the test machine
 - [x] Prebuilt `jsbeeb/web` bundle in the npm package, that a page can import from a CDN, finding its ROMs and sounds
       beside it (#2088)
-- [ ] For a page with a bundler of its own, the same files found without copying them by hand
-- [ ] Consumer test: `npm pack`, then:
+- [x] For a page with a bundler of its own, the same files found without copying them by hand (#2138)
+- [x] Consumer test: `npm pack`, then:
   - [x] From another origin than the page, the bundle boots a disc and runs the audio worklets
-  - [ ] A page built by Vite (`examples/embed-vite`) does the same
-  - [ ] Two machines boot, and one is destroyed, from each
+  - [x] A page built by Vite (`examples/embed-vite`) does the same
+  - [x] Two machines boot, and one is destroyed, from each
 - [ ] Safari known to start sound after a click that has first to download the bundle (#2088)
 - [ ] Types, plus a test that snapshots the public API; with them, the list of `createBeeb` options that are kept
 - [ ] Owlet and jsbeeb-mcp import nothing from `jsbeeb/src` and use no private member (#1958, #2062):

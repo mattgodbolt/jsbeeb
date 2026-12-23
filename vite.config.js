@@ -75,6 +75,8 @@ export default defineConfig({
         }),
     ],
     define: { "import.meta.env.JSBEEB_COMMIT": JSON.stringify(gitCommit()) },
+    // The site's one page; those in examples/ import jsbeeb as an installed package, which this checkout is not.
+    optimizeDeps: { entries: ["index.html"] },
     build: {
         target: browserslistToEsbuild(),
         sourcemap: true,

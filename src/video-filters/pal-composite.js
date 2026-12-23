@@ -10,8 +10,8 @@
 // - docs/pal-simulation-design.md - Full implementation details and alternatives tried
 // - docs/pal-comb-filter-research.md - Research on authentic PAL TV implementations
 
-import VERT_SHADER from "./shaders/pal-composite.vert.glsl?raw";
-import FRAG_SHADER from "./shaders/pal-composite.frag.glsl?raw";
+import VERT_SHADER from "./shaders/pal-composite.vert.js";
+import FRAG_SHADER from "./shaders/pal-composite.frag.js";
 import { compileProgram } from "./shader-program.js";
 import { assetUrl } from "../loader.js";
 import { PalCyclesPerLine, PalPhasePerLine } from "../video.js";

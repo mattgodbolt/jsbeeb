@@ -17,7 +17,7 @@ import { AtomPPIA } from "./ppia.js";
 import { AtomMMC2 } from "./mmc.js";
 import { signExtend } from "./binary.js";
 import { hexbyte } from "./hex.js";
-import { assetUrl, loadData } from "./loader.js";
+import { assetUrl, loadData, looksLikeHtml } from "./loader.js";
 import { MediaResolver, Routes, routeOf, splitImage } from "./media-resolver.js";
 import { BrkOpcode, Breakpoints } from "./breakpoints.js";
 import { DramRefresh } from "./dram-refresh.js";
@@ -26,12 +26,6 @@ import { romsForFittings } from "./machine-spec.js";
 async function romImage(name) {
     return (await new MediaResolver().resolve("rom", name)).data;
 }
-
-const HtmlSniffBytes = 64;
-const looksLikeHtml = (data) =>
-    String.fromCharCode(...data.subarray(0, HtmlSniffBytes))
-        .trimStart()
-        .startsWith("<");
 
 const romSource = (ref) => (routeOf(ref) === Routes.folder ? assetUrl(`roms/${splitImage(ref).image}`) : ref);
 

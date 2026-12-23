@@ -2,11 +2,14 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readWorkload, restoreWorkload } from "../../src/benchmark-workloads.js";
 import { DdNoise } from "../../src/ddnoise.js";
 import { Filestore } from "../../src/filestore.js";
+import { NoticeEvent } from "../../src/notice.js";
+import { RelayNoise } from "../../src/relaynoise.js";
 import * as loader from "../../src/loader.js";
 import { readLocalFile as readLocalFileOffNode } from "../../src/local-files-none.js";
 import { loadData, LoadFailures, setAssetBase } from "../../src/loader.js";
@@ -15,6 +18,7 @@ import { TestMachine } from "../../src/test-machine.js";
 import { PALCompositeFilter } from "../../src/video-filters/pal-composite.js";
 import { PassthroughFilter } from "../../src/video-filters/passthrough-filter.js";
 import { XbrFilter } from "../../src/video-filters/xbr-filter.js";
+import { BuiltInFiles } from "../../src/web/built-in-files.js";
 import { stubAudioContext } from "../helpers/stub-audio-context.js";
 
 const httpFailure = (status, loadFailure) => ({ message: expect.stringContaining(`http code ${status}`), loadFailure });
@@ -139,11 +143,23 @@ describe("loadData in a browser", () => {
 describe("built-in assets", () => {
     const PublicUrl = new URL("../../public/", import.meta.url).href;
     const boot = (model, options) => new TestMachine(model, options).initialise();
+    const masterWithTube = () => boot("Master", { tube: true });
+    const atom = () => boot("Atom");
+    const discSounds = () => new DdNoise({ ...stubAudioContext(), decodeAudioData: async () => ({}) }).initialise();
 
     afterEach(() => {
         setAssetBase("");
         vi.restoreAllMocks();
     });
+
+    /** The URLs `load` loads from. */
+    async function loadedBy(load) {
+        vi.spyOn(console, "log").mockImplementation(() => {});
+        const loads = vi.spyOn(loader, "loadData");
+        await load();
+        expect(loads).toHaveBeenCalled();
+        return loads.mock.calls.map(([url]) => url);
+    }
 
     it.each([
         [
@@ -154,22 +170,69 @@ describe("built-in assets", () => {
                 await restoreWorkload(machine.processor, await readWorkload("elite"));
             },
         ],
-        ["a Master's host and Tube ROMs", () => boot("Master", { tube: true })],
-        ["an Atom's ROMs", () => boot("Atom")],
+        ["a Master's host and Tube ROMs", masterWithTube],
+        ["an Atom's ROMs", atom],
         ["a teletext channel", () => new TeletextAdaptor({ interrupt: 0 }).loadChannelStream(0)],
         ["the file server's files", () => new Filestore().load()],
-        [
-            "the disc drive's sounds",
-            () => new DdNoise({ ...stubAudioContext(), decodeAudioData: async () => ({}) }).initialise(),
-        ],
+        ["the disc drive's sounds", discSounds],
     ])("loads %s from the asset base", async (_, load) => {
-        vi.spyOn(console, "log").mockImplementation(() => {});
-        const loads = vi.spyOn(loader, "loadData");
         setAssetBase(PublicUrl);
-        await load();
-        expect(loads).toHaveBeenCalled();
-        expect(loads.mock.calls.filter(([url]) => !url.startsWith(PublicUrl))).toEqual([]);
+        expect((await loadedBy(load)).filter((url) => !url.startsWith(PublicUrl))).toEqual([]);
     });
+
+    it.each([
+        ["a Model B's ROMs", () => boot()],
+        ["a Master's host and Tube ROMs", masterWithTube],
+        ["an Atom's ROMs", atom],
+        ["the disc drive's sounds", discSounds],
+        [
+            "the tape relay's sounds",
+            () => new RelayNoise({ ...stubAudioContext(), decodeAudioData: async () => ({}) }).initialise(),
+        ],
+    ])("finds %s among the built-in files", async (_, load) => {
+        setAssetBase("https://elsewhere.invalid/", BuiltInFiles);
+        const builtIn = new Set(Object.values(BuiltInFiles));
+        expect((await loadedBy(load)).filter((url) => !builtIn.has(url))).toEqual([]);
+    });
+
+    it.each([
+        [
+            "a teletext channel, as a notice",
+            async () => {
+                const adaptor = new TeletextAdaptor({ interrupt: 0 });
+                const notices = [];
+                adaptor.addEventListener(NoticeEvent.type, ({ message }) => notices.push(message));
+                await adaptor.loadChannelStream(0);
+                return notices.join();
+            },
+        ],
+        [
+            "the file server's files, as a rejection",
+            () =>
+                new Filestore().load().then(
+                    () => "",
+                    (error) => error.message,
+                ),
+        ],
+    ])(
+        "refuses an HTML page served in place of %s, saying the server lacks public/ and what a createBeeb page can do",
+        async (_, failure) => {
+            const served = mkdtempSync(path.join(tmpdir(), "html-for-everything-"));
+            try {
+                for (const file of ["teletext/txt0.dat", "econet/L3FS.dat", "econet/scsi.dat"]) {
+                    mkdirSync(path.join(served, path.dirname(file)), { recursive: true });
+                    writeFileSync(path.join(served, file), "<!doctype html><html></html>");
+                }
+                vi.spyOn(console, "error").mockImplementation(() => {});
+                setAssetBase(pathToFileURL(`${served}/`).href);
+                expect(await failure()).toMatch(
+                    /gave an HTML page.*lacks jsbeeb's public\/ folder; a page using createBeeb can give that folder's URL as its assets option/,
+                );
+            } finally {
+                rmSync(served, { recursive: true });
+            }
+        },
+    );
 
     it.each([PALCompositeFilter, PassthroughFilter, XbrFilter].map((filter) => [filter.name, filter]))(
         "shows %s's monitor from the asset base",

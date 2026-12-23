@@ -1,5 +1,5 @@
-import VERT_SHADER from "./shaders/passthrough.vert.glsl?raw";
-import FRAG_SHADER from "./shaders/passthrough.frag.glsl?raw";
+import VERT_SHADER from "./shaders/passthrough.vert.js";
+import FRAG_SHADER from "./shaders/passthrough.frag.js";
 import { compileProgram } from "./shader-program.js";
 import { assetUrl } from "../loader.js";
 
