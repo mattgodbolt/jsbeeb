@@ -125,6 +125,7 @@ await beeb.keyboard.type("RUN\n");
   - `printer`, on a `Beeb` only: the printer on its parallel port, which takes whatever the machine prints. `text` is
     the most recent 64K characters of it, one for each byte sent; `clear()` empties that; and an `output` event
     (`PrinterOutputEvent`) has each `char` as it is printed. A reset or `loadSnapshot` leaves `text` as it was.
+    An Atom waits for ever when it prints, as it does not see this printer.
   - `memory`, `debug`, `video` and `sound`, below.
 - `MachineSession` takes the same facets, `session.keyboard` and `session.media`, beside the methods it has
   now, which stay. They take and do what a `Beeb`'s do, except:

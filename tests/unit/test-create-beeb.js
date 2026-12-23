@@ -7,10 +7,10 @@ import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { findModel } from "../../src/models.js";
+import { PrinterOutputEvent } from "../../src/printer.js";
 import { createAudio } from "../../src/web/audio-handler.js";
 import { Boot } from "../../src/web/autoboot.js";
 import { LoadFailureEvent } from "../../src/web/beeb.js";
-import { PrinterOutputEvent } from "../../src/printer.js";
 import { OptionGroups } from "../../src/web/build-machine.js";
 import { createBeeb, CreateBeebOptions, LinkOptions, MediaOptions } from "../../src/web/create-beeb.js";
 import { stubCanvasContexts } from "../helpers/built-machine.js";
@@ -87,6 +87,11 @@ describe("createBeeb", () => {
         beeb.printer.addEventListener(PrinterOutputEvent.type, ({ char }) => heard.push(char));
         await vi.waitFor(() => expect(beeb.printer.text).toBe("HELLO\r"), { timeout: PromptTimeoutMs });
         expect(heard.join("")).toBe("HELLO\r");
+
+        const snapshot = beeb.saveSnapshot();
+        beeb.reset({ hard: true });
+        await beeb.loadSnapshot(snapshot);
+        expect(beeb.printer.text).toBe("HELLO\r");
     });
 
     it("builds but does not run a machine with start: false", async () => {
