@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.5.0](https://github.com/mattgodbolt/jsbeeb/compare/v3.4.0...v3.5.0) (2026-12-23)
+
+
+### Features
+
+* a MachineSession has the frame hook, video.onFrame, as a Beeb does ([#2141](https://github.com/mattgodbolt/jsbeeb/issues/2141)) ([202eead](https://github.com/mattgodbolt/jsbeeb/commit/202eeadf93899f73bacbdc417c04c5a01fb4f679))
+* a page's own bundler builds jsbeeb/web and finds its ROMs, sounds and worklets without copying by hand ([#2142](https://github.com/mattgodbolt/jsbeeb/issues/2142)) ([49ee3e8](https://github.com/mattgodbolt/jsbeeb/commit/49ee3e8d18d8a2dd5b15dd2cb8dec7926d7ff842))
+
+
+### Bug Fixes
+
+* a short ADFS S disc saved as HFE loads back with its tracks where they were ([#2131](https://github.com/mattgodbolt/jsbeeb/issues/2131)) ([f068ba8](https://github.com/mattgodbolt/jsbeeb/commit/f068ba888e6e6d904e2ffa8fa451bf8df0ba6a5c))
+* keep the sound chip's tone carriers in step with the CPU's cycles after a stall or a skip, without a click ([#2129](https://github.com/mattgodbolt/jsbeeb/issues/2129)) ([bb9ee95](https://github.com/mattgodbolt/jsbeeb/commit/bb9ee953a21deac72397be86f486b112a5eb999e))
+* preserve video fieldCount in snapshots ([#2143](https://github.com/mattgodbolt/jsbeeb/issues/2143)) ([b3eee08](https://github.com/mattgodbolt/jsbeeb/commit/b3eee085fc163d5e50c8faf116e2640fed95977c))
+
 ## [3.4.0](https://github.com/mattgodbolt/jsbeeb/compare/v3.3.0...v3.4.0) (2026-12-14)
 
 
