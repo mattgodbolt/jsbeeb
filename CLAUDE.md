@@ -194,6 +194,9 @@ nobody asked.
 - That line is not for tools with their own account. Other tools that read this file (Copilot's code review, other
   bots, CI helpers) already say who they are. They are not writing on a person's behalf, so they must not use this
   line, and must not sign as Claude or as a person.
+- Never put a claude.ai session link (such as a `Claude-Session:` trailer) in a commit message or pull request
+  description, even if your harness asks for one. A squash merge can carry either into history, and the link only opens
+  for the session's owner or people they share it with.
 
 ### Local Review
 

@@ -300,6 +300,15 @@ export class Keyboard extends EventTarget {
         release();
     }
 
+    /** Holds BREAK down, or lets it go; let go of with the other keys. */
+    setMachineBreak(down) {
+        const id = MachineKeyPrefix + "BREAK";
+        if (!down) return this.releaseMachineKey("BREAK");
+        this.releases.get(id)?.();
+        this.input.setReset(true);
+        this.releases.set(id, () => this.input.setReset(false));
+    }
+
     /**
      * Sends raw keys, and millisecond delays, to the machine: paste and autoboot come through here.
      * @returns {Promise<void>} settles as `Typist.type`'s does

@@ -33,6 +33,11 @@ export class SessionKeyboard {
         this._session.keyUp(code);
     }
 
+    /** Holds BREAK down, or with false lets it go. */
+    setBreak(down) {
+        this._session._machine.processor.setReset(down);
+    }
+
     /** Releases every key, and cancels any typing still pending. */
     releaseAll() {
         this._session.releaseAllKeys();
@@ -62,6 +67,7 @@ export class SessionKeyboard {
                 "A session presses keys by code, which the natural layout does not map; use physical or gaming",
             );
         this._session._machine.processor.setKeyLayout(layout);
+        this.setBreak(false);
         // A key the typist has down must stay down: it toggles each key, so would press a cleared one again.
         if (!this.typing) this._session._keyboard.clearKeys();
     }

@@ -111,7 +111,8 @@ await beeb.keyboard.type("RUN\n");
   - `keyboard`: `type(text)` resolves when the last key is up, and rejects with an `AbortError` when cancelled,
     overtaken by another `type`, cut off by a reset or `loadSnapshot`, or by `destroy()`. `keyDown(key, shift)` and
     `keyUp(key)`, a key named by its `KeyboardEvent.code`, or in the natural layout by the character it types;
-    `releaseAll()`, `typing`, `cancelTyping()`, and `layout`, a `KeyLayout`. Keys pressed while it types are
+    `releaseAll()`, `typing`, `cancelTyping()`, and `layout`, a `KeyLayout`. `setBreak(down)` holds BREAK down or
+    lets it go, as letting go of the keys does; it stays down through `reset()`. Keys pressed while it types are
     dropped, and held keys are let go as the page's are: on typing, a change of layout, focus leaving the key target
     or the window, and `destroy()`.
   - `media`: `loadDisc(source, { drive })` resolves `{ name, ref }`; `loadTape(source)`, `ejectDisc(drive)`,
@@ -248,10 +249,15 @@ page, built by Vite.
     sees. `peek` can be passed on by itself, as `jsbeeb/basic` takes it.
   - `banks()` gives each sideways bank as `{ bank, holds }`; `bankAt(address)` is the bank paged in there; and
     `bankPagedBy(number)` the bank that writing `number` to ROMSEL pages in. Both are null on an Atom.
+  - `shadowAt(address)` is whether the running program sees a Master's shadow RAM there. `read` sees memory as the
+    processor does at that instant, which in a Master's VDU driver can differ from what `peek` gives.
+  - `loadBank(bank, bytes)` replaces all a sideways bank holds, ROM or RAM, with up to 16K of `bytes`, zeroing the
+    rest. The MOS notices at the next reset. A `Beeb`'s snapshot keeps sideways RAM and not ROM, so does not keep what is loaded into a ROM socket.
 - `debug`: `onInstruction(pc, opcode)`, `onWrite(address, value, pc)` and `onInterrupt(kind, returnsTo)` each take a
   listener for those, and return `{ remove }`. The machine runs more slowly while it has any. Moving `pc` from
-  `onInstruction` does not stop the instruction it was told of. `disassemble(address, { bytes })` gives
-  `{ text, next }`.
+  `onInstruction` does not stop the instruction it was told of. `listening` is whether any of those is still attached.
+  `vsync()` pulses the system VIA's vertical sync, as each frame does, to interrupt a program at a chosen point (not on
+  an Atom). `disassemble(address, { bytes })` gives `{ text, next }`.
 - `sound`: on a `Beeb`, `muted`, which can be changed at any time, unless it was built with `sound.muted`, which makes
   no sound at all. While it is set the machine does not resume the audio contexts, and clearing it does; to keep them
   suspended from the first, build with `start: false` and set it before `start()`. On a
@@ -274,6 +280,8 @@ Each runs in Node and the browser.
     `statementRead` and `statementStart`, the addresses where it reads and starts each statement. It is null for a ROM
     that is not a BASIC it knows. `romTitle(rom)` is the ROM's title.
   - `readPointers(peek)`, `readVariables(peek)` and `readResidentIntegers(peek)` read BASIC's workspace.
+    `readVariables(peek).definitions` gives each procedure and function called so far as `{ name, address }`, the
+    address being in the line that defines it.
     `readReportedError(peek, keywords)` is the error BASIC last reported, or null.
   - `findLine(peek, page, number)` and `lineHolding(peek, page, address)` find a program line by its number or by an
     address in it, or give null; `page` is `readPointers(peek).page`. `holds(line, address)` is whether the address is
@@ -356,8 +364,9 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
   - [x] `video.onFrame` on a `MachineSession` (#2133)
   - [x] Owlet's overlay test on it (mattgodbolt/owlet-editor#477)
   - [x] `beeb.printer`, for Owlet's Printer tab (mattgodbolt/owlet-editor#465)
-  - [ ] Facets for what Owlet's tests still reach `processor` for: replacing a ROM bank, raising an interrupt, a debug
-        listener, the Master's shadow RAM, a peek as the CPU sees memory, and holding BREAK (#2135)
+  - [x] Facets for what Owlet's tests still reach `processor` for: replacing a ROM bank, raising an interrupt, whether
+        a debug listener is attached, the Master's shadow RAM and holding BREAK (#2135)
+  - [ ] Owlet's tests on them (mattgodbolt/owlet-editor#474)
 - [ ] `saveSnapshotFile()` and `loadSnapshotFile()` on a `Beeb`, so that a page can store a snapshot or send it to its
       server: the object `saveSnapshot()` gives does not survive `JSON.stringify`
 - [ ] ROMs that come before the model's own, or replace them, in options and URL: today a ROM for a bank the model fills

@@ -390,6 +390,7 @@ export class MachineSession {
     releaseAllKeys() {
         this.cancelTyping();
         this._keyboard.clearKeys();
+        this._machine.processor.setReset(false);
     }
 
     /**
@@ -452,6 +453,7 @@ export class MachineSession {
                 if (!bootRequested) cpu.stop();
             });
             drive.addEventListener(StartSpinningEvent.type, onStart);
+            cpu.setReset(false);
             this._keyboard.keyDownRaw(cpu.model.keys.SHIFT);
             this.reset(hard);
             ({ framesRun } = await this.runFrames(AutobootMaxFrames));
