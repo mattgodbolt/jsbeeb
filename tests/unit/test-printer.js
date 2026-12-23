@@ -69,6 +69,17 @@ describe("Printer", () => {
             expect(printer.text.length).toBe(MaxBufferedChars);
             expect(printer.text).toBe(printed.slice(-MaxBufferedChars));
         });
+
+        it("keeps only what is printed after it is cleared", () => {
+            const printer = attach(new Printer());
+
+            print(uservia, "0123456789".repeat(MaxBufferedChars / 10 + 1));
+            printer.clear();
+            expect(printer.text).toBe("");
+            print(uservia, "AFTER");
+
+            expect(printer.text).toBe("AFTER");
+        });
     });
 
     describe("live output", () => {

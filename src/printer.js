@@ -55,6 +55,12 @@ export class Printer extends EventTarget {
         return (this._olderText + this._newerText).slice(-MaxBufferedChars);
     }
 
+    /** Forgets the output so far. */
+    clear() {
+        this._olderText = "";
+        this._newerText = "";
+    }
+
     _append(char) {
         // Two chunks so the bound costs a trim when the text is read, not one per character.
         this._newerText += char;
