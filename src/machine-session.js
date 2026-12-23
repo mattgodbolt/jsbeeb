@@ -38,11 +38,16 @@ import {
     snapshotToFile,
 } from "./snapshot.js";
 import { SessionKeyboard, SessionMedia, SessionSound, embeddedDisc } from "./session-facets.js";
-import { MachineDebug, MachineMemory, registersOf, setRegistersOf, videoStateOf } from "./machine-facets.js";
-
-// BBC framebuffer is 1024×625 pixels
-const FB_WIDTH = 1024;
-const FB_HEIGHT = 625;
+import {
+    FrameHeight,
+    FrameHook,
+    FrameWidth,
+    MachineDebug,
+    MachineMemory,
+    registersOf,
+    setRegistersOf,
+    videoStateOf,
+} from "./machine-facets.js";
 
 export const MaxLoggedHits = 10000;
 const BreakpointUpdateFields = ["bank", "end", "line", "condition", "hitCount", "action", "enabled"];
@@ -164,8 +169,8 @@ export class MachineSession {
 
         // _completeFb8 is a snapshot taken at paint time (the equivalent of the browser canvas)
         // and is what screenshot() reads from, always a complete frame, never mid-render.
-        this._completeFb8 = new Uint8Array(FB_WIDTH * FB_HEIGHT * 4);
-        this._lastPaint = { minx: 0, miny: 0, maxx: FB_WIDTH, maxy: FB_HEIGHT };
+        this._completeFb8 = new Uint8Array(FrameWidth * FrameHeight * 4);
+        this._lastPaint = { minx: 0, miny: 0, maxx: FrameWidth, maxy: FrameHeight };
         this._frameDirty = false;
         this._frameCount = 0;
         this._stopAtFrame = Infinity;
@@ -176,9 +181,10 @@ export class MachineSession {
         this._isAtom = modelObj.isAtom;
         this._keyboardBufferOffsets = modelObj.isMaster ? MasterKeyboardBufferOffsets : KeyboardBufferOffsets;
         const session = this;
+        const frameHook = new FrameHook((error) => this._machine.stopWith(error));
         this._video = new Video(
             modelObj.isMaster,
-            FB_WIDTH * FB_HEIGHT,
+            FrameWidth * FrameHeight,
             function (minx, miny, maxx, maxy) {
                 session._lastPaint = { minx, miny, maxx, maxy };
                 session._frameDirty = true;
@@ -188,6 +194,7 @@ export class MachineSession {
                 session._completeFb8.set(new Uint8Array(fb32.buffer, fb32.byteOffset, fb32.byteLength));
                 session._frameCount++;
                 if (session._frameCount >= session._stopAtFrame) session._machine.processor.stop();
+                if (frameHook.wanted) frameHook.tell(this, { minx, miny, maxx, maxy });
             },
             { isAtom: modelObj.isAtom, hasVideoNula: opts.hasVideoNula },
         );
@@ -236,7 +243,10 @@ export class MachineSession {
         this.memory = new MachineMemory(this.processor);
         this.debug = new MachineDebug(this.processor, this.memory);
         this.sound = new SessionSound(this._isAtom ? null : this._soundChip);
-        this.video = { state: () => videoStateOf(this.processor) };
+        this.video = {
+            state: () => videoStateOf(this.processor),
+            onFrame: (callback) => frameHook.add(callback),
+        };
     }
 
     /** The model, from models.js. */
@@ -706,23 +716,35 @@ export class MachineSession {
     _replaying(replay) {
         const refused = this._replayRefusal();
         if (refused) return refused;
-        const refusal = this._asReplay(() => replay(this._history));
-        if (refusal === null) this.resetBreakpointHits();
-        return refusal;
+        return this._asReplay(() => {
+            const refusal = replay(this._history);
+            if (refusal === null) this.resetBreakpointHits();
+            else this._machine.takeKeptError();
+            return refusal;
+        });
     }
 
+    // Throws, once the replay is done, what a frame hook threw during it.
     _asReplay(run) {
         const frameCount = this._frameCount;
+        let result;
         try {
-            return this._isAtom ? run() : this._soundChip.withoutCapturing(run);
+            result = this._isAtom ? run() : this._soundChip.withoutCapturing(run);
+        } catch (error) {
+            this._machine.takeKeptError();
+            throw error;
         } finally {
             this._frameCount = frameCount;
         }
+        const kept = this._machine.takeKeptError();
+        if (kept) throw kept.error;
+        return result;
     }
 
     /**
      * Step the machine back one instruction, or with `over` back over the call the instruction before returned
      * from, replaying the history keepHistory keeps. Returns why it could not, leaving the machine as it was, or null.
+     * A frame hook that throws during the replay is thrown once the step back has landed.
      *
      * This and the other steps back leave the breakpoints' hit flags clear, as what stopped the machine is now in
      * its future. They and whoWrote count no frames and capture no sound writes as they replay, and leave the
@@ -1246,8 +1268,8 @@ export class MachineSession {
         const top = v.topBorder;
         const right = v.rightBorder;
         const bottom = v.bottomBorder;
-        const w = FB_WIDTH - left - right;
-        const h = FB_HEIGHT - top - bottom;
+        const w = FrameWidth - left - right;
+        const h = FrameHeight - top - bottom;
 
         return (await this._completeFrame())
             .extract({ left, top, width: w, height: h })
@@ -1260,7 +1282,7 @@ export class MachineSession {
     async _completeFrame() {
         const { default: sharp } = await import("sharp");
         return sharp(Buffer.from(this._completeFb8.buffer), {
-            raw: { width: FB_WIDTH, height: FB_HEIGHT, channels: 4 },
+            raw: { width: FrameWidth, height: FrameHeight, channels: 4 },
         });
     }
 

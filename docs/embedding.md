@@ -206,14 +206,17 @@ A page with no build step can import the bundle in the npm package, which has th
 
 #### Reading and steering the machine
 
-- Frame hook, on a `Beeb`: `beeb.video.onFrame(callback)` returns `{ remove }`. The callback is given `pixels` (the 1024
-  by 625 picture as RGBA bytes, valid only during the call), `width`, `height`, the painted extent `minx`, `miny`,
-  `maxx` and `maxy` (whatever the `crop`), `fieldCount`, and `displayed`, where the 6845's displayed area landed (`x`,
-  `y`, `width`, `height` and `teletext`, or null). It is called once for each frame painted, whether or not that frame
-  is presented; a skipped frame calls nothing, nor does the debugger's paint of part of a frame while single-stepping,
-  though a repaint of the same frame (a change of display mode, say) calls it again. An Atom paints one field in five.
-  Rows the chip did not paint are left transparent. A callback that throws is reported as the page's uncaught error, and
-  the machine runs on. `display: null`, for a host that draws the picture itself, comes later.
+- Frame hook, on a `Beeb` and a `MachineSession`: `video.onFrame(callback)` returns `{ remove }`. The callback is
+  given `pixels` (the 1024 by 625 picture as RGBA bytes, reused once the call returns, so copy it to keep it),
+  `width`, `height`, the painted extent `minx`, `miny`, `maxx` and `maxy` (whatever the `crop`), `fieldCount`, and
+  `displayed`, where the 6845's displayed area landed (`x`, `y`, `width`, `height` and `teletext`, or null). It is
+  called once for each frame painted. An Atom paints one field in five. Rows the chip did not paint are left
+  transparent. On a `Beeb` only: it is called whether or not the frame is presented; a skipped frame calls nothing,
+  nor does the debugger's paint of part of a frame while single-stepping; and a repaint of the same frame (a change of
+  display mode, say) calls it again. In a `MachineSession` it is also called for the frames a step back replays. A
+  callback that throws stops a `MachineSession`'s run once the instruction under way has finished, and the run rejects
+  with the error; a step back still lands, then throws it. On a `Beeb` the error is reported as the page's uncaught
+  error, and the machine runs on. `display: null`, for a host that draws the picture itself, comes later.
 - `video` also has `state()`: `crtc`, the 6845's registers; `palette`, the video ULA's colours; `wrap`, the bytes taken
   off a screen address that passes &8000; and `shadow`, whether a Master shows shadow RAM. It is null on an Atom. On a
   `Beeb`, `paintToBeam()` shows a paused machine's frame as far as it has been drawn, and `showWholeFrame()` puts the
@@ -331,8 +334,8 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
   - [x] Both ports released
   - [x] A drive's disc as an image, `media.saveDisc()`
   - [x] Owlet's disc export test on `media.saveDisc()` (mattgodbolt/owlet-editor#463)
-  - [ ] `video.onFrame` on a `MachineSession`, and Owlet's overlay test on it in place of `_completeFb8` and `_video`
-        (#2133)
+  - [x] `video.onFrame` on a `MachineSession` (#2133)
+  - [ ] Owlet's overlay test on it, once a release of jsbeeb has it (mattgodbolt/owlet-editor#474)
 - [ ] `saveSnapshotFile()` and `loadSnapshotFile()` on a `Beeb`, so that a page can store a snapshot or send it to its
       server: the object `saveSnapshot()` gives does not survive `JSON.stringify`
 - [ ] ROMs that come before the model's own, or replace them, in options and URL: today a ROM for a bank the model fills

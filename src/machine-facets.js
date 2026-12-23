@@ -17,6 +17,8 @@ const AccconShadowBit = 4;
 const CrtcRegisters = 18;
 const ScreenWrapUnit = 0x800;
 const RegisterNames = ["pc", "a", "x", "y", "s", "p"];
+export const FrameWidth = 1024;
+export const FrameHeight = 625;
 
 /** The Master's private RAM at &8000 to &8FFF, where a `bank` is asked for or given. */
 export const Andy = "andy";
@@ -246,4 +248,49 @@ export function videoStateOf(cpu) {
         wrap: video.screenSubtract * ScreenWrapUnit,
         shadow: !!cpu.videoDisplayPage,
     };
+}
+
+/** The callbacks of `beeb.video.onFrame` and `session.video.onFrame`, the frame hook docs/embedding.md describes. */
+export class FrameHook {
+    /** @param {(error: unknown) => void} onError given what a callback throws */
+    constructor(onError) {
+        this._callbacks = new Set();
+        this._onError = onError;
+    }
+
+    get wanted() {
+        return this._callbacks.size > 0;
+    }
+
+    /** @returns {{ remove: () => void }} */
+    add(callback) {
+        this._callbacks.add(callback);
+        return { remove: () => this._callbacks.delete(callback) };
+    }
+
+    /** Tells each callback of the whole frame `video` has just painted. */
+    tell(video, { minx, miny, maxx, maxy }) {
+        const frame = {
+            pixels: new Uint8ClampedArray(video.fb32.buffer, video.fb32.byteOffset, FrameWidth * FrameHeight * 4),
+            width: FrameWidth,
+            height: FrameHeight,
+            minx,
+            miny,
+            maxx,
+            maxy,
+            fieldCount: video.fieldCount,
+            displayed: Object.freeze(video.displayedArea()),
+        };
+        for (const callback of [...this._callbacks]) {
+            try {
+                callback(frame);
+            } catch (error) {
+                this._onError(error);
+            }
+        }
+    }
+
+    clear() {
+        this._callbacks.clear();
+    }
 }

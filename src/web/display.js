@@ -4,6 +4,7 @@ import { FakeAtomVideo, FakeVideo, Video } from "../video.js";
 import { LineGridRows } from "../video-filters/pixel-grid.js";
 import { MasterChromaThreshold, ModelBChromaThreshold, PALCompositeFilter } from "../video-filters/pal-composite.js";
 import { NoticeKind } from "../notice.js";
+import { FrameHeight, FrameHook, FrameWidth } from "../machine-facets.js";
 
 export const MissingVideoNulaNotice = Object.freeze({
     kind: NoticeKind.missingVideoNula,
@@ -30,8 +31,6 @@ const SpeedyFrameSkip = 9;
 // afterglow a field keeps 96%, and this many take that below a level.
 const MaxDecayFields = 250;
 
-const FrameWidth = 1024;
-const FrameHeight = 625;
 const NoCrop = Object.freeze({ left: 0, top: 0, right: 0, bottom: 0 });
 const WholeFrame = Object.freeze({ x: 0, y: 0, width: FrameWidth, height: FrameHeight });
 // Rows the video chip never painted are zero, which a PNG would show as transparent.
@@ -91,7 +90,8 @@ export class Display {
         this.fieldMs = 1000 / (model.isAtom ? 60 : 50);
         this.frames = 0;
         this.frameSkip = frameSkip;
-        this._frameListeners = new Set();
+        // A hook that throws is the page's error, not the machine's: the chip is part way through its flyback.
+        this._frameHook = new FrameHook((error) => reportError(error));
         // The last whole frame, kept while the debugger paints part of the next over it, and where its displayed area
         // landed, which the chip has moved on from by the time it paints that part.
         this._heldFrame = null;
@@ -225,7 +225,7 @@ export class Display {
         this.lastPaintedFieldCount = video.fieldCount;
         this.paintMsThisTick += performance.now() - start;
         this._presentSoon();
-        if (wholeFrame && this._frameListeners.size) this._tellFrame(video);
+        if (wholeFrame && this._frameHook.wanted) this._frameHook.tell(video, this.pendingFrame);
     }
 
     _presentSoon() {
@@ -243,8 +243,7 @@ export class Display {
      * @returns {{ remove: () => void }}
      */
     onFrame(callback) {
-        this._frameListeners.add(callback);
-        return { remove: () => this._frameListeners.delete(callback) };
+        return this._frameHook.add(callback);
     }
 
     get crop() {
@@ -296,29 +295,6 @@ export class Display {
         this._heldFrame = null;
         this.pendingFrame.fields = this.fieldsSincePresent = MaxDecayFields;
         this._presentSoon();
-    }
-
-    _tellFrame(video) {
-        const { minx, miny, maxx, maxy } = this.pendingFrame;
-        const frame = {
-            pixels: new Uint8ClampedArray(video.fb32.buffer, video.fb32.byteOffset, FrameWidth * FrameHeight * 4),
-            width: FrameWidth,
-            height: FrameHeight,
-            minx,
-            miny,
-            maxx,
-            maxy,
-            fieldCount: video.fieldCount,
-            displayed: this._frameArea,
-        };
-        // A hook that throws is the page's error, not the machine's: the chip is part way through its flyback.
-        for (const callback of [...this._frameListeners]) {
-            try {
-                callback(frame);
-            } catch (error) {
-                reportError(error);
-            }
-        }
     }
 
     /**
@@ -435,7 +411,7 @@ export class Display {
      */
     dispose() {
         this.disposed = true;
-        this._frameListeners.clear();
+        this._frameHook.clear();
         this.canvas.dispose();
         const displays = displaysOn.get(this.screenCanvas);
         displays.delete(this);
