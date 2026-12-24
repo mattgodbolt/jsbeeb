@@ -340,9 +340,10 @@ export function snapshotToFile(snapshot) {
 
 /**
  * Reads the snapshot from a save file's bytes.
- * @param {Uint8Array} bytes the file, gzipped or plain JSON
+ * @param {Uint8Array | ArrayBuffer} file the file, gzipped or plain JSON
  * @returns {Promise<object>}
  */
-export async function snapshotFromFile(bytes) {
+export async function snapshotFromFile(file) {
+    const bytes = new Uint8Array(file);
     return snapshotFromJSON(isGzip(bytes) ? await gzipCodec.decompress(bytes) : new TextDecoder().decode(bytes));
 }

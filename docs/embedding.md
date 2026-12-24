@@ -142,8 +142,7 @@ await beeb.keyboard.type("RUN\n");
   - its fittings leave out the Music 5000, the AMX mouse and MIDI.
 - `MachineSession` also has `fittings` and `cmos: { initial }` options; `session.model`, `session.coProcessor`,
   `session.cyclesPerSecond` (the model's clock speed times `cpuMultiplier`) and `session.processor`, whose members may
-  change in any release; `keepHistory()`, which by default keeps as much history as the page does; `saveSnapshot()`
-  and the files for the Atom too; and `restore()` and
+  change in any release; `keepHistory()`, which by default keeps as much history as the page does; and `restore()` and
   `loadSnapshot()`, which refuse a state saved with different fittings. `reset({ hard })` does what a `Beeb`'s does,
   but `reset()` is a hard reset, as it always was, and like `reset(true)` and `reset(false)` drops any typing only
   once the machine next runs. Its model is a name `findModel` knows, not one of the site's older ones.

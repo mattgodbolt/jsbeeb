@@ -542,7 +542,7 @@ export class Beeb extends EventTarget {
 
     /**
      * Restores a save file from `saveSnapshotFile()`, the page or a `MachineSession`, as `loadSnapshot()` does.
-     * @param {Uint8Array} bytes the file, gzipped or plain JSON
+     * @param {Uint8Array | ArrayBuffer} bytes the file, gzipped or plain JSON
      */
     async loadSnapshotFile(bytes) {
         await this.loadSnapshot(await snapshotFromFile(bytes));

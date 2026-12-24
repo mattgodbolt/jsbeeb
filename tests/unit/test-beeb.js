@@ -184,14 +184,17 @@ describe("Beeb", () => {
                 },
             );
 
-            it("restores a save file as it restores the snapshot, its disc included", async () => {
+            it.each([
+                ["a Uint8Array", (file) => file],
+                ["an ArrayBuffer", (file) => file.slice().buffer],
+            ])("restores a save file given as %s as it restores the snapshot, its disc included", async (_name, as) => {
                 withDisc();
                 const before = { cycles: parts.beeb.cycles, registers: parts.beeb.registers() };
                 const file = await parts.beeb.saveSnapshotFile();
                 parts.media.slots.eject(parts.media.slots.drive(0));
-                await parts.beeb.run(10000);
+                await parts.beeb.run(FrameCycles);
 
-                await parts.beeb.loadSnapshotFile(file);
+                await parts.beeb.loadSnapshotFile(as(file));
 
                 expect({ cycles: parts.beeb.cycles, registers: parts.beeb.registers() }).toEqual(before);
                 expect(parts.processor.fdc.drives[0].disc.name).toBe("mine.ssd");
