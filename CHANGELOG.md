@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.6.0](https://github.com/mattgodbolt/jsbeeb/compare/v3.5.0...v3.6.0) (2026-12-24)
+
+
+### Features
+
+* let an embedding page read and clear what the machine prints, through beeb.printer ([#2146](https://github.com/mattgodbolt/jsbeeb/issues/2146)) ([101a83f](https://github.com/mattgodbolt/jsbeeb/commit/101a83f615c1627f52bd8b353803f6b6c4adad02))
+* report where each PROC and FN is defined, and don't blame INKEY for waits in machine code ([#2145](https://github.com/mattgodbolt/jsbeeb/issues/2145)) ([1351969](https://github.com/mattgodbolt/jsbeeb/commit/13519690350ad1307156bad9cc2e18654e7a9d33))
+* the facets replace a sideways bank, give a vsync, hold BREAK and say what shadow RAM and debug listeners there are ([#2148](https://github.com/mattgodbolt/jsbeeb/issues/2148)) ([8dec7c2](https://github.com/mattgodbolt/jsbeeb/commit/8dec7c2a731c4b3b0d22b723006638feea2f1fcf))
+
 ## [3.5.0](https://github.com/mattgodbolt/jsbeeb/compare/v3.4.0...v3.5.0) (2026-12-23)
 
 
