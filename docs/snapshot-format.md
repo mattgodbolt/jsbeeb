@@ -54,6 +54,8 @@ The headless `MachineSession` writes and reads the same file with `saveSnapshotF
 - It reloads references through its own `MediaResolver`. Only the page can load a `local:`, `gd:` or `session:` reference, so for those, and for a disc with no source, a matching disc must already be in the drive.
 - It refuses to load a `file:` reference or a path outside the built-in folder.
 
+A `Beeb` from `jsbeeb/web` has the same four methods, and reloads discs as the page does.
+
 A file written by `MachineSession` also has a `fittings` object, recording what the machine was fitted with:
 
 | Field             | Value                                                                       |

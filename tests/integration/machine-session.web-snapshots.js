@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MachineSession } from "../../src/machine-session.js";
 import { findModel } from "../../src/models.js";
-import { snapshotFromFile, snapshotToFile } from "../../src/snapshot.js";
+import { snapshotFromFile } from "../../src/snapshot.js";
 import { built, stubCanvasContexts } from "../helpers/built-machine.js";
 import { FileBackedXhr } from "../helpers/file-backed-xhr.js";
 import { teardownDom } from "../unit/helpers.js";
@@ -35,8 +35,8 @@ describe("MachineSession save files in the page", () => {
             const { beeb, dispose } = built({ model: findModel(name), fittings: { tube }, sound: { muted: true } });
             try {
                 await beeb.initialise();
-                await beeb.loadSnapshot(await snapshotFromFile(fromNode));
-                const fromPage = await snapshotToFile(beeb.saveSnapshot());
+                await beeb.loadSnapshotFile(fromNode);
+                const fromPage = await beeb.saveSnapshotFile();
                 expect((await snapshotFromFile(fromPage)).state).toEqual(savedState);
 
                 await session.runFrames(FramesRun);

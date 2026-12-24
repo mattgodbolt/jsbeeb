@@ -97,7 +97,9 @@ await beeb.keyboard.type("RUN\n");
     machine waits while the page is hidden, unless `loadWhileHidden` lets it run on.
   - `saveSnapshot()` gives the versioned `jsbeeb-snapshot` object, the format `MachineSession` writes and reads under
     the same names; `loadSnapshot(snapshot)` rejects, changing nothing, for one that does not fit, which `fits()`
-    says beforehand.
+    says beforehand. The object does not survive `JSON.stringify`, so to store or send one, `saveSnapshotFile()`
+    resolves with the bytes of a save file, as the page's Save state writes, and `loadSnapshotFile(bytes)` restores
+    one from an `ArrayBuffer` or `Uint8Array`.
   - `screenshot({ displayed })` resolves with a PNG `Blob` of the last whole frame, 1024 by 625, or with `displayed`
     the part of the 6845's displayed area of it inside the frame (the whole frame where there is none, as on an Atom).
     It is the picture before the display mode's filter, opaque, with black where nothing was drawn.
@@ -144,8 +146,7 @@ await beeb.keyboard.type("RUN\n");
   - its fittings leave out the Music 5000, the AMX mouse and MIDI.
 - `MachineSession` also has `fittings` and `cmos: { initial }` options; `session.model`, `session.coProcessor`,
   `session.cyclesPerSecond` (the model's clock speed times `cpuMultiplier`) and `session.processor`, whose members may
-  change in any release; `keepHistory()`, which by default keeps as much history as the page does; `saveSnapshot()`
-  for the Atom too, with `saveSnapshotFile()` and `loadSnapshotFile()` for the file itself; and `restore()` and
+  change in any release; `keepHistory()`, which by default keeps as much history as the page does; and `restore()` and
   `loadSnapshot()`, which refuse a state saved with different fittings. `reset({ hard })` does what a `Beeb`'s does,
   but `reset()` is a hard reset, as it always was, and like `reset(true)` and `reset(false)` drops any typing only
   once the machine next runs. Its model is a name `findModel` knows, not one of the site's older ones.
@@ -367,7 +368,7 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
   - [x] Facets for what Owlet's tests still reach `processor` for: replacing a ROM bank, raising an interrupt, whether
         a debug listener is attached, the Master's shadow RAM and holding BREAK (#2135)
   - [ ] Owlet's tests on them (mattgodbolt/owlet-editor#474)
-- [ ] `saveSnapshotFile()` and `loadSnapshotFile()` on a `Beeb`, so that a page can store a snapshot or send it to its
+- [x] `saveSnapshotFile()` and `loadSnapshotFile()` on a `Beeb`, so that a page can store a snapshot or send it to its
       server: the object `saveSnapshot()` gives does not survive `JSON.stringify`
 - [ ] ROMs that come before the model's own, or replace them, in options and URL: today a ROM for a bank the model fills
       is refused

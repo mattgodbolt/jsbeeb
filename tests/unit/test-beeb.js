@@ -184,6 +184,22 @@ describe("Beeb", () => {
                 },
             );
 
+            it.each([
+                ["a Uint8Array", (file) => file],
+                ["an ArrayBuffer", (file) => file.slice().buffer],
+            ])("restores a save file given as %s as it restores the snapshot, its disc included", async (_name, as) => {
+                withDisc();
+                const before = { cycles: parts.beeb.cycles, registers: parts.beeb.registers() };
+                const file = await parts.beeb.saveSnapshotFile();
+                parts.media.slots.eject(parts.media.slots.drive(0));
+                await parts.beeb.run(FrameCycles);
+
+                await parts.beeb.loadSnapshotFile(as(file));
+
+                expect({ cycles: parts.beeb.cycles, registers: parts.beeb.registers() }).toEqual(before);
+                expect(parts.processor.fdc.drives[0].disc.name).toBe("mine.ssd");
+            });
+
             it("destroyed while putting the discs back, rejects with an AbortError and restores no state", async () => {
                 withDisc();
                 const snapshot = parts.beeb.saveSnapshot();
@@ -752,6 +768,7 @@ describe("Beeb", () => {
             it.each([
                 ["initialise", ({ beeb }) => beeb.initialise()],
                 ["loadSnapshot", ({ beeb }) => beeb.loadSnapshot(beeb.saveSnapshot())],
+                ["loading a save file", async ({ beeb }) => beeb.loadSnapshotFile(await beeb.saveSnapshotFile())],
                 ["typing", ({ beeb }) => beeb.keyboard.type("A")],
                 ["loading a disc", ({ beeb }) => beeb.media.loadDisc("elite.ssd")],
                 ["loading a disc's bytes", ({ beeb }) => beeb.media.loadDisc({ name: "a.ssd", bytes: ssdImage() })],

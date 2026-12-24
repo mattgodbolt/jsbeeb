@@ -627,7 +627,7 @@ export class MachineSession {
 
     /**
      * Restores the state in a save file from saveSnapshotFile() or the page, as loadSnapshot() does.
-     * @param {Uint8Array} bytes the file, gzipped or plain JSON
+     * @param {Uint8Array | ArrayBuffer} bytes the file, gzipped or plain JSON
      */
     async loadSnapshotFile(bytes) {
         await this.loadSnapshot(await snapshotFromFile(bytes));
