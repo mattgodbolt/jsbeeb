@@ -99,7 +99,7 @@ await beeb.keyboard.type("RUN\n");
     the same names; `loadSnapshot(snapshot)` rejects, changing nothing, for one that does not fit, which `fits()`
     says beforehand. The object does not survive `JSON.stringify`, so to store or send one, `saveSnapshotFile()`
     resolves with the bytes of a save file, as the page's Save state writes, and `loadSnapshotFile(bytes)` restores
-    one.
+    one from an `ArrayBuffer` or `Uint8Array`.
   - `screenshot({ displayed })` resolves with a PNG `Blob` of the last whole frame, 1024 by 625, or with `displayed`
     the part of the 6845's displayed area of it inside the frame (the whole frame where there is none, as on an Atom).
     It is the picture before the display mode's filter, opaque, with black where nothing was drawn.
