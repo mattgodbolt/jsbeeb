@@ -3,7 +3,15 @@ import { savedDisc } from "../fdc.js";
 import { cycleCount } from "../lockstep.js";
 import { MachineDebug, MachineMemory, registersOf, setRegistersOf, videoStateOf } from "../machine-facets.js";
 import { resetFromHost } from "../replay.js";
-import { assertSnapshotFits, createSnapshot, machineMismatch, restoreSnapshot, snapshotMedia } from "../snapshot.js";
+import {
+    assertSnapshotFits,
+    createSnapshot,
+    machineMismatch,
+    restoreSnapshot,
+    snapshotFromFile,
+    snapshotMedia,
+    snapshotToFile,
+} from "../snapshot.js";
 import { LoadSD } from "../mmc.js";
 import { loadData } from "../loader.js";
 import { Boot } from "./autoboot.js";
@@ -521,6 +529,23 @@ export class Beeb extends EventTarget {
         } finally {
             resume();
         }
+    }
+
+    /**
+     * The bytes of a save file, as the page's Save state writes: `saveSnapshot()`'s object as gzipped JSON, which a page
+     * can store or send.
+     * @returns {Promise<Uint8Array>}
+     */
+    saveSnapshotFile() {
+        return snapshotToFile(this.saveSnapshot());
+    }
+
+    /**
+     * Restores a save file from `saveSnapshotFile()`, the page or a `MachineSession`, as `loadSnapshot()` does.
+     * @param {Uint8Array} bytes the file, gzipped or plain JSON
+     */
+    async loadSnapshotFile(bytes) {
+        await this.loadSnapshot(await snapshotFromFile(bytes));
     }
 
     /**
