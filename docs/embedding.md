@@ -123,6 +123,10 @@ await beeb.keyboard.type("RUN\n");
     drive. It is an SSD or DSD, which keeps only what the sectors hold, so copy protection can be lost. It throws if a
     sector will not fit one, as on an ADFS disc. Save once the drive's light (`Light.drive0` or `drive1`) is out: while
     the machine is still writing, it may throw, or give a disc with only part of a file on it.
+  - `printer`, on a `Beeb` only: the printer on its parallel port, which takes whatever the machine prints. `text` is
+    the most recent 64K characters of it, one for each byte sent; `clear()` empties that; and an `output` event
+    (`PrinterOutputEvent`) has each `char` as it is printed. A reset or `loadSnapshot` leaves `text` as it was.
+    An Atom waits for ever when it prints, as it does not see this printer.
   - `memory`, `debug`, `video` and `sound`, below.
 - `MachineSession` takes the same facets, `session.keyboard` and `session.media`, beside the methods it has
   now, which stay. They take and do what a `Beeb`'s do, except:
@@ -359,6 +363,7 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
   - [x] Owlet's disc export test on `media.saveDisc()` (mattgodbolt/owlet-editor#463)
   - [x] `video.onFrame` on a `MachineSession` (#2133)
   - [x] Owlet's overlay test on it (mattgodbolt/owlet-editor#477)
+  - [x] `beeb.printer`, for Owlet's Printer tab (mattgodbolt/owlet-editor#465)
   - [x] Facets for what Owlet's tests still reach `processor` for: replacing a ROM bank, raising an interrupt, whether
         a debug listener is attached, the Master's shadow RAM and holding BREAK (#2135)
   - [ ] Owlet's tests on them (mattgodbolt/owlet-editor#474)

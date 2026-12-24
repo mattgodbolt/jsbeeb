@@ -33,6 +33,7 @@ const Exports = [
     "MidiInterrupt",
     "NoticeEvent",
     "NoticeKind",
+    "PrinterOutputEvent",
     "ResetEvent",
     "allModels",
     "createAudio",

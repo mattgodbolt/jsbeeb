@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { findModel } from "../../src/models.js";
+import { PrinterOutputEvent } from "../../src/printer.js";
 import { createAudio } from "../../src/web/audio-handler.js";
 import { Boot } from "../../src/web/autoboot.js";
 import { LoadFailureEvent } from "../../src/web/beeb.js";
@@ -78,6 +79,19 @@ describe("createBeeb", () => {
     ])("runs what it is given, %s", { timeout: PromptTimeoutMs }, async (_, options) => {
         const beeb = await kept(created(options));
         await vi.waitFor(() => expect(screenText(beeb)).toMatch(/\b42\b/), { timeout: PromptTimeoutMs });
+    });
+
+    it("gives what the machine prints, as it prints it and all together", { timeout: PromptTimeoutMs }, async () => {
+        const beeb = await kept(created({ media: { basic: { text: '10 VDU2:PRINT "HELLO":VDU3', run: true } } }));
+        const heard = [];
+        beeb.printer.addEventListener(PrinterOutputEvent.type, ({ char }) => heard.push(char));
+        await vi.waitFor(() => expect(beeb.printer.text).toBe("HELLO\r"), { timeout: PromptTimeoutMs });
+        expect(heard.join("")).toBe("HELLO\r");
+
+        const snapshot = beeb.saveSnapshot();
+        beeb.reset({ hard: true });
+        await beeb.loadSnapshot(snapshot);
+        expect(beeb.printer.text).toBe("HELLO\r");
     });
 
     it("builds but does not run a machine with start: false", async () => {

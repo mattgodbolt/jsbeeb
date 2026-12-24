@@ -12,6 +12,7 @@ export { MidiInterrupt } from "../machine-spec.js";
 export { DriveTracks } from "../url-params.js";
 export { AudioOutputs } from "../audio-output.js";
 export { NoticeEvent, NoticeKind } from "../notice.js";
+export { PrinterOutputEvent } from "../printer.js";
 export { AudioState, AudioStateEvent, BeebAudio, createAudio } from "./audio-handler.js";
 export { Light, LightsEvent } from "./lights.js";
 export { LoadFailureEvent, MachineErrorEvent, ResetEvent } from "./beeb.js";

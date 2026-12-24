@@ -413,6 +413,7 @@ function assemble({
         keyboard,
         keyTarget,
         display,
+        printer,
         onLoadFailure,
         dispose,
     });

@@ -304,6 +304,7 @@ export class Beeb extends EventTarget {
         keyboard,
         keyTarget,
         display,
+        printer,
         onLoadFailure,
         dispose,
     }) {
@@ -320,6 +321,7 @@ export class Beeb extends EventTarget {
         this.debug = new MachineDebug(processor, this.memory);
         this.video = new BeebVideo(display, processor);
         this.sound = new BeebSound(audioHandler);
+        this.printer = printer;
         this.machine = machine;
         this.processor = processor;
         this.model = model;
