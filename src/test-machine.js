@@ -310,9 +310,10 @@ export class TestMachine {
     async loadBasic(source) {
         const tokeniser = await Tokeniser.create();
         const tokenised = tokeniser.tokenise(source);
+        const cpu = this.processor.hasTube ? this.processor.tube : this.processor;
         installBasic(tokenised, {
-            readByte: (addr) => this.readbyte(addr),
-            writeByte: (addr, value) => this.writebyte(addr, value),
+            readByte: (addr) => cpu.readmem(addr),
+            writeByte: (addr, value) => cpu.writemem(addr, value),
         });
     }
 
