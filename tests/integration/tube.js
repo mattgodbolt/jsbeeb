@@ -124,4 +124,17 @@ describe("Tube co-processor", () => {
         expect(text).toContain("Acorn TUBE 6502 64K");
         expect(text).toContain("BASIC\n\n>");
     });
+
+    it("loads a BASIC program into the parasite's memory", async () => {
+        const machine = new TestMachine("B-DFS1.2", { tube: true });
+        await machine.initialise();
+        machine.startCapture();
+        await machine.runFor(4 * 1000 * 1000);
+
+        await machine.loadBasic("10 PRINT 6*7\n");
+        await machine.type("LIST");
+        await machine.runFor(100 * 1000);
+
+        expect(machine.drainText({ raw: true })).toContain("10 PRINT 6*7");
+    });
 });
