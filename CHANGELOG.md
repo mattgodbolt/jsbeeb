@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.6.1](https://github.com/mattgodbolt/jsbeeb/compare/v3.6.0...v3.6.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* list BASIC's functions and procedures in order of name, functions first ([#2154](https://github.com/mattgodbolt/jsbeeb/issues/2154)) ([118b014](https://github.com/mattgodbolt/jsbeeb/commit/118b014fde6a25639de5825fae14189708c4efc0))
+
 ## [3.6.0](https://github.com/mattgodbolt/jsbeeb/compare/v3.5.0...v3.6.0) (2026-12-24)
 
 
