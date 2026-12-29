@@ -818,12 +818,11 @@ export class Video {
         this.paint_ext(this.leftBorder, this.topBorder, 1024 - this.rightBorder, 625 - this.bottomBorder);
     }
 
-    clearPaintBuffer() {
+    clearPaintBuffer(parity = this.frameCount & 1) {
         if (this.video6847) this.drain.markAllDrawn();
         // The line grid is cleared exactly where the next field's pixels go: when it
         // does not double lines, the other field's rows survive, and so must their grid.
         if (!this.doublesLines()) {
-            const parity = this.frameCount & 1;
             this.drain.clearDrawn(parity);
             for (let line = parity; line < 625; line += 2) this.lineGrid[line] = 0;
         } else {
@@ -843,11 +842,15 @@ export class Video {
         if (painting) this.paint();
         // The clock that brought the flyback is the frame's first.
         this.frameStartX = this.bitmapX - BitmapXPerClock;
+        // A vsync before R6 comes ahead of the frame count, so the field it starts takes the next count's parity.
+        const r6 = this.regs[6];
+        const r6ToCome = this.inVSync && this.dispEnabled & VDISPENABLE && r6 >= this.vertCounter && r6 <= this.regs[4];
+        const parity = (this.frameCount + (r6ToCome ? 1 : 0)) & 1;
         // Decided per field, before the clear: the CRTC frames of one field can
         // alternate parity.
         this.lastRenderWasEven = this.isEvenRender;
-        this.isEvenRender = !(this.frameCount & 1);
-        if (painting) this.clearPaintBuffer();
+        this.isEvenRender = !parity;
+        if (painting) this.clearPaintBuffer(parity);
         this.dispEnabled &= ~FRAMESKIPENABLE;
         let enable = FRAMESKIPENABLE;
         if (this.frameSkipCount > 1) {
@@ -857,7 +860,7 @@ export class Video {
         this.cursorInvertedOffset = -1;
 
         // Interlace even frame fires vsync midway through a scanline.
-        const oddField = !!(this.regs[8] & 1) && !!(this.frameCount & 1);
+        const oddField = !!(this.regs[8] & 1) && !!parity;
         this.bitmapY = oddField ? -1 : 0;
 
         // The even field draws the rest of the vsync line on row 0; the odd field's first row
