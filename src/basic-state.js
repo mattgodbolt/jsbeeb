@@ -209,10 +209,12 @@ function variable(peek, name, address) {
     return { name, value: formatReal(real(peek, address)) };
 }
 
+const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+
 /**
- * BASIC's variables, from its workspace: its dynamic variables in order of name, and its procedures and functions, by
- * name in `routines` and each with where it is defined in `definitions`: the address of the byte after its name in its
- * DEF, which `lineHolding` takes.
+ * BASIC's variables, from its workspace: its dynamic variables, and its functions and procedures, each list in order of
+ * name. The functions and procedures are by name in `routines` and each with where it is defined in `definitions`: the
+ * address of the byte after its name in its DEF, which `lineHolding` takes.
  * @param {(address: number) => number} peek
  */
 export function readVariables(peek) {
@@ -223,10 +225,10 @@ export function readVariables(peek) {
         for (const { name, value } of chain(peek, ResidentIntegers + 2 * initial, heap))
             variables.push(variable(peek, first + name, value));
     }
-    variables.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    variables.sort(byName);
     const defined = (prefix, head) =>
         [...chain(peek, head, heap)].map(({ name, value }) => ({ name: prefix + name, address: word(peek, value) }));
-    const definitions = [...defined("PROC", ProcedureChain), ...defined("FN", FunctionChain)];
+    const definitions = [...defined("PROC", ProcedureChain), ...defined("FN", FunctionChain)].sort(byName);
     return { variables, routines: definitions.map(({ name }) => name), definitions };
 }
 

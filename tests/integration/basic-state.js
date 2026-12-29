@@ -72,10 +72,11 @@ describe.each(["B-DFS1.2", "Master"])("readReportedError on a %s", (model) => {
 });
 
 describe.each(["B-DFS1.2", "Master"])("readVariables on a %s", (model) => {
-    it("finds the line that defines each procedure and function called", async () => {
+    it("finds the line that defines each function and procedure called, in order of name", async () => {
         const program = [
-            "10 PROCshow:PRINT FNtwice(1):END",
+            "10 PROCshow:PRINT FNtwice(1):PRINT FNhalf(1):END",
             "30 DEF FNtwice(A)=A*2",
+            "35 DEF FNhalf(A)=A/2",
             "40 DEFPROCshow",
             "50 ENDPROC",
         ].join("\n");
@@ -92,8 +93,9 @@ describe.each(["B-DFS1.2", "Master"])("readVariables on a %s", (model) => {
             String.fromCharCode(peek(address - 1)),
         ]);
         expect(found).toEqual([
-            ["PROCshow", 40, "w"],
+            ["FNhalf", 35, "f"],
             ["FNtwice", 30, "e"],
+            ["PROCshow", 40, "w"],
         ]);
     });
 });
