@@ -15,7 +15,8 @@ const VduDriverStart = 0xc000;
 const VduDriverEnd = 0xe000;
 const Program = `10 A%=1234:B%=-5:count%=0
 20 apple=3.5:Z$="hel:lo"
-30 DIM arr%(3),q(1,2),s$(1)
+30 DIM arr%(3),q(1,2),s$(1):IF FNone
+35 DEF FNone=1
 40 DEF PROCtick:count%=count%+1:ENDPROC
 50 FOR I=1 TO 3:PROCtick:NEXT
 60 GOTO 50
@@ -86,7 +87,7 @@ describe.each([
             "q(1,2)": "(array)",
             "s$(1)": "(array)",
         });
-        expect(text(".basic-routines")).toBe("PROCtick");
+        expect(text(".basic-routines")).toBe("FNone PROCtick");
     });
 
     it("runs to a line, arriving at its first statement or, through a call, at another", async () => {
