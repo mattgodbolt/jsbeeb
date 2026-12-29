@@ -2130,6 +2130,35 @@ describe("Video", () => {
         });
     });
 
+    describe("interlace sync and video's fields", () => {
+        const AllPixelsSet = 0xff;
+        const SettleFrames = 6;
+        const PictureColumn = FbWidth / 2;
+        const PictureFrom = 300;
+        const PictureTo = 400;
+
+        it.each([
+            ["after the displayed area", 27],
+            ["inside the displayed area", 23],
+        ])("draws the even field's scanlines on even rows with vsync %s", (_, r7) => {
+            let painted;
+            const v = makeVideo({ onPaint: (video) => (painted = new Uint32Array(video.fb32)) });
+            programInterlaceSyncAndVideoFrame(v);
+            v.writeCrtc(7, r7);
+            v.video.ula.write(0, Mode0);
+            v.video.ula.write(1, LogicalZeroAsPhysicalZero);
+            v.cpu.videoRead = (addr) => (addr & 1 ? 0 : AllPixelsSet);
+            v.run(SettleFrames * ClocksPerFrame);
+
+            const litRows = [];
+            for (let row = PictureFrom; row < PictureTo; row++) {
+                if (painted[row * FbWidth + PictureColumn] !== OPAQUE_BLACK) litRows.push(row & 1);
+            }
+            expect(litRows).not.toEqual([]);
+            expect(new Set(litRows)).toEqual(new Set([0]));
+        });
+    });
+
     describe("the cursor with interlace sync and video", () => {
         const SetPixelsRed = 0xf0 | (7 ^ 1);
         const Red = 0xff0000ff;
