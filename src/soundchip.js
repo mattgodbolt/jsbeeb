@@ -519,6 +519,11 @@ export class SoundChip {
     unmute() {
         this.enable(true);
     }
+
+    /** Sets every channel's attenuation to silent (15). */
+    silence() {
+        for (const byte of SilenceChannelBytes) this.poke(byte);
+    }
 }
 
 /**
@@ -736,7 +741,7 @@ export class FakeSoundChip {
         };
         this._silentChip = new SoundChip(() => {});
         this._silentChip.reset(true);
-        for (const silenceChannel of SilenceChannelBytes) this._silentChip.poke(silenceChannel);
+        this._silentChip.silence();
     }
 
     /** A real chip's state once the MOS has silenced it, so that its save restores into a machine with sound. */

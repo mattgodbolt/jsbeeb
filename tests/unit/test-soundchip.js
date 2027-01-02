@@ -606,4 +606,11 @@ describe("SoundChip inspect", () => {
         const { tone, noise, attenuation } = chip.inspect();
         expect(chip.getState()).toMatchObject({ tone, noise, volume: attenuation, latchedRegister: 0x50 });
     });
+
+    it("silences every channel via silence()", () => {
+        const { chip } = makeSoundChip();
+        chip.reset(true);
+        chip.silence();
+        expect(chip.inspect().attenuation).toEqual([15, 15, 15, 15]);
+    });
 });

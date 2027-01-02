@@ -58,5 +58,6 @@ export const BuiltInFiles = Object.freeze({
     "sounds/tape/motor_off.mp3": new URL("../../public/sounds/tape/motor_off.mp3", import.meta.url).href,
     "sounds/tape/motor_on.mp3": new URL("../../public/sounds/tape/motor_on.mp3", import.meta.url).href,
     "worklets/audio-renderer.js": new URL("../../public/worklets/audio-renderer.js", import.meta.url).href,
+    "worklets/bbc-sound.js": new URL("../../public/worklets/bbc-sound.js", import.meta.url).href,
     "worklets/music5000.js": new URL("../../public/worklets/music5000.js", import.meta.url).href,
 });

@@ -24,6 +24,7 @@
     "./bundle/web": "./bundle/web/index.js",
     "./basic": "./src/exports/basic.js",
     "./keymap": "./src/exports/keymap.js",
+    "./sound": "./src/exports/sound.js",
     "./src/*": "./src/*"
   },
   "imports": {

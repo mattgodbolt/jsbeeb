@@ -266,7 +266,7 @@ page, built by Vite.
 
 `Beeb` and `MachineSession` build these from one module, `src/machine-facets.js`.
 
-### Helpers: `jsbeeb/basic` and `jsbeeb/keymap`
+### Helpers: `jsbeeb/basic`, `jsbeeb/keymap` and `jsbeeb/sound`
 
 Each runs in Node and the browser.
 
@@ -292,6 +292,19 @@ Each runs in Node and the browser.
     `TextPointerOffset` in BASIC's.
 - `jsbeeb/keymap`: `keyCodes`, the host's keys; `BBC` and `ATOM`, each machine's keys as `[column, row]`; and
   `KeyLayout`.
+- `jsbeeb/sound`: standalone BBC Micro audio built on the same `SoundChip`, `Biquad`, `PolyphaseResampler` and
+  `outputStages` (`AudioBoards`, `AudioOutputs`, `DefaultAudioBoard`, `DefaultAudioOutput`, `isAudioOutput`,
+  `volumeTable`, `ToneCounterSteps`), plus:
+  - `SoundEngine`: high-level Web Audio controller running in `public/worklets/bbc-sound.js` (taking an optional
+    `BeebAudio`, `AudioContext` or `workletUrl`), or offline via `headless: true` and `renderSamples(count)`. Exposes
+    raw register writes (`poke`, `pokeAt`, `playRegisterStream`, `setTonePeriod`, `setFrequency`, `setVolume`,
+    `setNoise`), MOS `defineEnvelope`/`sound`/`flush`, ultrasonic-carrier speech (`playSpeech4Bit`, `playPcm`,
+    `playExilePulseSample`, `stopSpeech`), and output controls (`setAudioOutput`, `setBoard`, `setSpeakerAmount`,
+    `setMasterGain`, `setChannelMutes`, `setMuted`, `silence`, `reset`, `destroy`).
+  - `SoundRenderer`: the synchronous sample-accurate 500 kHz renderer shared by the worklet and headless callers.
+  - `BBCMosEngine`, `MosToSnChannel`, `mosPitchToSnPeriod`: pure-JS 100 Hz Acorn MOS `SOUND` and `ENVELOPE` scheduler.
+  - `ChipClockHz`, `ToneClockHz`, `toneBytes`, `volumeByte`, `noiseByte`, `frequencyToPeriod`: SN76489 register helpers.
+  - `linearToSnAttenuation`, `unpackSpeech4Bit`, `encodePcmToSnSpeech`, `encodeExilePulseSample`: speech DAC encoders.
 
 `jsbeeb` itself also exports `CoProcessor`, `PageHistory` (how much history the page keeps), `TraceDepth` (the longest
 instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet station numbers.
@@ -300,7 +313,8 @@ instruction trace), and `DefaultStationId` and `FileServerStationId`, the Econet
 
 - Kept, with tests: the stable parameters and media forms, the `bbc.godbolt.org` redirect, protocol version 1, every
   documented snapshot version, and the exports, with their types, of `jsbeeb`, `jsbeeb/web`, `jsbeeb/basic`,
-  `jsbeeb/keymap`, `jsbeeb/player-client` and `jsbeeb/machine-session`, and the path `bundle/web/index.js`, whose
+  `jsbeeb/keymap`, `jsbeeb/sound`, `jsbeeb/player-client` and `jsbeeb/machine-session`, and the path
+  `bundle/web/index.js`, whose
   exports are those of `jsbeeb/web`. The exceptions are `TestMachine`, `machineSpec`, `nullIo` and `MediaResolver`,
   which are parts of jsbeeb itself: use `MachineSession`.
 - Kept of a model, wherever one is given (`beeb.model`, `session.model`, `findModel`, `allModels`): `name`, `isMaster`,

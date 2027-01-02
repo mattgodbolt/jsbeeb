@@ -35,6 +35,7 @@ describe("the npm package", () => {
         ["jsbeeb/web", "src/web/index.js"],
         ["jsbeeb/basic", "src/exports/basic.js"],
         ["jsbeeb/keymap", "src/exports/keymap.js"],
+        ["jsbeeb/sound", "src/exports/sound.js"],
         ["jsbeeb/src/web/build-machine.js", "src/web/build-machine.js"],
     ])("resolves %s in plain Node", (specifier, file) => {
         const resolved = execFileSync(
