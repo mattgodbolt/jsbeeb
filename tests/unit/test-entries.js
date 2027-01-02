@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import * as basic from "../../src/exports/basic.js";
 import * as keymap from "../../src/exports/keymap.js";
+import * as sound from "../../src/exports/sound.js";
 import * as main from "../../src/index.js";
 import * as web from "../../src/web/index.js";
 import { BrowserRules, browserBreaches, importGraph, moduleOf } from "../helpers/import-graph.js";
@@ -164,12 +165,48 @@ describe("the other entries", () => {
             ],
         ],
         ["jsbeeb/keymap", keymap, ["ATOM", "BBC", "KeyLayout", "keyCodes"]],
+        [
+            "jsbeeb/sound",
+            sound,
+            [
+                "AudioBoards",
+                "AudioOutputs",
+                "BBCMosEngine",
+                "Biquad",
+                "ChipClockHz",
+                "DefaultAudioBoard",
+                "DefaultAudioOutput",
+                "MosToSnChannel",
+                "PolyphaseResampler",
+                "SoundChip",
+                "SoundEngine",
+                "SoundRenderer",
+                "ToneClockHz",
+                "ToneCounterSteps",
+                "encodeExilePulseSample",
+                "encodePcmToSnSpeech",
+                "frequencyToPeriod",
+                "isAudioOutput",
+                "linearToSnAttenuation",
+                "mosPitchToSnPeriod",
+                "noiseByte",
+                "outputStages",
+                "toneBytes",
+                "unpackSpeech4Bit",
+                "volumeByte",
+                "volumeTable",
+            ],
+        ],
     ])("%s exports what it is pinned to", (_, entry, names) => {
         expect(Object.keys(entry).sort()).toEqual(names);
     });
 
-    it.each(["basic", "keymap"])("jsbeeb/%s reaches nothing a browser cannot run", (name) => {
+    it.each(["basic", "keymap", "sound"])("jsbeeb/%s reaches nothing a browser cannot run", (name) => {
         expect(browserBreaches(importGraph(`src/exports/${name}.js`))).toEqual([]);
+    });
+
+    it("jsbeeb/sound bundles for the browser with no Node module stubbed out", async () => {
+        expect(await nodeStubs("src/exports/sound.js")).toEqual([]);
     });
 
     it("jsbeeb/basic tokenises from any working directory, with the package's own ROMs", () => {
